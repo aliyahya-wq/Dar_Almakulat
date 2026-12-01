@@ -1,0 +1,130 @@
+{
+  "file_path": "lib/screens/recipes/recipe_collections_screen.dart",
+  "title": "شاشة مجموعات الوصفات (Recipe Collections Screen) — تصنيف الوصفات في مجموعات مُسمّاة",
+  "lines": 554,
+  "summary": "شاشة تعرض مجموعات الوصفات التي يصنّف المستخدم بموجبها وصفاته (مثل «حلويات رمضان» و«فطور سريع»)، وتتيح إنشاء مجموعة جديدة، وحذف مجموعة قائمة، وإضافة وصفات من المخزون الفعلي (RecipeProvider.recipes) إلى أي مجموعة عبر ورقة سفلية بعدّاد، مع عرض مصغّرات للوصفات في شريط أفقي داخل كل بطاقة مجموعة. بيانات المجموعات نفسها في الذاكرة (ثلاث عيّنات افتراضية) بينما تُجلب الوصفات من المزوّد الفعلي وتُفلتر حسب معرفات recipeIds داخل المجموعة.",
+  "sections": [
+    {
+      "heading": "نظرة عامة على الشاشة ودورها",
+      "items": [
+        {
+          "type": "p",
+          "text": "RecipeCollectionsScreen شاشة StatefulWidget من قسم الوصفات، هدفها تجميع الوصفات في مجموعات مصنّفة. تعتمد على مصدرين: (1) قائمة _collections المحلية في الذاكرة بثلاث مجموعات تجريبية، و(2) RecipeProvider الذي يوفر قائمة الوصفات الفعلية المستخدمة لربط الوصفات بالمجموعات وعرض مصغّراتها. الشاشة مبنية بالكامل بالاتجاه RTL عبر Directionality."
+        },
+        {
+          "type": "code",
+          "text": "final List<RecipeCollection> _collections = [\n  RecipeCollection(id: '1', name: 'حلويات رمضان', recipeIds: ['r1','r2','r3'], ...),\n  RecipeCollection(id: '2', name: 'فطور سريع', recipeIds: ['r4','r5'], ...),\n  RecipeCollection(id: '3', name: 'وجبات خفيفة', recipeIds: ['r6','r7','r8'], ...),\n];"
+        }
+      ]
+    },
+    {
+      "heading": "نموذج البيانات RecipeCollection",
+      "items": [
+        {
+          "type": "p",
+          "text": "عُرِّفت الفئة RecipeCollection (سطور 7-21) لتمثيل مجموعة وصفات بحقول: id (معرّف فريد)، name (اسم المجموعة)، description اختياري، recipeIds وهي قائمة من معرفات الوصفات (String) تنتمي للمجموعة، و createdAt. لا يشمل النموذج أي دالة copyWith أو منطق حفظ؛ فهو كائن بيانات ساكن تُدار محتواه عبر هذه الشاشة نفسها."
+        },
+        {
+          "type": "table",
+          "header": ["الحقل", "النوع", "الوظيفة"],
+          "rows": [
+            ["id", "String", "معرّف المجموعة، يُنشأ جديد من الطابع الزمني millisecond"],
+            ["name", "String", "اسم المجموعة الظاهر في رأس البطاقة"],
+            ["description", "String?", "وصف يظهر بسطر واحد تحت الاسم"],
+            ["recipeIds", "List<String>", "معرفات الوصفات المرتبطة؛ تُضاف وتُحذف مباشرة في قائمة المجموعة"],
+            ["createdAt", "DateTime", "وقت إنشاء المجموعة"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "إنشاء مجموعة جديدة (_showAddCollectionDialog)",
+      "items": [
+        {
+          "type": "p",
+          "text": "زر عائم FloatingActionButton بأيقونة + يستدعي الحوار «إضافة مجموعة جديدة» الذي يحتوي حقل اسم «اسم المجموعة» وحقل وصف اختياري. عند الضغط على «إنشاء»، وبشرط أن يكون الاسم غير فارغ، تُضاف مجموعة جديدة بـ id من DateTime.now().millisecondsSinceEpoch وقائمة recipeIds فارغة، ثم تُظهر SnackBar خضراء «تم إنشاء المجموعة بنجاح». زر «إلغاء» يغلق الحوار دون تغيير. يُنظَّف الحقلان في dispose."
+        },
+        {
+          "type": "code",
+          "text": "if (_nameController.text.trim().isNotEmpty) {\n  setState(() {\n    _collections.add(RecipeCollection(\n      id: DateTime.now().millisecondsSinceEpoch.toString(),\n      name: _nameController.text.trim(),\n      recipeIds: [],\n      createdAt: DateTime.now(),\n    ));\n  });\n}"
+        }
+      ]
+    },
+    {
+      "heading": "حذف مجموعة (_showDeleteDialog)",
+      "items": [
+        {
+          "type": "p",
+          "text": "من قائمة PopupMenuButton في رأس أي بطاقة (الخيار الوحيد «حذف المجموعة» بلون أحمر) يُفتح حوار تأكيد عنوانه «حذف المجموعة» مع نص «هل تريد حذف هذه المجموعة نهائيًا؟». يؤكد زر الحذف الأحمر عملية removeWhere على id ثم يعرض SnackBar حمراء «تم حذف المجموعة». الحذف يطال المجموعة نفسها فقط دون حذف الوصفات المرتبطة من المخزون العام."
+        }
+      ]
+    },
+    {
+      "heading": "إضافة وصفة إلى مجموعة (_showAddRecipeToCollectionDialog)",
+      "items": [
+        {
+          "type": "num",
+          "items": [
+            "قراءة قائمة الوصفات الفعلية من RecipeProvider عبر context.read<RecipeProvider>().recipes.",
+            "تحديد المجموعة المستهدفة بـ firstWhere على id، ثم استخراج الوصفات المتاحة = الوصفات التي لا يحتوي معرفها في recipeIds.",
+            "إذا لم يكن هناك وصفات متاحة تُعرض SnackBar تحذيرية «جميع الوصفات مضافة بالفعل» وتُنهى العملية.",
+            "وإلا تُفتح showModalBottomSheet بارتفاع 60% من الشاشة وواجهة سفلية دائرية، فيها شريط عنوان «إضافة وصفة» مع زر إغلاق، وقائمة ListView.builder ببطاقات ListTile لكل وصفة متاحة.",
+            "كل صف يعرض CircleAvatar بأيقونة restaurant_menu بعداد اخضر oliveGreen واسم الوصفة ووقت الطهي، مع أيقونة add_circle_outline، وبالضغط عليه يُضاف معرف الوصفة إلى collection.recipeIds عبر setState، ويُغلق الورقة وتُعرض SnackBar «تمت إضافة X إلى المجموعة»."
+          ]
+        },
+        {
+          "type": "code",
+          "text": "final recipes = context.read<RecipeProvider>().recipes;\nfinal availableRecipes =\n    recipes.where((r) => !collection.recipeIds.contains(r.id)).toList();\nonTap: () {\n  setState(() { collection.recipeIds.add(recipe.id); });\n  Navigator.pop(context);\n}"
+        }
+      ]
+    },
+    {
+      "heading": "بناء بطاقة المجموعة (_buildCollectionCard)",
+      "items": [
+        {
+          "type": "p",
+          "text": "كل مجموعة تُعرض كبطاقة Container بحواف دائرية 20 وظل cardShadow، وتتكوّن من ثلاثة أجزاء: (1) رأس بتدرج لوني LinearGradient من برتقالي شفاف 0.8 إلى برتقالي كامل، يحمل أيقونة folder_outlined داخل مربع أبيض شفاف واسم المجموعة بالخط الأبيض مع وصفتها (بسطر واحد واقتصاص)، وزر PopupMenuButton أبيض بحذف المجموعة كنشاط وحيد."
+        },
+        {
+          "type": "p",
+          "text": "(2) منطقة المحتوى: إن كانت الوصفات المرتبطة فارغة تُعرض حالة داخلية بأيقونة folder_open رمادية ونص «لا توجد وصفات بعد»، وإلا شريط أفقي SizedBox بارتفاع 120 مع ListView.builder أفقي (scrollDirection: horizontal) بعرض 100 لكل عنصر، كل عنصر فيه صورة مربعة 80×80: إن وُجدت recipe.image تُعرض عبر Image.network مع fit: BoxFit.cover و errorBuilder يلجأ لأيقونة restaurant_menu عند فشل التحميل، وإلا أيقونة افتراضية بلون الزيتون الأخضر، مع اسم الوصفة بخط صغير 10 pt وسطر واحد. (3) شريط سفلي بخط فاصل علوي يعرض عدد الوصفات «X وصفة» وزر TextButton.icon «إضافة وصفة» لفتح الورقة السفلية."
+        },
+        {
+          "type": "code",
+          "text": "final collectionRecipes =\n    recipes.where((r) => collection.recipeIds.contains(r.id)).toList();\nSizedBox(\n  height: 120,\n  child: ListView.builder(\n    scrollDirection: Axis.horizontal,\n    itemCount: collectionRecipes.length,\n    ..."
+        }
+      ]
+    },
+    {
+      "heading": "العرض العام والحالة الفارغة",
+      "items": [
+        {
+          "type": "p",
+          "text": "الجسد في build: إذا كانت _collections فارغة تُعرض EmptyStatePresets.noCollections() (سطر 174 في widgets/empty_state_widget.dart)، وإلا ListView.builder بحشوة 16 يبني _buildCollectionCard لكل مجموعة. شريط التطبيق بعنوان «مجموعات الوصفات» وزر رجوع Icons.arrow_forward_ios، ولا يُعرض عدّاد في شريط التطبيق على عكس شاشة المسودات."
+        }
+      ]
+    },
+    {
+      "heading": "جدول ملخص إجراءات الشاشة",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الإجراء", "الموضع", "النتيجة"],
+          "rows": [
+            ["إنشاء مجموعة", "زر عائم +", "إضافة RecipeCollection جديدة باسم ووصف (اختياري)"],
+            ["حذف مجموعة", "menu > حذف المجموعة", "حوار تأكيد ثم removeWhere من _collections"],
+            ["إضافة وصفة", "زر «إضافة وصفة» في أسفل البطاقة", "ورقة سفلية بالوصفات المتاحة ثم إضافة id إلى recipeIds"],
+            ["عرض وصفات المجموعة", "الشريط الأفقي في البطاقة", "مصغّرات بصورة أو أيقونة مع اسم الوصفة"],
+            ["الرجوع", "سهم AppBar", "Navigator.pop لمسار الصفحة السابقة"]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "ملاحظات",
+          "text": "عمليات المجموعات (إنشاء/حذف/إضافة وصفات) لا تُحفظ خارج الذاكرة؛ عند إعادة تشغيل التطبيق تعود العيّنات الثلاث الافتراضية. كما لا توفر الشاشة إمكانية تعديل اسم أو وصف مجموعة قائمة، ولا إزالة وصفة منفردة من مجموعة."
+        }
+      ]
+    }
+  ],
+  "conclusion": "شاشة RecipeCollectionsScreen تقدّم تجربة تصنيف الوصفات في مجموعات عبر بطاقات مزخرفة بتدرج برتقالي، وتربط مجموعة وصفات (قوائم معرفات) بالمخزون الفعلي القادم من RecipeProvider؛ إذ تُفلتر الوصفات حسب recipeIds لعرض مصغّراتها أفقيًا وإتاحة إضافة وصفات جديدة لم تُضمّن بعد. تبقى المجموعات نفسها بيانات مؤقتة في الذاكرة تعتمد على عيّنات افتراضية، ما يجعلها واجهة تنتظر ربطها بطبقة تخزين مستمرة."
+}

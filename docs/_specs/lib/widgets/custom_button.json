@@ -1,0 +1,76 @@
+{
+  "file_path": "lib/widgets/custom_button.dart",
+  "title": "الزر المخصص CustomButton",
+  "lines": 129,
+  "summary": "غلاف موحّد للأزرار في التطبيق يدعم نمطين رئيسيين: زر مرتفع (ElevatedButton) وزر محيطي (OutlinedButton)، مع خيار تحميل داخلي (مؤشر دائري)، وأيقونة اختيارية، وأبعاد وألوان قابلة للتخصيص. يُبسّط توحيد أزرار الإجراءات الأساسية في مختلف الشاشات.",
+  "sections": [
+    {
+      "heading": "نظرة عامة",
+      "items": [
+        {"type": "p", "text": "مكوّن StatelessWidget يعيد توجيه التنسيق لعنصري Material: ElevatedButton للأنماط الرئيسية وOutlinedButton للأنماط الثانوية. أهم ميزة: عند تفعيل حالة التحميل (isLoading) يُعطَّل الزر تلقائيًا ويُستبدل المحتوى بمؤشر تقدم دائري، لمنع تكرار الإرسال أثناء العمليات الطويلة."}
+      ]
+    },
+    {
+      "heading": "خصائص المنشئ",
+      "items": [
+        {"type": "table", "header": ["الخاصية", "النوع/الافتراضي", "الغرض"], "rows": [
+          ["text", "String (مطلوب)", "نص الزر"],
+          ["onPressed", "VoidCallback?", "إجراء الضغط"],
+          ["isLoading", "bool (false)", "عرض مؤشر التحميل وتعطيل الزر"],
+          ["isOutlined", "bool (false)", "نمط محيطي بدل المرتفع"],
+          ["icon", "IconData?", "أيقونة اختيارية أمام النص"],
+          ["width", "double?", "عرض الزر"],
+          ["height", "double? (افتراضي 50)", "ارتفاع الزر عند العرض"],
+          ["backgroundColor", "Color? (أخضر أساسي)", "لون الخلفية/الحدود"],
+          ["foregroundColor", "Color? (أبيض)", "لون النص والأيقونة أو اللون المميز"],
+          ["borderRadius", "double (12)", "استدارة الزوايا"],
+          ["padding", "EdgeInsetsGeometry? (24,14)", "حشوة داخلية مخصصة"]
+        ]},
+        {"type": "code", "text": "const CustomButton({super.key, required this.text, this.onPressed,\n  this.isLoading = false, this.isOutlined = false, this.icon, ...})"}
+      ]
+    },
+    {
+      "heading": "منطق العرض",
+      "items": [
+        {"type": "p", "text": "تعتمد build أولاً على حساب effectiveOnPressed = isLoading ? null : onPressed؛ فتفعيل التحميل يُلغى المعالج ويظهر الزر معطَّلاً. ثم يختار إما _buildElevatedButton أو _buildOutlinedButton حسب isOutlined."},
+        {"type": "code", "text": "final effectiveOnPressed = isLoading ? null : onPressed;\nif (isOutlined) { return _buildOutlinedButton(effectiveOnPressed); }\nreturn _buildElevatedButton(effectiveOnPressed);"}
+      ]
+    },
+    {
+      "heading": "الزر المرتفع (_buildElevatedButton)",
+      "items": [
+        {"type": "p", "text": "SizedBox بعرض width وارتفاع height أو 50 يلف ElevatedButton بـ ElevatedButton.styleFrom:"},
+        {"type": "bullet", "text": "backgroundColor حسب parameter أو primaryGreen؛ foregroundColor حسب param أو أبيض."},
+        {"type": "bullet", "text": "لونان معطّلان (disabled): خلفية خضراء بشفافية 0.5، ونص white70."},
+        {"type": "bullet", "text": "elevation 2 وظل بلون الخلفية بشفافية 0.3."},
+        {"type": "bullet", "text": "padding (24,14) الافتراضي، وحواف RoundedRectangleBorder بالدائرة المحددة."}
+      ]
+    },
+    {
+      "heading": "الزر المحيطي (_buildOutlinedButton)",
+      "items": [
+        {"type": "p", "text": "SizedBox بارتفاع 50 أو المحدد يلف OutlinedButton بـ OutlinedButton.styleFrom:"},
+        {"type": "bullet", "text": "foregroundColor حسب param أو primaryGreen."},
+        {"type": "bullet", "text": "حد BorderSide بلون backgroundColor أو primaryGreen بسمك 1.5."},
+        {"type": "bullet", "text": "padding وحواف مشابهة للمرتفع."}
+      ]
+    },
+    {
+      "heading": "_buildChild (المحتوى الداخلي)",
+      "items": [
+        {"type": "num", "items": [
+          "إن كان isLoading: يظهر مؤشر CircularProgressIndicator بحجم 22 وسماكة 2.5 ولون foregroundColor (أو أبيض).",
+          "خلاف ذلك إن كان icon موجودًا: Row يضم Icon بحجم 20 ثم النص بحجم 16 ووزن 600.",
+          "عند عدم وجود أيقونة: نص بسيط بنفس التنسيق."
+        ]}
+      ]
+    },
+    {
+      "heading": "إعادة الاستخدام",
+      "items": [
+        {"type": "p", "text": "يُستخدم هذا الزر في أزرار تسجيل الدخول/التسجيل (مع isLoading أثناء المصادقة والنصوص العربية)، أزرار حفظ الوصفة وتعديلها، أزرار إضافة مجموعات، وأزرار التصفّح المتكررة بأنماط محيطية/مرتفعة وألوان مخصصة حسب السياق."}
+      ]
+    }
+  ],
+  "conclusion": "CustomButton يبسّط إنشاء أزرار موحّدة ومتسقة في كامل التطبيق، مع دعم لحالة التحميل تمنع إرسال البيانات مرتين، ومرونة تامة في الألوان والأبعاد والأنماط، ما يجعل إدارة الواجهة أسهل وأكثر انسجامًا مع نظام الألوان والخط Cairo الخاص بالتطبيق."
+}

@@ -1,0 +1,136 @@
+{
+  "file_path": "lib/screens/settings/settings_screen.dart",
+  "title": "شاشة الإعدادات — تفضيلات المستخدم (المظهر، اللغة، الإشعارات)، الخصوصية، وإدارة الحساب",
+  "lines": 566,
+  "summary": "شاشة إعدادات شاملة (StatefulWidget) تعرض تفضيلات المستخدم على شكل أقسام: المظهر (الوضع الداكن)، اللغة (عربي/إنجليزي)، الإشعارات (مفتاح رئيسي ومفاتيح فرعية شرطية: تحديثات الوصفات، المتابعون الجدد، التعليقات)، البريد الإلكتروني، الخصوصية والأمان (روابط لسياسة الخصوصية/الشروط)، وإدارة الحساب (تسجيل الخروج من هذا الجهاز، من جميع الأجهزة، حذف الحساب). تعتمد الشاشة على SharedPreferences لتخزين الإعدادات محلياً محمولةً من المرة القادمة، وتستخدم AuthProvider لتسجيل الخروج، كما يوجد مسار حذف حساب محمي بكتابة كلمة «حذف» في حقل تأكيد.",
+  "sections": [
+    {
+      "heading": "نظرة عامة ودور الشاشة",
+      "items": [
+        {"type": "p", "text": "هي نقطة التحكم المركزية بتفضيلات المستخدم وحسابه. تجمع بين: مفتاح تبديل فوري للوضع الداكن، قائمة منسدلة لاختيار اللغة، مفتاح رئيسي للإشعارات يصحبه ثلاثة مفاتيح فرعية تظهر فقط عند تفعيل الإشعارات، مفتاح بريد إلكتروني، رابطين للخصوصية والشروط، وثلاث بطاقات لإدارة الجلسة والحساب."},
+        {"type": "p", "text": "كل تغيير يكتب فوراً إلى SharedPreferences بلا أزرار حفظ إضافية، وتُقرأ القيم المحفوظة عند فتح الشاشة (initState) لتُحمَّل الحالة السابقة للمستخدم."}
+      ]
+    },
+    {
+      "heading": "الاستيرادات والاعتماديات",
+      "items": [
+        {"type": "code", "text": "import 'package:flutter/material.dart';\nimport 'package:provider/provider.dart';\nimport 'package:shared_preferences/shared_preferences.dart';\nimport '../../config/theme.dart';\nimport '../../config/routes.dart';\nimport '../../providers/auth_provider.dart';\nimport '../../utils/responsive.dart';"},
+        {"type": "bullet", "text": "provider: للوصول إلى AuthProvider (context.read) في دوال الخروج."},
+        {"type": "bullet", "text": "shared_preferences: التخزين المحلي الدائم للتفضيلات."},
+        {"type": "bullet", "text": "theme.dart, routes.dart, auth_provider.dart, utils/responsive.dart (لتحديد الحشوة المتجاوبة Responsive.padding)."}
+      ]
+    },
+    {
+      "heading": "حالة الشاشة: الحقول والقيم الافتراضية",
+      "items": [
+        {"type": "code", "text": "bool _darkMode = false;\nbool _notificationsEnabled = true;\nbool _emailNotifications = true;\nbool _recipeUpdates = true;\nbool _newFollowers = true;\nbool _comments = true;\nString _selectedLanguage = 'ar';"},
+        {"type": "table", "header": ["الحقل", "النوع", "القيمة الافتراضية", "الوظيفة"], "rows": [
+          ["_darkMode", "bool", "false", "تفعيل الوضع الداكن"],
+          ["_notificationsEnabled", "bool", "true", "التحكم الرئيسي بكل الإشعارات"],
+          ["_emailNotifications", "bool", "true", "ملخص بريد أسبوعي"],
+          ["_recipeUpdates", "bool", "true", "إشعار وصفات جديدة من الطهاة المتابَعين"],
+          ["_newFollowers", "bool", "true", "إشعار بوجود متابع جديد"],
+          ["_comments", "bool", "true", "إشعار عند الرد على تعليقك"],
+          ["_selectedLanguage", "String", "'ar'", "اللغة المختارة (ar/en)"]
+        ]}
+      ]
+    },
+    {
+      "heading": "التهيئة: initState و _loadSettings",
+      "items": [
+        {"type": "code", "text": "@override\nvoid initState() {\n  super.initState();\n  _loadSettings();\n}\n\nFuture<void> _loadSettings() async {\n  final prefs = await SharedPreferences.getInstance();\n  setState(() {\n    _darkMode = prefs.getBool('darkMode') ?? false;\n    ...\n    _selectedLanguage = prefs.getString('language') ?? 'ar';\n  });\n}"},
+        {"type": "p", "text": "عند فتح الشاشة يُستدعى SharedPreferences.getInstance ثم تُقرأ كل القيم بمفاتيحها النصية، مع إرجاع القيمة الافتراضية الحسنة عبر العامل ?? إن لم يكن المفتاح محفوظاً بعد. القراءة تُغلَّف في setState حتى تُبنى الواجهة بالقيم الفعلية المحمّلة."}
+      ]
+    },
+    {
+      "heading": "دالة _saveSetting: آلية الحفظ الموحدة",
+      "items": [
+        {"type": "code", "text": "Future<void> _saveSetting(String key, dynamic value) async {\n  final prefs = await SharedPreferences.getInstance();\n  if (value is bool) await prefs.setBool(key, value);\n  else if (value is String) await prefs.setString(key, value);\n}"},
+        {"type": "p", "text": "دالة عامة تكتب القيمة وفق نوعها (bool أو String) تحت نفس المفتاح المستخدم في القراءة، فيبقى التعامل مع التخزين موحّداً لجميع الإعدادات."},
+        {"type": "note", "title": "ملاحظة الحفظ غير المنتظر", "text": "الكتابة تتم بدون await أو انتظار من جهة المستدعي، ولا يوجد معالجة خطأ (try/catch) إن فشل التخزين، وتُعتبر التحديثات البصرية مصدر القيمة الراهنة دائماً."}
+      ]
+    },
+    {
+      "heading": "مفاتيح التبديل ومعالجاتها (Toggle handlers)",
+      "items": [
+        {"type": "code", "text": "void _toggleDarkMode(bool value) {\n  setState(() => _darkMode = value);\n  _saveSetting('darkMode', value);\n}"},
+        {"type": "p", "text": "كل مفتاح (الوضع الداكن، الإشعارات، التحديثات، المتابعون، التعليقات، البريد) يتبع النمط نفسه: تحديث الحقل عبر setState ليعيد البناء فوراً، ثم استدعاء _saveSetting بالمفتاح المطابق. أما اللغة فتُحدَّث عبر onChanged الخاص بـ DropdownButton مع حفظ value تحت مفتاح language."},
+        {"type": "note", "title": "تنشيط الوضع الداكن فعلياً", "text": "الشاشة تخزن قيمة _darkMode فقط ولا يوجد فحص هنا لكيفية تطبيقها (ThemeMode/MaterialApp). تطبيق السمة الحقيقية يجب أن يُدار في المستوى الأعلى (كأن يستمع للـ SharedPreferences أو عبر Provider متخصص) خارج هذا الملف."}
+      ]
+    },
+    {
+      "heading": "تسجيل الخروج: الحوار والخياران",
+      "items": [
+        {"type": "p", "text": "زر «تسجيل الخروج من جميع الأجهزة» يفتح AlertDialog بعنوان «تسجيل الخروج» وسؤال: «هل تريد تسجيل الخروج من هذا الجهاز فقط أم من جميع الأجهزة؟»، وبه زرَّان: «هذا الجهاز فقط» (نص برتقالي) و «جميع الأجهزة» (زر بارز أحمر background: AppTheme.error)."},
+        {"type": "code", "text": "Future<void> _logoutCurrentDevice() async {\n  await context.read<AuthProvider>().logout();\n  if (!mounted) return;\n  Navigator.pushNamedAndRemoveUntil(context, AppRoutes.login, (route) => false);\n  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تم تسجيل الخروج من هذا الجهاز'), backgroundColor: AppTheme.success));\n}"},
+        {"type": "bullet", "text": "بطاقة «تسجيل الخروج من هذا الجهاز» في القائمة تستدعي _logoutCurrentDevice مباشرة دون حوار."},
+        {"type": "bullet", "text": "_logoutAllDevices: تنفِّذ نفس التسلسل (logout ثم مسح الرصة ثم إشعار snack باللون الأخضر) مع نص نجاح مختلف: «تم تسجيل الخروج من جميع الأجهزة»."},
+        {"type": "note", "title": "ملاحظة: التفرقة بين الجهازين حالياً صورية", "text": "كلتا الدالتين تستدعيان نفس AuthProvider.logout() ولا يوجد فرق تنفيذي حقيقي بين «هذا الجهاز فقط» و«جميع الأجهزة»؛ المنطق المميز (لمسات جهات أخرى / رمز أجهزة متعدد) غير منفّذ بعد في شاشة الإعدادات."}
+      ]
+    },
+    {
+      "heading": "حذف الحساب: حوار تأكيد مزدوج",
+      "items": [
+        {"type": "p", "text": "بطاقة «حذف الحساب» (حمراء) تفتح _deleteAccount: حوار تحذيري بعنوان أحمر «حذف الحساب» ونص يوضح أن الإجراء نهائي لا يمكن التراجع عنه، مع زر إلغاء وزرار «حذف نهائياً» أحمر."},
+        {"type": "p", "text": "عند الضغط على «حذف نهائياً» يُفتح حوار ثانٍ _confirmDeleteAccount يحتوي حقل TextField (TextEditingController) يطلب من المستخدم كتابة كلمة «حذف» حرفياً للتحقق من الجدية."},
+        {"type": "code", "text": "onPressed: () {\n  if (controller.text == 'حذف') {\n    Navigator.pop(ctx);\n    Navigator.pushNamedAndRemoveUntil(context, AppRoutes.login, (route) => false);\n    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تم حذف الحساب بنجاح'), backgroundColor: AppTheme.error));\n  }\n},"},
+        {"type": "bullet", "text": "الشرط: مقارنة النص المكتوب بالضبط مع كلمة «حذف»؛ أي اختلاف (فراغات زائدة أو إعادة تهجئة) يجعل زر التأكيد بلا أثر صريح (لا رسالة خطأ)."},
+        {"type": "bullet", "text": "إذا نجح الشرط: إغلاق الحوار، والانتقال لشاشة تسجيل الدخول بعد مسح الرصة كلها، مع SnackBar أحمر يقول «تم حذف الحساب بنجاح»."},
+        {"type": "note", "title": "ملاحظة", "text": "لا تُستدعى خدمة خلفية داخل _confirmDeleteAccount لتنفيذ الحذف فعلياً على الخادم؛ المنطق هنا يكتفي بالتنقل والمؤشرات البصرية، وربما يكون الحذف النهائي مفوّضاً لأماكن أخرى لم تُستدعَ بعد في هذه الشاشة."}
+      ]
+    },
+    {
+      "heading": "Shجرة build(): هيكل الصفحة وأقسامها",
+      "items": [
+        {"type": "code", "text": "return Directionality(\n  textDirection: TextDirection.rtl,\n  child: Scaffold(\n    appBar: AppBar( title: Text('الإعدادات'), leading: back-button arrow_forward_ios, pop() ),\n    body: ListView( padding: EdgeInsets.all(Responsive.padding(context)), children: [...الأقسام] )\n  )\n);"},
+        {"type": "p", "text": "شريط علوي بعنوان «الإعدادات» وزر رجوع سهمي (Icons.arrow_forward_ios) يستدعي Navigator.pop. المحتوى داخل ListView بحشوة متجاوبة من Responsive.padding(context) ليتناسب مع عرض الشاشة (هاتف/لوحي)."},
+        {"type": "num", "items": [
+          "قسم المظهر: عنوان «المظهر» بأيقونة لوحة ألوان، ثم بطاقة «الوضع الداكن» بمفتاح Switch يُغيّر _darkMode.",
+          "قسم اللغة: عنوان «اللغة»، وبطاقة «لغة التطبيق» تعرض في سطرها الفرعي قيمة اللغة الحالية نصياً، مع DropdownButton (قائمتان: ar العربية / en English) يوقف زينة السطر السفلي underline ويتغير لون قائمته إلى الأبيض.",
+          "قسم الإشعارات: مفتاح رئيسي «الإشعارات»، وفوقه شرط if (_notificationsEnabled): ثلاث بطاقات فرعية «تحديثات الوصفات» و«متابعون جدد» و«التعليقات» تظهر/تختفي ديناميكياً بحسب المفتاح الرئيسي.",
+          "قسم البريد الإلكتروني: بطاقة «إشعارات البريد» لمفتاح _emailNotifications بعنوان «استلام ملخص أسبوعي عبر البريد الإلكتروني».",
+          "قسم الخصوصية والأمان: بطاقتا تنقل «سياسة الخصوصية» و«الشروط والأحكام»، وكلاهما ينتقل عبر Navigator.pushNamed إلى نفس المسار '/privacy-policy'.",
+          "قسم الحساب: بطاقة «تسجيل الخروج من هذا الجهاز» (برتقالية تحذيرية) تنفذ مباشرة، وبطاقة «تسجيل الخروج من جميع الأجهزة» (حمراء) تفتح حوار الخيارين، وبطاقة «حذف الحساب» (حمراء) تفتح حوار الحذف، وتليها مسافة سفلية 32."
+        ]}
+      ]
+    },
+    {
+      "heading": "الدوال المساعدة لبناء البطاقات",
+      "items": [
+        {"type": "p", "text": "_buildSectionHeader(title, icon): ترويسة قسم بأيقونة برتقالية بحجم 20 وعنوان برتقالي غامق بحجم 16، مع حشوة رأسية 8 — تُستخدم لبدء كل مجموعة إعدادات."},
+        {"type": "code", "text": "_buildSettingCard({ required title, subtitle, trailing, icon })\n: Container(white, radius 14, shadow خفيف) > ListTile(\n  leading: أيقونة زيتونية داخل خلفية زيتونية شفافة،\n  title: العنوان، subtitle: الوصف،\n  trailing: الودجت الممرَّر (Switch أو DropdownButton) )"},
+        {"type": "p", "text": "_buildSettingCard: بطاقة بيضاء مرتفعة قليلاً تحوي ListTile بقيادة أيقونة محاطة بخلفية زيتونية شفافة، والعنوان أدناه بحجم 15 وصرامة w600، ووصف أصغر رمادي، والذيل هو widget التبادل الممرَّر من المستدعي (مفتاح أو قائمة منسدلة)."},
+        {"type": "code", "text": "_buildNavigationCard({ required title, subtitle, icon, onTap, iconColor, textColor })\n: بطاقة مشابهة لكن ListTile.onTap = onTap و trailing ثابت: Icons.arrow_back_ios_new رمادي"},
+        {"type": "p", "text": "_buildNavigationCard: نسخة خاصة بالبطاقات القابلة للنقر (سياسة الخصوصية، الشروط، الخروج، الحذف): تعرض سهم رجوع ثابت في الذيل، وتقبل ألواناً مخصصة لأيقونة/نص البطاقة؛ الافتراضي green، والبطاقات التحذيرية تمرر AppTheme.warning أو AppTheme.error."}
+      ]
+    },
+    {
+      "heading": "مفاتيح التخزين المستخدمة (SharedPreferences)",
+      "items": [
+        {"type": "table", "header": ["المفتاح", "القيمة المحفوظة", "القيمة الافتراضية"], "rows": [
+          ["darkMode", "bool", "false"],
+          ["notificationsEnabled", "bool", "true"],
+          ["emailNotifications", "bool", "true"],
+          ["recipeUpdates", "bool", "true"],
+          ["newFollowers", "bool", "true"],
+          ["comments", "bool", "true"],
+          ["language", "string", "'ar'"]
+        ]},
+        {"type": "bullet", "text": "جميع القيم تُكتب محلياً على الجهاز فقط عبر SharedPreferences ولا تُشترك في مزامنة سحابية."},
+        {"type": "bullet", "text": "لا توجد آلية تسجيل أحداث أو مراقبة للتغييرات؛ أي تطبيق فعلي للوضع الداكن أو اللغة يجب أن يقرأ هذه المفاتيح في نقطة أعلى (كالبوابة الرئيسية أو المزوّدات)."}
+      ]
+    },
+    {
+      "heading": "ملاحظات وحالات طرفية",
+      "items": [
+        {"type": "bullet", "text": "عند تعطيل _notificationsEnabled تختفي المفاتيح الفرعية الثلاثة من الشاشة (إذا ظهرت) لكن قيمها المخزنة تبقى كما هي؛ فإعادة التفعيل تسترجعه."},
+        {"type": "bullet", "text": "الانتقال إلى '/privacy-policy' سلسلة مسار نصية مباشرة وليست ثابتة AppRoutes — يجب مواءمتها عند إعادة هيكلة الثوابت."},
+        {"type": "bullet", "text": "لا يوجد سكر تفعيل فعلي للتطبيق الفوري للغة: تغيير DropdownButton يحفظ فقط القيمة، ولا يُعاد بناء التطبيق بنص إنجليزي، لذا سلوك «التبديل اللحظي» غير مكتمل."},
+        {"type": "bullet", "text": "بعد نجاح الخروج أو الحذف يُستخدم pushNamedAndRemoveUntil بفتيل (route) => false لتطهير الرصة بالكامل ومنع العودة بالمفاتيح الخلفية."},
+        {"type": "bullet", "text": "الفحوصات mounted بعد الـ await في دوال الخروج تحمي من استدعاء التنقل بعد زوال الشاشة."},
+        {"type": "bullet", "text": "أخطاء SharedPreferences غير معالجة، وحدوث فشل قراءة يجعل القيم الافتراضية هي المستخدمة (بفضل ??)."}
+      ]
+    }
+  ],
+  "conclusion": "شاشة الإعدادات شاشة عميقة وشاملة: دولة حفظ محلية صلبة عبر SharedPreferences، وواجهة مقسمة بوضوح (مظهر/لغة/إشعارات/بريد/خصوصية/حساب) ببطاقات أنيقة وتبديل ديناميكي، مع حوارات تأكيد لتسجيل الخروج وحماية إضافية بالكتابة اليدوية «حذف» قبل الإزالة النهائية للحساب. نقاط التحسين المقترحة: التفريق الفعلي بين خروج الجهاز الواحد والخروج الجماعي، تنفيذ منطق التطبيق الحقيقي للوضع الداكن واللغة في طبقة أعلى، إضافة معالجة أخطاء للتخزين، وتنفيذ منطق الحذف السحابي المطلوب بعد التأكيد."
+}

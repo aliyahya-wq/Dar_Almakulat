@@ -1,0 +1,52 @@
+{
+  "file_path": "lib/screens/admin/admin_login_screen.dart",
+  "title": "شاشة تسجيل دخول المدير (لوحة التحكم)",
+  "lines": 305,
+  "summary": "شاشة مصادقة خاصة بالمدير تُتيح إدخال البريد الإلكتروني وكلمة المرور، والتحقق من أن الحساب يحمل صلاحية المدير عبر AuthProvider، ثم الانتقال إلى لوحة التحكم (AdminDashboardScreen) مع تجاهل عملية تسجيل الدخول للمستخدمين العاديين.",
+  "sections": [
+    {
+      "heading": "نظرة عامة والبنية",
+      "items": [
+        {"type": "p", "text": "الملف يوضّح واجهة Flutter من نوع StatefulWidget اسمها AdminLoginScreen مع الحالة الداخلية _AdminLoginScreenState التي تستخدم SingleTickerProviderStateMixin لتحريك أيقونة الشعار عند فتح الشاشة."},
+        {"type": "code", "text": "class AdminLoginScreen extends StatefulWidget {\n  const AdminLoginScreen({super.key});\n  @override\n  State<AdminLoginScreen> createState() => _AdminLoginScreenState();\n}"},
+        {"type": "p", "text": "يعتمد التنفيذ على Provider للوصول إلى AuthProvider، وعلى AppTheme من ملف الإعدادات للحصول على الألوان، وعلى فئة Responsive للتجاوب مع أحجام الشاشات المختلفة."}
+      ]
+    },
+    {
+      "heading": "حالة الشاشة والحقول",
+      "items": [
+        {"type": "p", "text": "تحتفظ الحالة بمراجع Form وGlobalKey للتحقق من صحة الإدخالات، إضافة إلى متحكمين للنصوص: حقل البريد _emailController المسبق التعبئة بقيمة admin@daralmakulat.com كقيمة افتراضية، وحقل كلمة المرور _passwordController الفارغ."},
+        {"type": "table", "header": ["المتغير", "الدور"], "rows": [["_formKey", "مفتاح Form للتحقق من صحة الإدخالات"], ["_emailController", "يتحكم بنص حقل البريد الإلكتروني مع قيمة افتراضية معروضة"], ["_passwordController", "يتحكم بنص حقل كلمة المرور"], ["_obscurePassword", "يخفي/يُظهر كلمة المرور"], ["_isLoading", "يحدد حالة التحميل وتعطيل الزر"], ["_animController", "متحكم الرسوم المتحركة للشعار"], ["_scaleAnimation", "حركة تدرّج الحجم elasticOut للشعار"]]}
+      ]
+    },
+    {
+      "heading": "الرسوم المتحركة ودورة الحياة",
+      "items": [
+        {"type": "p", "text": "في initState يتم إنشاء AnimationController بمدة 600 مللي ثانية مع منحنى Curves.elasticOut، ثم استدعاء forward() لتشغيل حركة ScaleTransition على أيقونة الإدارة عند فتح الشاشة."},
+        {"type": "p", "text": "في dispose يتم تحرير موارد المتحكمين النصية ومتحكم الرسوم المتحركة لتجنب تسرب الذاكرة."}
+      ]
+    },
+    {
+      "heading": "عملية تسجيل الدخول _handleLogin",
+      "items": [
+        {"type": "num", "items": ["التحقق من صحة النموذج عبر _formKey.currentState!.validate()؛ إن فشل التحقق يُلغى الإجراء.", "ضبط _isLoading إلى true لعرض مؤشر التحميل وتعطيل الزر.", "انتظار 800 مللي ثانية محاكاةً للتأخير، ثم التحقق من mounted قبل المتابعة.", "استدعاء context.read<AuthProvider>().login(email, password) الذي يُرجع كائن المستخدم بعد المصادقة.", "فحص صلاحية المدير عبر (user?.isAdmin ?? false)؛ الحساب العادي يُرفض.", "عند فشل صلاحية المدير يُعرض SnackBar أحمر بالنص: هذا الحساب ليس حساب مدير.", "عند النجاح يتم الانتقال إلى AdminDashboardScreen عبر Navigator.pushReplacement مع استبدال الشاشة الحالية."]},
+        {"type": "code", "text": "final user = await context.read<AuthProvider>().login(\n  _emailController.text.trim(),\n  _passwordController.text,\n);\nif (!(user?.isAdmin ?? false)) { ... }"},
+        {"type": "p", "text": "أي استثناء يُرمى من AuthProvider أثناء المصادقة يُلتقط في كتلة catch ويُعرض عبر SnackBar أحمر مع نص الخطأ، مع إعادة تعيين _isLoading إلى false."}
+      ]
+    },
+    {
+      "heading": "واجهة المستخدم والبناء",
+      "items": [
+        {"type": "p", "text": "الشاشة ملفوفة في Directionality بنمط RTL لعرض النصوص العربية، مع خلفية رمادية فاتحة (Color(0xFFF5F5F5))، وSafeArea، وتوسيط المحتوى داخل SingleChildScrollView مع ConstrainedBox بأقصى عرض من Responsive.maxContentWidth."},
+        {"type": "num", "items": ["أيقونة admin_panel_settings داخل دائرة خضراء شبه شفافة مع حركة ScaleTransition.", "عنوان «لوحة التحكم - تسجيل الدخول» ووصف «أدخل بيانات المدير للوصول للوحة التحكم».", "حقل البريد الإلكتروني مع validator يتطلب تعبئة الحقل واحتواء قيمة على الرمز @ وإلا تُعرض رسالة «البريد الإلكتروني غير صحيح».", "حقل كلمة المرور مع زر إظهار/إخفاء (Icons.visibility / visibility_off) وvalidator يتطلب تعبئة وعدم قِصَر الحقل عن 6 محارف.", "زر بدوام كامل لدخول لوحة التحكم، يعرض CircularProgressIndicator أثناء _isLoading، وزر ثانوي «العودة للتطبيق» يستدعي Navigator.pop."]}
+      ]
+    },
+    {
+      "heading": "مزايا الشكل والتنسيق",
+      "items": [
+        {"type": "table", "header": ["المكوّن", "التنسيق"], "rows": [["خلفية الشاشة", "Color(0xFFF5F5F5)"], ["أيقونة الشعار", "admin_panel_settings بحجم 64 ولون primaryGreen"], ["حقول الإدخال", "خلفية بيضاء وحواف دائرية 14 وزوايا ملوّنة عند التركيز"], ["زر الدخول", "خلفية primaryGreen ونص أبيض وارتفاع 52"], ["رسالة الاعتراض", "SnackBar بخلفية حمراء للنصوص الإنجليزية مثل نص الخطأ"]]}
+      ]
+    }
+  ],
+  "conclusion": "تُعد AdminLoginScreen بوابة الحماية الأولى للواجهة الإدارية؛ فهي تعتمد على AuthProvider لمصادقة المستخدم والتحقق من خاصية isAdmin قبل السماح بالوصول إلى لوحة التحكم، وتوفر واجهة عربية معكوسة (RTL) مع رسوم متحركة مبهجة وحقول مُتحقق منها وتغذية راجعة واضحة عبر SnackBar في حالات الرفض أو الأخطاء."
+}

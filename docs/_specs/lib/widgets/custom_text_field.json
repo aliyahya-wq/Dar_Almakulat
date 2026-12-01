@@ -1,0 +1,82 @@
+{
+  "file_path": "lib/widgets/custom_text_field.dart",
+  "title": "حقل النص المخصص CustomTextField",
+  "lines": 139,
+  "summary": "غلاف قابل لإعادة الاستخدام حول TextFormField يوحد مظهر وأسلوب حقول الإدخال في التطبيق (نصوص، كلمات مرور، حقول متعددة الأسطر، حقول للقراءة فقط). يتعامل تلقائيًا مع اتجاه النصوص نحو اليمين (RTL)، ويقدم دعمًا مدمجًا لعين إظهار/إخفاء كلمة المرور، مع تخصيص كامل للتحقق والرموز والحالات البصرية (الافتراضي، المُركّز، الخطأ).",
+  "sections": [
+    {
+      "heading": "نظرة عامة",
+      "items": [
+        {"type": "p", "text": "إعادة استخدام عالية لحقول الإدخال عبر الشاشات (نماذج تسجيل الدخول والتسجيل، نماذج إضافة الوصفات، البحث، حقول التعليقات...). يجمع إعدادات InputDecoration كاملة داخل مكان واحد: تعبئة رمادية فاتحة، حواف دائرية 12، ألوان تركيز خضراء، وألوان خطأ حمراء."}
+      ]
+    },
+    {
+      "heading": "خصائص المنشئ (أبرزها)",
+      "items": [
+        {"type": "table", "header": ["الخاصية", "النوع/الافتراضي", "الغرض"], "rows": [
+          ["label", "String (مطلوب)", "نص التسمية أعلى/داخل الحقل"],
+          ["hint", "String?", "النص الإرشادي عند الفراغ"],
+          ["prefixIcon", "IconData?", "أيقونة يمين الحقل (تُلوَّن أخضر)"],
+          ["suffixIcon", "Widget?", "عنصر يمين الحقل (يُستبدل بعين كلمة المرور)"],
+          ["controller", "TextEditingController?", "التحكم في النص"],
+          ["keyboardType", "TextInputType (نص)", "نوع لوحة المفاتيح"],
+          ["obscureText", "bool (false)", "إخفاء النص ككلمة مرور"],
+          ["readOnly", "bool (false)", "حقل للقراءة فقط"],
+          ["maxLines", "int (1)", "عدد الأسطر"],
+          ["maxLength", "int?", "أقصى طول للنص"],
+          ["validator", "String? Function(String?)?", "دالة التحقق من صحة الإدخال"],
+          ["onChanged", "void Function(String)?", "استدعاء عند تغيير النص"],
+          ["onTap", "void Function()?", "استدعاء عند الضغط على الحقل"],
+          ["focusNode", "FocusNode?", "عقدة التركيز للإدارة الخارجية"],
+          ["textInputAction", "TextInputAction (next)", "إجراء زر اللوحة (التالي/تم...)"],
+          ["onFieldSubmitted", "void Function(String)?", "استدعاء عند الإرسال من اللوحة"]
+        ]},
+        {"code": "", "text": ""}
+      ]
+    },
+    {
+      "heading": "الحالة الداخلية",
+      "items": [
+        {"type": "p", "text": "مكوّن StatefulWidget به حقل _obscured يهيَّأ من widget.obscureText عند initState، ويُحدَّث عبر setState عند الضغط على عين الإظهار/الإخفاء."}
+      ]
+    },
+    {
+      "heading": "بنية build()",
+      "items": [
+        {"type": "p", "text": "يلف الحقل داخل Directionality(textDirection: TextDirection.rtl) لضمان اتجاه النموذج العربي من اليمين لليسار بغض النظر عن لغة النظام. ثم TextFormField يُمرَّر إليه معظم الخصائص مباشرة (controller, keyboardType, obscureText, readOnly, maxLines, maxLength, validator, onChanged, onTap, focusNode, textInputAction, onFieldSubmitted)."},
+        {"type": "code", "text": "return Directionality(\n  textDirection: TextDirection.rtl,\n  child: TextFormField( controller: widget.controller, keyboardType: widget.keyboardType,\n    obscureText: _obscured, readOnly: widget.readOnly, ... ));"}
+      ]
+    },
+    {
+      "heading": "التصميم (InputDecoration)",
+      "items": [
+        {"type": "p", "text": "يُضبط InputDecoration كاملًا بالتالي:"},
+        {"type": "num", "items": [
+          "labelText و hintText مع alignLabelWithHint: true.",
+          "prefixIcon: أيقونة بحجم 20 بلون أخضر أساسي إن وُجدت.",
+          "suffixIcon: إن كان حقل كلمة مرور يعرض IconButton بعين visibility (تبديل _obscured) بلون رمادي، وإلا يستخدم widget.suffixIcon.",
+          "filled: true مع fillColor رمادي فاتح shade50.",
+          "border/enabledBorder: حواف دائرية 12 بحد رمادي shade300.",
+          "focusedBorder: حد أخضر أساسي سمك 2.",
+          "errorBorder/focusedErrorBorder: حد أحمر (error) سمك 1.5 ثم 2.",
+          "labelStyle/hintStyle: خط Cairo رمادي shade600/shade400 بحجم 14.",
+          "errorStyle: خط Cairo بحجم 12 ولون خطأ."
+        ]},
+        {"type": "code", "text": "focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12),\n  borderSide: const BorderSide(color: AppTheme.primaryGreen, width: 2)),\nerrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12),\n  borderSide: const BorderSide(color: AppTheme.error, width: 1.5)),"}
+      ]
+    },
+    {
+      "heading": "سلوك التفاعل",
+      "items": [
+        {"type": "p", "text": "يعمل الحقل كـ TextFormField قياسي داخل Form في الشاشات: يُستدعى validator عند التحقق من النموذج (FormState.validate)، ويُستدعى onChanged في كل تغيير، وonFieldSubmitted عند ضغط زر الإجراء في لوحة المفاتيح (next/done) لتسهيل التنقل بين الحقول. تمرر الشاشات FocusNode و controller عند الحاجة للتحكم البرمجي."}
+      ]
+    },
+    {
+      "heading": "إعادة الاستخدام",
+      "items": [
+        {"type": "p", "text": "يُستخدم في: نماذج تسجيل الدخول (كلمة مرور obscure)، التسجيل، نماذج إضافة/تعديل الوصفة متعددة الأسطر (وصف، مكونات، تعليمات) عبر maxLines كبير، حقول عمر/كميات رقمية عبر keyboardType، وحقول للقراءة فقط عبر readOnly."}
+      ]
+    }
+  ],
+  "conclusion": "CustomTextField يُوحّد مظهر جميع حقول الإدخال في التطبيق بمظهر عربي RTL متسق يدعم كلمات المرور بدمج مدمج، والتحقق الميداني، والتحكم الكامل في التركيز والواجهات. يجعل إدارة النماذج أبسط وأكثر قابلية للصيانة ويتكامل بسلاسة مع Flutter Form."
+}

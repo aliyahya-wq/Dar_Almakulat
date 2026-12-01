@@ -1,0 +1,42 @@
+{
+  "file_path": "lib/models/trash_item.dart",
+  "title": "نموذج عنصر المهملات (TrashItemModel) في منصة مشاركة الوصفات المنزلية",
+  "lines": 17,
+  "summary": "يعرّف هذا الملف النموذج TrashItemModel الذي يُمثّل عنصرًا محذوفًا منطقيًا (Soft Deleted) يُعرض في سلة المهملات لدى لوحة تحكم المشرف، بغية إمكانية استعادته أو حذفه نهائيًا. يحمل معرّف العنصر في المهملات، والمعرّف الأصلي للكائن المحذوف (originalId)، ونوع العنصر (وصفة/مستخدم/تعليق/فئة)، والاسم، ووصفًا فرعيًا اختياريًا، وتوقيت الحذف. النموذج بسيط جدًا: مُنشئ فقط بلا دوال toMap/fromMap، إذ يُبنى مباشرة داخل admin_provider.dart من كائنات النماذج الأخرى. يُستخدم في admin_provider.dart عبر getTrashItems وفي manage_trash_screen.dart لعرض/استعادة/حذف نهائي.",
+  "sections": [
+    {
+      "heading": "مقدمة عن النموذج ودوره",
+      "items": [
+        {"type": "p", "text": "TrashItemModel هو نموذج خفيف يعرض العناصر المحذوفة منطقيًا (بتعليم isDeleted) في سلة المهملات الخاصة بالمشرف. دورُه تسهيل عرض قائمة موحّدة بأنواع مختلفة (وصفات، مستخدمين، تعليقات، فئات) داخل شاشة واحدة دون الحاجة لتحميل كل نوع على حدة."},
+        {"type": "note", "title": "ملاحظة", "text": "هذا النموذج لا يطابق جدولًا مستقلاً في Supabase، بل يُبنى في وقت التشغيل (Runtime) من نتائج استعلامات عن أنواع متعددة، ثم يُظهرها المشرف للاستعادة أو الحذف النهائي."}
+      ]
+    },
+    {
+      "heading": "حقول النموذج",
+      "items": [
+        {"type": "table", "header": ["الاسم", "النوع", "الوصف"], "rows": [
+          ["id", "String (final)", "المعرّف الفريد لسجل المهملات (قد يكون نفس المعرّف الأصلي أو معرّفًا خاصًا بالعرض)."],
+          ["originalId", "String (final)", "المعرّف الأصلي للكائن المحذوف في جدوله الأصلي، يستخدم للاستعادة/الحذف."],
+          ["itemType", "String (final)", "نوع العنصر: 'recipe' / 'user' / 'comment' / 'category'."],
+          ["name", "String (final)", "اسم العنصر المحذوف المعروض (مثل عنوان وصفة أو اسم مستخدم)."],
+          ["subtitle", "String?", "وصف فرعي اختياري (مثل اسم الشيف أو تفاصيل إضافية)."],
+          ["deletedAt", "DateTime (final)", "توقيت الحذف المنطقي للعنصر."]
+        ]}
+      ]
+    },
+    {
+      "heading": "المُنشئ",
+      "items": [
+        {"type": "p", "text": "النموذج يوفّر مُنشئًا فقط بدون أي دوال تحويل (لا fromMap ولا toMap) وبدون خصائص محسوبة، لأنه نموذج عرض تجميعي يُبنى يدويًا. الحقول الإلزامية هي id و originalId و itemType و name و deletedAt، أي فقط subtitle اختياري."},
+        {"type": "code", "text": "TrashItemModel({\n  required this.id, required this.originalId, required this.itemType,\n  required this.name, this.subtitle, required this.deletedAt,\n});"}
+      ]
+    },
+    {
+      "heading": "الاستخدام في التطبيق",
+      "items": [
+        {"type": "p", "text": "في admin_provider.dart يُنشأ النموذج داخل getTrashItems حيث يُضاف مثيل TrashItemModel لكل وصفة محذوفة (itemType 'recipe') ولكل مستخدم و تعليق و فئة محذوفة. في شاشة manage_trash_screen.dart تُعرض القائمة عبر _buildTrashCard، وتُستدعى _restoreItem للاستعادة و _permanentDelete للحذف النهائي، معتمدةً على originalId و itemType في معرفة الكائن واستعادته/حذفه من الجدول المختص."}
+      ]
+    }
+  ],
+  "conclusion": "TrashItemModel هو نموذج عرض موحّد يُجمّع عدة أنواع من العناصر المحذوفة في سلة مهملات واحدة. بساطته (مُنشئ فقط) مناسبة لدوره كغلاف تجميعي، معتمدةً على originalId و itemType للتفاعل مع العناصر الحقيقية. الملف جاهز بالوصف التفصيلي الكامل."
+}

@@ -1,0 +1,185 @@
+{
+  "file_path": "lib/screens/profile/profile_screen.dart",
+  "title": "شاشة الملف الشخصي للمستخدم الحالي",
+  "lines": 565,
+  "summary": "تعرض هذه الشاشة الملف الشخصي الخاص بالمستخدم المسجّل حالياً في التطبيق، حيث تُظهر رأس الملف (الصورة الرمزية والاسم والنبذة والدور والإحصاءات)، وقائمة أزرار الإجراءات (تعديل البيانات، المفضلة، الطهاة المتابعون، المحادثات، طلبات المراسلة، إنشاء وصفة)، وقسم الوصفات المنشورة الخاصة بالمستخدم مع إمكانية التعديل والحذف، بالإضافة إلى تجهيزات تسجيل الدخول والخروج.",
+  "sections": [
+    {
+      "heading": "نظرة عامة ودور الشاشة",
+      "items": [
+        {
+          "type": "p",
+          "text": "تُعد شاشة profile_screen.dart الواجهة الرئيسية لعرض الملف الشخصي الخاص بالمستخدم الحالي (وليس ملفات المستخدمين الآخرين). تعتمد الشاشة على نمط StatefulWidget مع حالات تحميل غير متزامنة عبر مقدمي الحالة Provider (AuthProvider و RecipeProvider)."
+        },
+        {
+          "type": "code",
+          "text": "class ProfileScreen extends StatefulWidget {\n  const ProfileScreen({super.key});\n  @override\n  State<ProfileScreen> createState() => _ProfileScreenState();\n}"
+        },
+        {
+          "type": "p",
+          "text": "الشاشة تستهدف المستخدم المسجّل فقط؛ فإذا لم يكن هناك مستخدم حالي (currentUser == null) تعرض واجهة دعوة لتسجيل الدخول، وإذا كان هناك مستخدم لكن البيانات قيد التحميل تعرض مؤشر تقدم دائري، وعند اكتمال التحميل تعرض محتوى الملف الشخصي الكامل."
+        }
+      ]
+    },
+    {
+      "heading": "جلب البيانات وتحديثها",
+      "items": [
+        {
+          "type": "p",
+          "text": "تبدأ عملية جلب البيانات في initState عبر استدعاء _loadData(). تقوم هذه الدالة بقراءة المستخدم الحالي من AuthProvider، ثم تستدعي getRecipesByChef من RecipeProvider لجلب وصفات ذلك المستخدم (حتى غير الموافَق عليها عبر onlyApproved: false) وتخزنها في قائمة _myRecipes."
+        },
+        {
+          "type": "code",
+          "text": "final recipes =\n    await context.read<RecipeProvider>().getRecipesByChef(user.id, onlyApproved: false);"
+        },
+        {
+          "type": "p",
+          "text": "إذا كان المستخدم غير موجود (user == null) تُوقف الدالة التحميل دون جلب بيانات. ويُستخدم uis RefreshIndicator في البناء لتوفير خاصية السحب للأسفل للتحديث عبر _onRefresh التي تُعيد استدعاء _loadData."
+        },
+        {
+          "type": "note",
+          "title": "التحقق من التثبيت",
+          "text": "جميع استدعاءات setState تكون محمية بشرط if (mounted) لتجنب الأخطاء بعد إزالة الـ Widget من شجرة الواجهة."
+        }
+      ]
+    },
+    {
+      "heading": "هيكل البناء الرئيسي",
+      "items": [
+        {
+          "type": "p",
+          "text": "الدالة build تفحص user الحالي وتقرر العرض المناسب: إما دعوة تسجيل الدخول، أو مؤشر تحميل، أو المحتوى الكامل. ويعرض AppBar بعنوان «الملف الشخصي» بلون أخضر، وفي زاوية actions زر تسجيل خروج (logout) يظهر فقط عند وجود مستخدم."
+        },
+        {
+          "type": "code",
+          "text": "actions: [\n  if (user != null)\n    IconButton(\n      icon: const Icon(Icons.logout),\n      tooltip: 'تسجيل الخروج',\n      onPressed: () => AppRoutes.logoutWithConfirm(context),\n    ),\n],"
+        },
+        {
+          "type": "bullet",
+          "text": "عند وجود مستخدم يتم عرض _buildProfileContent ضمن ListView مع RefreshIndicator وتباعد حساس عبر Responsive.padding."
+        },
+        {
+          "type": "h",
+          "text": "حالة عدم تسجيل الدخول (تسجيل الدخول والترحيب)"
+        },
+        {
+          "type": "p",
+          "text": "تُعرض شاشة ترحيب تحتوي على أيقونة حساب رمادية، وعنوان «مرحباً بك!»، ونص توضيحي «سجّل الدخول لعرض ملفك الشخصي وإدارة وصفاتك»، وزر أخضر بعرض كامل «تسجيل الدخول» ينقل المستخدم إلى شاشة AppRoutes.login عبر _navigateToLogin."
+        }
+      ]
+    },
+    {
+      "heading": "رأس الملف الشخصي",
+      "items": [
+        {
+          "type": "p",
+          "text": "يعرض _buildProfileHeader بطاقة تحتوي على صورة المستخدم (CircleAvatar إن وُجدت profileImage باستخدام AssetImage أو PlaceholderImage.chef كبديل)، ثم الاسم بخط عريض، والنبذة الشخصية bio (إن وُجدت)، وشارة الدور الملونة الناتجة عن _getRoleColor و _getRoleName."
+        },
+        {
+          "type": "h",
+          "text": "الإحصاءات في رأس الملف"
+        },
+        {
+          "type": "table",
+          "header": ["العنصر", "المصدر", "الوصف"],
+          "rows": [
+            ["الوصفات", "_myRecipes.length", "عدد وصفات المستخدم المنشورة في التطبيق"],
+            ["المتابعون", "user.followersIds.length", "عدد حسابات المستخدمين الذين يتابعون هذا المستخدم"],
+            ["يتابع", "user.followingChefIds.length", "عدد الطهاة/الحسابات التي يتابعها هذا المستخدم"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "تُعرض الإحصاءات الثلاثة في صف واحد متباعد بالتساوي (spaceEvenly) مع فواصل عمودية رمادية بينها، وكل إحصائية مبنية عبر _buildStatItem التي تعرض الرقم بأسلوب بارز بلون أخضر والتسمية بخط أصغر رمادي."
+        }
+      ]
+    },
+    {
+      "heading": "أزرار الإجراءات",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعرض _buildActionButtons قائمة أزرار إجراءات مخصصة مبنية عبر _buildActionButton، وكل زر يتكون من مادة شفافة بالإيقونة والنص وسهم للتنقل. وحدة _buildActionButton تُبنى باستخدام Material و InkWell مع أيقونات وألوان محورية."
+        },
+        {
+          "type": "table",
+          "header": ["الزر", "الأيقونة", "الوجهة / الدالة"],
+          "rows": [
+            ["تعديل البيانات الشخصية", "Icons.edit", "AppRoutes.editProfile عبر _navigateToEdit"],
+            ["المفضلة", "Icons.favorite", "AppRoutes.favoriteRecipes عبر _navigateToFavorites"],
+            ["الطهاة المتابعون", "Icons.people", "AppRoutes.following عبر _navigateToFollowing"],
+            ["المحادثات", "Icons.chat", "AppRoutes.chatList"],
+            ["طلبات المراسلة (شيف/مدير)", "Icons.pending_actions", "AppRoutes.chatRequests"],
+            ["إنشاء وصفة جديدة (شيف/مدير)", "Icons.add_circle", "AppRoutes.addRecipe عبر _navigateToCreateRecipe"]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "الشروط",
+          "text": "زرا «طلبات المراسلة» و«إنشاء وصفة جديدة» يظهران فقط إذا كانت خاصية isChef أو isAdmin في المستخدم صحيحة."
+        }
+      ]
+    },
+    {
+      "heading": "قسم الوصفات المنشورة",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعرض _buildMyRecipesSection العنوان «وصفاتي المنشورة». إذا كانت القائمة فارغة تُعرض بطاقة ذات أيقونة قائمة طعام ونص «لم تنشر أي وصفات بعد» مع زر «أضف وصفتك الأولى» لإنشاء وصفة جديدة. وإلا تُعرض الوصفات عبر _buildRecipeCard."
+        },
+        {
+          "type": "h",
+          "text": "بطاقة الوصفة الواحدة"
+        },
+        {
+          "type": "bullet",
+          "text": "صورة مصغرة مقصوصة بحواف دائرية (90×90) مع PlaceholderImage.recipe كبديل عند عدم وجود صورة أو عند فشل التحميل عبر errorBuilder."
+        },
+        {
+          "type": "bullet",
+          "text": "سطر العنوان والوصف (بسطرين كحد أقصى مع TextOverflow.ellipsis)."
+        },
+        {
+          "type": "bullet",
+          "text": "صف بيانات يشمل: التقييم بالنجوم (averageRating) منسقاً لأول منزلة عشرية، عدد الإعجابات (likesCount)، ومدة الطهي بالدقائق مع أيقونة ساعة."
+        },
+        {
+          "type": "bullet",
+          "text": "قائمة PopupMenuButton تقدم خياري «تعديل» (ينتقل إلى AppRoutes.editRecipe) و«حذف» (يستدعي _deleteRecipe)."
+        }
+      ]
+    },
+    {
+      "heading": "حذف الوصفة",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعرض _deleteRecipe نافذة AlertDialog تؤكد حذف الوصفة باسمها. عند التأكيد تستدعي deleteRecipe من RecipeProvider ثم تعرض SnackBar أحمر بنص «تم حذف الوصفة بنجاح» وتحدّث الحالة."
+        },
+        {
+          "type": "code",
+          "text": "await context.read<RecipeProvider>().deleteRecipe(recipe.id);\nif (!mounted) return;\nsetState(() {});"
+        }
+      ]
+    },
+    {
+      "heading": "الدور والمرافق المساعدة",
+      "items": [
+        {
+          "type": "p",
+          "text": "تحوّل _getRoleName قيمة الدور إلى نص عربي («مدير»، «شيف»، «مستخدم»)، بينما تحدد _getRoleColor اللون المناسب لكل دور: الأحمر للمدير، البرتقالي للشيف، والأخضر للمستخدم العادي."
+        },
+        {
+          "type": "table",
+          "header": ["الدور (role)", "الاسم العربي", "اللون"],
+          "rows": [
+            ["admin", "مدير", "Colors.red"],
+            ["chef", "شيف", "0xFFFF8F00 (برتقالي)"],
+            ["آخر (افتراضي)", "مستخدم", "AppTheme.primaryGreen"]
+          ]
+        }
+      ]
+    }
+  ],
+  "conclusion": "تُعد ProfileScreen مركز السيطرة على حساب المستخدم داخل التطبيق، إذ تجمع بين عرض الهوية والإحصاءات وقائمة إجراءات شاملة وقسم الوصفات المنشورة مع إمكانية الإدارة (التعديل/الحذف)، وتدير حالات التحميل وتسجيل الدخول والخروج بشكل متكامل، مع دعم التحديث بالسحب إلى الأسفل وتصميم متجاوب عبر أدوات Responsive."
+}

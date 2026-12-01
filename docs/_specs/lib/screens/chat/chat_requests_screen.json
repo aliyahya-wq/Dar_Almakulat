@@ -1,0 +1,67 @@
+{
+  "file_path": "lib/screens/chat/chat_requests_screen.dart",
+  "title": "شاشة طلبات المراسلة — استعراض وقبول ورفض طلبات الدردشة الواردة",
+  "lines": 198,
+  "summary": "شاشة ChatRequestsScreen تعرض طلبات المراسلة المعلّقة الواردة للمستخدم الحالي (عادة الشيف) للسماح له بقبول أو رفض كل طالب يريد بدء محادثة، وتجلب الطلبات عبر ChatProvider.loadPendingRequests (المصدر SupabaseService.getPendingRequestsForUser) مع بيانات كل مرسل عبر SupabaseService.getUserById، وقبول/رفض عبر two actions: acceptRequest وrejectRequest من ChatProvider تتبعهما إنشاء إشعار NotificationModel مع المرسل بعنوان مخصص، ثم إعادة تحميل القائمة.",
+  "sections": [
+    {
+      "heading": "نظرة عامة ودور الشاشة",
+      "items": [
+        {"type": "p", "text": "ChatRequestsScreen شاشة StatefulWidget بلا معاملات تُعرض من التطبيق (غالباً ضمن منطقة الإشعارات أو الدردشة) وتعرض في AppBar بعنوان «طلبات المراسلة» على خلفية خضراء. الجسم ينتقل بين مؤشر تحميل، حالة فراغ EmptyStatePresets.noChats، أو قائمة بطاقات الطلبات داخل RefreshIndicator."},
+        {"type": "code", "text": "List<Map<String, dynamic>> _requestsWithSender = [];\nbool _isLoading = true;"}
+      ]
+    },
+    {
+      "heading": "تحميل الطلبات مع بيانات المرسل",
+      "items": [
+        {"type": "p", "text": "_loadRequests يقرأ المستخدم الحالي؛ إن لم يوجد يعود دون معالجة. ثم يستدعي chatProvider.loadPendingRequests(user.id) لملء chatProvider.pendingRequests بالطلبات المعلّقة (الحالة pending) من SupabaseService.getPendingRequestsForUser. بعدها خريطة حلقة: لكل طلب req يستدعي SupabaseService.getUserById(req.senderId) ويضيف {request, sender} إلى _requestsWithSender، ثم يوقف التحميل إذا كانت الشاشة mounted."},
+        {"type": "code", "text": "await chatProvider.loadPendingRequests(user.id);\n_requestsWithSender = [];\nfor (final req in chatProvider.pendingRequests) {\n  final sender = await SupabaseService.getUserById(req.senderId);\n  _requestsWithSender.add({'request': req, 'sender': sender});\n}"}
+      ]
+    },
+    {
+      "heading": "قبول الطلب (accept)",
+      "items": [
+        {"type": "p", "text": "_acceptRequest(requestId, senderId) ينفذ خطوتين: (1) استدعاء chatProvider.acceptRequest(requestId) الذي يحدّث حالة الطلب عبر الخدمة إلى «accepted» ويستبعده من القوائم المحلية، و(2) إنشاء NotificationModel لمستخدم المرسل بالعنوان «تم قبول طلب المراسلة» والنص «قبل الشيف طلب المراسلة، يمكنك الآن مراسلته» مع نوع NotificationType.update وإضافته عبر SupabaseService.addNotification. وفي النهاية يستدعي _loadRequests لإعادة السحب."},
+        {"type": "code", "text": "await context.read<ChatProvider>().acceptRequest(requestId);\nawait SupabaseService.addNotification(NotificationModel(\n  id: '',\n  userId: senderId,\n  type: NotificationType.update,\n  title: 'تم قبول طلب المراسلة',\n  body: 'قبل الشيف طلب المراسلة، يمكنك الآن مراسلته',\n));\n_loadRequests();"}
+      ]
+    },
+    {
+      "heading": "رفض الطلب (decline)",
+      "items": [
+        {"type": "p", "text": "_rejectRequest(requestId, senderId) يؤدي نفس سلسلة القبول لكن عبر chatProvider.rejectRequest(requestId) (تحديث الحالة إلى «rejected») ثم إشعار المرسل بالعنوان «تم رفض طلب المراسلة» والنص «رفض الشيف طلب المراسلة» بنفس نوع NotificationType.update، ثم إعادة تحميل القائمة."},
+        {"type": "note", "title": "الأثر في النموذج", "text": "أثر القبول النهائي يظهر فعلياً عند دخول ChatRequestModel إلى قائمة المحادثات المقبولة (getAcceptedConversations) داخل chat_list_screen، بينما يعتمد الرفض على بقاء الحالة محفوظة في المخدم، وقائمة الطلبات هنا تُحدث محلياً بعد كل عمل عبر ChatProvider.acceptRequest/rejectRequest اللذين يستبعدان الطلب من pendingRequests."}
+      ]
+    },
+    {
+      "heading": "حالات العرض",
+      "items": [
+        {"type": "table", "header": ["الشرط", "المحتوى"], "rows": [
+          ["_isLoading", "CircularProgressIndicator مركزي."],
+          ["لا طلبات", "EmptyStatePresets.noChats."],
+          ["غير ذلك", "RefreshIndicator مع ListView.separated بحشوة Responsive.padding(mobile:16, tablet:24) وفواصل مسافة 12 بين البطاقات."]
+        ]},
+        {"type": "note", "title": "ملاحظة حالة عدم تسجيل الدخول", "text": "عند غياب المستخدم الحالي تعود دالة التحميل فوراً دون إيقاف _isLoading، فسيبقى المؤشر دائم الظهور — وهي حالة حدية غير محسوبة في هذه الشاشة لكنها غير متوقعة لأن المدخل يمر عبر أزرار محمية المستخدم عادةً."}
+      ]
+    },
+    {
+      "heading": "بطاقة الطلب (تحليل _buildRequestCard)",
+      "items": [
+        {"type": "num", "items": [
+          "Card بحواف دائرية 14 وظل 2 وحشوة 16.",
+          "صف الطالب: CircleAvatar نصف قطره 28 أخضر فاتح يعرض الصورة أو أيقونة person، واسم المرسل أو «مستخدم» بخط 16 عريض، وتحته نص «يريد مراسلتك» بخط 13.",
+          "صف الإجراءات: زر «قبول» Expanded بلون AppTheme.success وأيقونة check عبر ElevatedButton.icon، وزر «رفض» Expanded بنمط OutlinedButton.icon بأيقونة close وحدود ولون AppTheme.error."
+        ]},
+        {"type": "code", "text": "_acceptRequest(request.id, request.senderId);\n// versus\n_rejectRequest(request.id, request.senderId);"}
+      ]
+    },
+    {
+      "heading": "اعتبارات التصميم",
+      "items": [
+        {"type": "bullet", "text": "لا يوجد تمييز للحالة أثناء التنفيذ: أزرار القبول/الرفض تبقى نشطة ولا تظهر حالة تحميل لكل زر أثناء استدعاء الشبكة."},
+        {"type": "bullet", "text": "الرسائل والفئات النصية كلها بالعربية وبخط AppTheme.cairo عبر getters provide النمط الموحد."},
+        {"type": "bullet", "text": "إعادة التحميل بعد كل إجراء تعيد جلب بيانات المرسلين مجدداً، في مقابل البساطة المضمونة."}
+      ]
+    }
+  ],
+  "conclusion": "تشكل ChatRequestsScreen محطة اعتماد طلبات الدردشة: تفصل بين الجلب من ChatProvider.loadPendingRequests (الذي يشتق طلباته من SupabaseService.getPendingRequestsForUser) وإثرائها ببيانات المرسلين عبر SupabaseService.getUserById، وتنقل حالة كل طلب عبر ChatProvider.acceptRequest/rejectRequest مع إخطار المرسل بنتيجة القبول أو الرفض عبر NotificationModel وaddNotification ثم إعادة تحميل القائمة، كل ذلك داخل بطاقات أنيقة وأزرار موزونة ومساحات متجاوبة، بما يحدث اكتمال دورة حياة طلب المراسلة في التطبيق."
+}

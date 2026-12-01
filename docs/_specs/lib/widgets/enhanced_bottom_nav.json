@@ -1,0 +1,70 @@
+{
+  "file_path": "lib/widgets/enhanced_bottom_nav.dart",
+  "title": "شريط التنقل السفلي المحسّن EnhancedBottomNav",
+  "lines": 126,
+  "summary": "شريط تنقّل سفلي مخصص باشرُف اتجاه من اليمين لليسار، يتيح إظهار عدة عناصر (أيقونة نشطة/غير نشطة، تسمية، لون مخصص، شارة رقم) مع تأثيرات حركية ناعمة (AnimatedContainer و AnimatedDefaultTextStyle) واهتزاز لمسي عند الضغط. يُرفق بفئةEnhancedNavItem لوصف كل عنصر بالشكل القابل للتخصيص.",
+  "sections": [
+    {
+      "heading": "نظرة عامة",
+      "items": [
+        {"type": "p", "text": "بديل مخصص عن BottomNavigationBar الافتراضي لتوحيد هوية التطبيق. يقبل قائمة عناصر من نوع EnhancedNavItem ويعرضها في صف متساوٍ (Expanded)، محتفظًا بالعنصر النشط مع تمييز بصري ولوني، مع دعم شارات العدّ (مثل الإشعارات غير المقروءة)."}
+      ]
+    },
+    {
+      "heading": "خصائص EnhancedBottomNav",
+      "items": [
+        {"type": "table", "header": ["الخاصية", "النوع", "الغرض"], "rows": [
+          ["currentIndex", "int (مطلوب)", "فهرس العنصر النشط حاليًا"],
+          ["onTap", "ValueChanged<int> (مطلوب)", "استدعاء عند الضغط مع تمرير الفهرس"],
+          ["items", "List<EnhancedNavItem> (مطلوب)", "قائمة العناصر المعروضة"]
+        ]},
+        {"type": "code", "text": "const EnhancedBottomNav({super.key, required this.currentIndex,\n  required this.onTap, required this.items});"}
+      ]
+    },
+    {
+      "heading": "بنية build()",
+      "items": [
+        {"type": "p", "text": "يلف Container بخلفية بيضاء وظل علوي (Offset(0,-4) و blur 16) يشمل SafeArea ثم Padding(8,6) ثم Row يعرض items عبر asMap() حروف النصوص وفق الفهرس."},
+        {"type": "code", "text": "children: items.asMap().entries.map((entry) {\n  final index = entry.key; final item = entry.value;\n  final isActive = index == currentIndex;\n  return Expanded(child: GestureDetector(onTap: () { HapticFeedback.lightImpact(); onTap(index); },\n    behavior: HitTestBehavior.opaque, child: AnimatedContainer(...)));\n}).toList(),"}
+      ]
+    },
+    {
+      "heading": "معالجة التفاعل والتنقل",
+      "items": [
+        {"type": "p", "text": "كل عنصر هو Expanded داخل GestureDetector يتضمن onTap يشغّل HapticFeedback.lightImpact ثم يستدعي onTap(index). الشاشة الأب (التي تدير الفهرس الحالي) تتلقى الفهرس وتحدّث setState لتبديل المحتوى المعروض وإعادة بناء الشريط بالفهرس الجديد."}
+      ]
+    },
+    {
+      "heading": "التصميم والحركة داخل كل عنصر",
+      "items": [
+        {"type": "num", "items": [
+          "AnimatedContainer خارجي (مدة 250ms) بعمودية Padding(6) لتحريك العنصر.",
+          "AnimatedContainer ثانوي بداخله خلفية لدائن (isActive: activeColor بشفافية 0.12، أو شفاف) بحواف دائرية 12، ويعرض الأيقونة النشطة أو غير النشطة بحجم 24 وباللون المناسب.",
+          "AnimatedDefaultTextStyle للتسمية: حجم 11، وزن w700 عند التفعيل و w500 عند غيره، ولون تكيفي (activeColor أو ثانوي).",
+          "شارة عدّ إن توفرت badgeCount>0: حاوية حمراء بحواف دائرية 10 تعرض الرقم أو 99+ لتجاوز 99."
+        ]},
+        {"type": "code", "text": "AnimatedContainer(duration: const Duration(milliseconds: 250),\n  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),\n  decoration: BoxDecoration(color: isActive ? item.activeColor.withValues(alpha: 0.12) : Colors.transparent,\n    borderRadius: BorderRadius.circular(12)),\n  child: Icon(isActive ? item.activeIcon : item.inactiveIcon, size: 24,\n    color: isActive ? item.activeColor : AppTheme.textSecondaryLight),)"}
+      ]
+    },
+    {
+      "heading": "فئة EnhancedNavItem",
+      "items": [
+        {"type": "table", "header": ["الخاصية", "النوع/الافتراضي", "الغرض"], "rows": [
+          ["activeIcon", "IconData (مطلوب)", "أيقونة الحالة النشطة"],
+          ["inactiveIcon", "IconData (مطلوب)", "أيقونة الحالة غير النشطة"],
+          ["label", "String (مطلوب)", "التسمية النصية"],
+          ["activeColor", "Color (primaryOrange)", "لون التفعيل"],
+          ["badgeCount", "int? (افتراضي null)", "شارة عددية؛ إن>0 تُعرض"]
+        ]},
+        {"type": "code", "text": "const EnhancedNavItem({required this.activeIcon, required this.inactiveIcon,\n  required this.label, this.activeColor = AppTheme.primaryOrange, this.badgeCount});"}
+      ]
+    },
+    {
+      "heading": "إعادة الاستخدام",
+      "items": [
+        {"type": "p", "text": "يُستخدم في الشاشات الرئيسية ذات التبويبات المتعددة (الخلاصة، البحث، إضافة، المفضلة، الملف الشخصي...). يُبنى الشريط من قائمة EnhancedNavItem مع تمرير currentIndex و onTap من الحالة الأب، مع إمكانية تمرير badgeCount (مثل عدد الإشعارات/الرسائل الجديدة) الذي يتحدث عندما تتغير البيانات في المزودات."}
+      ]
+    }
+  ],
+  "conclusion": "يوفر EnhancedBottomNav شريط تنقّل سفليًا أنيقًا وقابلًا للتخصيص يتماشى مع هوية التطبيق العربية، مع حركات سلسة وتغذية راجعة لمسية وشارات عدّ ديناميكية. فصله عن عناصر القائمة (EnhancedNavItem) يجعل إضافة تعديل التبويبات أمرًا بسيطًا دون تغيير مكوّن الشريط نفسه."
+}

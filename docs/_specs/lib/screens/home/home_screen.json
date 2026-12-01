@@ -1,0 +1,284 @@
+{
+  "file_path": "lib/screens/home/home_screen.dart",
+  "title": "الشاشة الرئيسية (HomeScreen) - منصة مشاركة الوصفات المنزلية",
+  "lines": 973,
+  "summary": "الشاشة الرئيسية للتطبيق، وهي أكثر شاشة مركزية وتعقيداً؛ تجمع بين عرض الوصفات في شبكة قابلة للتمرير، وشريط بحث، وشرائح تصنيفات، وتبويب مخصص لعرض الطهاة، إضافة إلى قائمة تنقل سفلية محسّنة (EnhancedBottomNav) بخمسة عناصر، ودرج جانبي (Drawer) غني بالخيارات، وزر إضافة عائم (FAB) موجه للطهاة، وقائمة ملف شخصي سفلية (Bottom Sheet).",
+  "sections": [
+    {
+      "heading": "نظرة عامة على الملف",
+      "items": [
+        {
+          "type": "p",
+          "text": "يعرّف هذا الملف ثلاثة مكوّنات: الشاشة الرئيسية HomeScreen وهي StatefulWidget تدير كل حالتها عبر _HomeScreenState، وطبقة القائمة السفلية الخاصة بالملف الشخصي _ProfileBottomSheet وهي StatelessWidget تُفتح كـ showModalBottomSheet، ومساعد بناء عناصر القائمة _buildDrawerItem داخل الشاشة الرئيسية."
+        },
+        {
+          "type": "p",
+          "text": "تعتمد الشاشة على نموذج التقديم Provider مثل باقي التطبيق: فتحصل على البيانات من RecipeProvider (الوصفات والتصنيفات والبحث) وAuthProvider (المستخدم الحالي والطهاة)، مع توجيه التنقل عبر AppRoutes والثيم عبر AppTheme."
+        },
+        {
+          "type": "table",
+          "header": ["التصنيف", "التفاصيل"],
+          "rows": [
+            ["المكوّنات", "HomeScreen (StatefulWidget), _HomeScreenState (State), _ProfileBottomSheet (StatelessWidget)"],
+            ["عدد الأسطر", "973 سطراً"],
+            ["التبعيات الجذرية", "flutter/material و provider"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "الاستيرادات (Imports)",
+      "items": [
+        {
+          "type": "p",
+          "text": "يستورد الملف مكتبات Flutter الأساسية، و Provider للوصول إلى مخازن الحالة، ثم الملفات الداخلية للتطبيق مرتبة حسب المجلدات، كما يوضح الجدول التالي."
+        },
+        {
+          "type": "code",
+          "text": "import 'package:flutter/material.dart';\nimport 'package:provider/provider.dart';\nimport '../../config/theme.dart';\nimport '../../config/routes.dart';\nimport '../../models/recipe.dart';"
+        },
+        {
+          "type": "table",
+          "header": ["الاستيراد", "الغرض"],
+          "rows": [
+            ["flutter/material.dart", "مكونات واجهة المستخدم الأساسية Scaffold, AppBar, GridView, Drawer..."],
+            ["provider/provider.dart", "الوصول إلى الـ Providers عبر context.read"],
+            ["../../config/theme.dart", "ألوان وخطوط الثيم عبر AppTheme و cairo"],
+            ["../../config/routes.dart", "الثوابت AppRoutes ودوال تأكيد/تنفيذ تسجيل الخروج confirmLogout و performLogout"],
+            ["../../models/recipe.dart", "نموذج RecipeModel المستخدم في الشبكات"],
+            ["../../models/category.dart", "نموذج CategoryModel لشرائح التصنيفات"],
+            ["../../models/user.dart", "نموذج UserModel لعرض الطهاة"],
+            ["../../providers/auth_provider.dart", "المستخدم الحالي currentUser وجلب كل الطهاة getAllChefs"],
+            ["../../providers/recipe_provider.dart", "الوصفات recipes والتصنيفات categories والبحث searchRecipes"],
+            ["../../widgets/recipe_card.dart", "بطاقة الوصفة RecipeCard"],
+            ["../../widgets/category_chip.dart", "شريحة التصنيف CategoryChip"],
+            ["../../widgets/enhanced_bottom_nav.dart", "شريط التنقل السفلي EnhancedBottomNav"],
+            ["../../widgets/shimmer_loading.dart", "مؤثر الـ Shimmer أثناء التحميل GridShimmer"],
+            ["../../widgets/empty_state_widget.dart", "حالات الفراغ EmptyStatePresets"],
+            ["../../utils/responsive.dart", "استجابة الشبكات على مختلف المقاسات Responsive"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "حالة الشاشة (State Fields) ودورة الحياة",
+      "items": [
+        {
+          "type": "code",
+          "text": "int _currentNavIndex = 0;\nString _searchQuery = '';\nString? _selectedCategoryId;\nbool _isSearching = false;\nfinal TextEditingController _searchController = TextEditingController();\nfinal ScrollController _scrollController = ScrollController();"
+        },
+        {
+          "type": "table",
+          "header": ["الحقل", "النوع", "الدور"],
+          "rows": [
+            ["_currentNavIndex", "int", "مؤشر التبويب النشط في شريط التنقل السفلي، يبدأ من 0 (الرئيسية)"],
+            ["_searchQuery", "String", "نص البحث الحالي يُمرَّر إلى searchRecipes"],
+            ["_selectedCategoryId", "String?", "معرّف التصنيف المختار من الشرائح، null يعني عرض الكل"],
+            ["_isSearching", "bool", "يحدد ما إذا كان وضع البحث النشط معروضاً في شريط التطبيق"],
+            ["_searchController", "TextEditingController", "يتحكم بنص حقل البحث ويتحرر في dispose"],
+            ["_scrollController", "ScrollController", "يتحكم بمحور تمرير شبكة الوصفات ويتحرر في dispose"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "لا يوجد initState مخصص، لكن يوجد dispose يحرر كلاً من _searchController و _scrollController ثم يستدعي super.dispose() لمنع تسرب الذاكرة."
+        },
+        {
+          "type": "code",
+          "text": "@override\nvoid dispose() {\n  _searchController.dispose();\n  _scrollController.dispose();\n  super.dispose();\n}"
+        }
+      ]
+    },
+    {
+      "heading": "البيانات وتدفق التحميل",
+      "items": [
+        {
+          "type": "p",
+          "text": "يحصل _getFilteredRecipes على الوصفات وفق أولوية منطقية: إن وُجد نص بحث يُستدعى searchRecipes من RecipeProvider لإرجاع نتائج غير متزامنة؛ وإلا، فإن وُجد تصنيف مختار تُفلتر الوصفات محلياً في الذاكرة حسب المساواة مع معرف التصنيف؛ وإلا تُعاد كل الوصفات المخزنة في الـ Provider."
+        },
+        {
+          "type": "code",
+          "text": "Future<List<RecipeModel>> _getFilteredRecipes() async {\n  if (_searchQuery.isNotEmpty) {\n    return await context.read<RecipeProvider>().searchRecipes(_searchQuery);\n  } else if (_selectedCategoryId != null) {\n    return context.read<RecipeProvider>().recipes.where((r) => r.categoryId == _selectedCategoryId!).toList();\n  } else {\n    return context.read<RecipeProvider>().recipes;\n  }\n}"
+        },
+        {
+          "type": "h",
+          "text": "شبكة الوصفات عبر FutureBuilder"
+        },
+        {
+          "type": "p",
+          "text": "تُعرض النتائج داخل FutureBuilder: أثناء الانتظار (connectionState.waiting) تظهر 6 بطاقات Shimmer، وعند الفراغ تظهر حالة الفراغ المناسبة، وإلا تُبنى شبكة GridView.builder بتقسيم متجاوب (عمودان للجوال، 3 للأجهزة اللوحية، 4 لشاشات المكتب) ونسب أبعاد متغيرة، مع RefreshIndicator يعيد ضبط الحالة ويؤخر نصف ثانية."
+        },
+        {
+          "type": "code",
+          "text": "return RefreshIndicator(\n  onRefresh: () async {\n    setState(() {});\n    await Future.delayed(const Duration(milliseconds: 500));\n  },\n  color: AppTheme.primaryOrange,\n  child: GridView.builder(...)"
+        },
+        {
+          "type": "p",
+          "text": "كل عنصر في الشبكة هو RecipeCard مع دالة onLikeToggle تستدعي setState لتحديث حالة الإعجاب محلياً دون إعادة بناء كامل."
+        }
+      ]
+    },
+    {
+      "heading": "المعالجة المنطقية للعرض (build) والهيكل العام",
+      "items": [
+        {
+          "type": "p",
+          "text": "يغلّف build كامل الواجهة بـ Directionality(textDirection: TextDirection.rtl) لفرض اتجاه عربي من اليمين لليسار، ثم يبني Scaffold تضمّن أربع مناطق: AppBar و Drawer و body و bottomNavigationBar، بالإضافة إلى FAB مشروط."
+        },
+        {
+          "type": "code",
+          "text": "return Directionality(\n  textDirection: TextDirection.rtl,\n  child: Scaffold(\n    appBar: _buildAppBar(),\n    drawer: _buildDrawer(),\n    body: _buildBody(),\n    bottomNavigationBar: _buildBottomNavBar(),\n    floatingActionButton: ...)"
+        },
+        {
+          "type": "table",
+          "header": ["المنطقة", "البناء", "الغرض"],
+          "rows": [
+            ["AppBar", "_buildAppBar()", "العنوان، البحث، زر القائمة، زر الدخول أو الصورة الرمزية"],
+            ["Drawer", "_buildDrawer()", "القائمة الجانبية الكاملة للزائر/المستخدم/المشرف"],
+            ["body", "_buildBody()", "إما شبكة الطهاة أو (شريط البحث + الشرائح + شبكة الوصفات)"],
+            ["bottomNavigationBar", "_buildBottomNavBar()", "التنقل بين الرئيسية، الطهاة، الإضافة، المفضلة، حسابي"],
+            ["FAB", "مشروط بالصلاحية", "زر الإضافة للمستخدمين غير العاديين فقط (الطهاة)"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "الرقابة على شريط التنقل السفلي (_onNavItemTapped)",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعالج الدالة النقر على كل من العناصر الخمسة: العودة الفورية إذا كان المؤشر مطابقاً للتبويب 0 أو 1 (لا إعادة بناء بلا داعٍ)؛ التبويب 2 للوصفات الجديدة يتحقق من صلاحية المستخدم عبر AuthProvider حيث يُسمح للطهاة فقط بالانتقال إلى AppRoutes.addRecipe وإلا تُعرض SnackBar برتقالية تقول «صلاحية إضافة الوصفات متاحة للطهاة فقط»؛ التبويب 3 يفتح المفضلة AppRoutes.favoriteRecipes؛ التبويب 4 يفتح قائمة الملف _showProfileMenu؛ بينما التبويبان 0 و1 يُحدّثان _currentNavIndex محلياً فقط."
+        },
+        {
+          "type": "code",
+          "text": "if (index == 2) {\n  final user = context.read<AuthProvider>().currentUser;\n  if (user != null && !user.isNormalUser) {\n    Navigator.pushNamed(context, AppRoutes.addRecipe);\n  } else {\n    ScaffoldMessenger.of(context).showSnackBar(SnackBar(...));\n  }\n  return;\n}"
+        }
+      ]
+    },
+    {
+      "heading": "شريط التطبيق (AppBar) ووضع البحث",
+      "items": [
+        {
+          "type": "p",
+          "text": "عنوان AppBar يتغير ديناميكياً: في وضع البحث النشط يُستبدل العنوان بحقل TextField بمؤشر تلقائي، والسطر الرئيسي يصبح زر إغلاق، وتختفي الأزرار الجانبية. خارج وضع البحث، العنوان هو «دار المأكولات» للواجهة الرئيسية أو «أفضل الطهاة» عند تبويب الطهاة."
+        },
+        {
+          "type": "p",
+          "text": "الأزرار الجانبية خارج البحث: زر بحث يفعّل _isSearching؛ وزر «دخول» لمن لم يسجل الدخول (زر نصي دائري بشفافية بيضاء)؛ وصورة رمزية تعرض أول حرف من اسم المستخدم (أو علامة استفهام) تنتقل إلى الملف الشخصي عبر AppRoutes.profile."
+        },
+        {
+          "type": "code",
+          "text": "title: _isSearching\n    ? _buildSearchField()\n    : Text(\n        _currentNavIndex == 1 ? 'أفضل الطهاة' : 'دار المأكولات',\n        style: AppTheme.cairo(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),\n      )"
+        },
+        {
+          "type": "p",
+          "text": "تحت شريط التطبيق يوجد شريط بحث ثابت _buildSearchBar (حقل للقراءة فقط يُفعَّل عند النقر عليه) يظهر عندما لا يكون وضع البحث نشطاً، بنص إرشادي «ابحث عن وصفة، مكون، أو شيف...»، وحدود دائرية، وحدود مميزة بلون AppTheme.primaryOrange عند التركيز."
+        }
+      ]
+    },
+    {
+      "heading": "شرائح التصنيفات (_buildCategoryChips)",
+      "items": [
+        {
+          "type": "p",
+          "text": "قائمة أفقية ListView بحجم ارتفاع متجاوب (46 أو 52 بكسل حسب عرض الشاشة) تبدأ بشريحة «الكل» بأيقونة Icons.grid_view تُعد نشطة عند قيمة null، تليها شريحة CategoryChip لكل تصنيف تُفعَّل عند مطابقة المعرّف، وضغط الشريحة نفسها يبدّل التحديد عبر _toggleCategory (اختيار متبادل مع إلغاء عند تكرار الضغط)."
+        },
+        {
+          "type": "code",
+          "text": "void _toggleCategory(String? categoryId) {\n  setState(() {\n    _selectedCategoryId = _selectedCategoryId == categoryId ? null : categoryId;\n  });\n}"
+        }
+      ]
+    },
+    {
+      "heading": "شبكة الطهاة (_buildChefsGrid)",
+      "items": [
+        {
+          "type": "p",
+          "text": "تُبنى هذه الشبكة عند تبويب الطهاة: FutureBuilder يستدعي getAllChefs من AuthProvider؛ أثناء الانتظار 4 بطاقات Shimmer، وعند الفراغ حالة فراغ EmptyStateWidget بأيقونة people والرسالة «لا يوجد طهاة». عند توفر البيانات تُبنى شبكة بطاقات تعرض صورة رمزية دائرية (بصورة الملف الشخصي إن وُجدت AssetImage وإلا الحرف الأول بالأخضر الزيتوني)، واسم الشيف، وعدد وصفاته المفلتر محلياً من recipes حسب chefId داخل قالب برتقالي «N وصفة». النقر على البطاقة ينتقل إلى AppRoutes.userProfile مع تمرير {'userId': chef.id}."
+        },
+        {
+          "type": "code",
+          "text": "final recipeCount = context.read<RecipeProvider>().recipes\n    .where((r) => r.chefId == chef.id).length;"
+        }
+      ]
+    },
+    {
+      "heading": "حالات الفراغ (_buildEmptyState)",
+      "items": [
+        {
+          "type": "p",
+          "text": "إن كان البحث نشطاً وله نص تُعرض EmptyStatePresets.noSearchResults مع زر مسح يعيد تصفير نص البحث؛ وإن لم يكن بحثاً تُعرض noRecipes مع زر إعادة تعيين يلغي التصنيف المختار (إعادته إلى null) لعرض كل الوصفات مجدداً."
+        }
+      ]
+    },
+    {
+      "heading": "شريط التنقل السفلي المحسّن (_buildBottomNavBar)",
+      "items": [
+        {
+          "type": "p",
+          "text": "يستخدم EnhancedBottomNav بالمؤشر الحالي _currentNavIndex ومعالج النقر _onNavItemTapped، ويعرّف خمسة عناصر EnhancedNavItem بأيقونات نشطة/غير نشطة: الرئيسية (home)، الطهاة (people)، عنصر إضافة بلا تسمية (add_circle) يتوسط الشريط، المفضلة (favorite)، وحسابي (person)."
+        }
+      ]
+    },
+    {
+      "heading": "الدرج الجانبي (_buildDrawer)",
+      "items": [
+        {
+          "type": "p",
+          "text": "Drawer بخلفية بيضاء وداخلية موجهة RTL عبر ListView: رأس بتدرج لوني AppTheme.oliveGradient يعرض صورة رمزية (الحرف الأول من الاسم أو رمز 🍽️ للزوار)، واسم المستخدم (أو «زائر»)، والبريد الإلكتروني (أو رسالة ترحيب)."
+        },
+        {
+          "type": "p",
+          "text": "حالة الزائر (user == null): روابط تسجيل الدخول، وإنشاء حساب، ثم فاصل، ثم الإعدادات، ومركز المساعدة، وسياسة الخصوصية."
+        },
+        {
+          "type": "p",
+          "text": "حالة المستخدم المسجّل: الملف الشخصي، المفضلة، وصفاتي، المحادثات، الإشعارات، ثم قسم إداري مشروط يظهر فقط لـ user.isAdmin ويضم: لوحة التحكم، إدارة المستخدمين، إدارة الوصفات، إدارة التصنيفات، البلاغات، ثم فاصل، ثم الإعدادات والمساعدة والسياسة، ثم فاصل، وأخيراً تسجيل الخروج بخط وأيقونة باللون الأحمر AppTheme.error."
+        },
+        {
+          "type": "code",
+          "text": "onTap: () async {\n  final confirmed = await AppRoutes.confirmLogout(context);\n  if (confirmed && context.mounted) {\n    Navigator.pop(context);\n    AppRoutes.performLogout(context);\n  }\n}"
+        },
+        {
+          "type": "p",
+          "text": "الدالة المساعدة _buildDrawerItem تنشئ ListTile مُصمَّمة بحواف دائرية، بألوان زيتونية افتراضية قابلة للتجاوز (iconColor, textColor)، وحشوة تحكم أفقية، وكل عنصر يغلق الدرج أولاً عبر Navigator.pop ثم ينتقل للمسار المطلوب."
+        }
+      ]
+    },
+    {
+      "heading": "قائمة الملف الشخصي السفلية (_ProfileBottomSheet)",
+      "items": [
+        {
+          "type": "p",
+          "text": "تُفتح عبر showModalBottomSheet بخلفية شفافة، وتُبنى كـ Container أبيض بزوايا علوية دائرية Radius 20 وحشوة 24، بخصائص MainAxisSize.min تحتوي: مقبض أسطواني رمادي، ثم حسب حالة user؛ المستخدم الموجود يعرض الاسم والصورة والإيميل ثم عناصر: الملف الشخصي، تعديل الملف الشخصي AppRoutes.editProfile، لوحة التحكم (للمشرف فقط)، ثم فاصل، ثم تسجيل الخروج بتأكيد AppRoutes.confirmLogout والتنفيذ AppRoutes.performLogout بعد التحقق من context.mounted. الزائر يعرض أيقونة person_off ونص «لم تسجل الدخول بعد» وعناصر تسجيل الدخول وإنشاء حساب."
+        },
+        {
+          "type": "code",
+          "text": "showModalBottomSheet(\n  context: context,\n  backgroundColor: Colors.transparent,\n  builder: (context) => _ProfileBottomSheet(user: user),\n);"
+        }
+      ]
+    },
+    {
+      "heading": "معالجة الأخطاء والحدود",
+      "items": [
+        {
+          "type": "bullet",
+          "text": "لا توجد معالجة صريحة لاستثناءات البحث أو التحميل داخل الشاشة؛ فعند فشل FutureBuilder تُعامل النتيجة كفارغة وتعرض حالة الفراغ بدلاً من رسالة خطأ."
+        },
+        {
+          "type": "bullet",
+          "text": "تقييد الصلاحيات يحدث بفحص user.isNormalUser في موقعين: عنصر التنقل وزر FAB، مع SnackBar برتقالية لمن ليس لهم صلاحية الإضافة."
+        },
+        {
+          "type": "bullet",
+          "text": "كل العبور إلى الشاشات يستخدم المسارات المسماة عبر AppRoutes مع تمرير arguments عند الحاجة، مثل userId الخاص بصفحة مستخدم الطاهي."
+        },
+        {
+          "type": "bullet",
+          "text": "الاستجابة: استُخدمت دوال Responsive لضبط عدد الأعمدة، ونسب الأبعاد، والحشوات، ونصف قطر الصورة الرمزية على المقاسات المختلفة."
+        }
+      ]
+    }
+  ],
+  "conclusion": "تُعد HomeScreen المحور المركزي للتطبيق؛ إذ تجمع كل نقاط الدخول الرئيسية من شبكة الوصفات مع البحث والتصفية بالتصنيف، وشريط تنقل سفلي متعدد الوظائف مع حماية صلاحيات لإضافة الوصفات، وقائمة جانبية شاملة تفصل بين زائر ومستخدم ومشرف، وقائمة ملف سفلية بديلة. وتتميز بمعالجة متجاوبة كاملة وتحميلات عبر FutureBuilder مع Shimmer، وتنقل سلس عبر المسارات المسماة، وهو ما يجعلها الأساس الذي تنبثق منه بقية شاشات التطبيق."
+}

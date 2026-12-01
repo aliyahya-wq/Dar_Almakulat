@@ -1,0 +1,88 @@
+{
+  "file_path": "lib/config/routes.dart",
+  "title": "مسارات التطبيق AppRoutes — خريطة الطرق والتنقل وأدوات المساعدة",
+  "lines": 333,
+  "summary": "يُعرّف هذا الملف الصنف AppRoutes الذي يجمع كل مسارات التطبيق كقيم ثابتة (static const String) تمثّل أسماء الوجهات، وخريطة routes التي تربط كل مسار بمصمّم الواجهة WidgetBuilder الخاص به، ودوال التنقل (نقل، استبدال، رجوع)، ومساعدات استخراج معاملات المسارات (معرّفات الوصفة/المستخدم/المحادثة/التصنيف)، وأدوات تحسين التجربة مثل حوار تأكيد الخروج ورسائل النجاح/الخطأ وتنفيذ تسجيل الخروج مستندةً إلى AuthProvider والثيم AppTheme.",
+  "sections": [
+    {
+      "heading": "مقدمة ودور الصنف",
+      "items": [
+        {"type": "p", "text": "AppRoutes مُنشئه خاص AppRoutes._() لمنع إنشاء كائنات منه، وتُستدعى ثوابته ودواله بشكل استاتيكي. يستورد الملف flutter/material وprovider/provider وtheme.dart وauth_provider.dart، إضافة إلى استيراد كل شاشات التطبيق (أكثر من 40 شاشة) ليتسنى ربط المسارات بها."},
+        {"type": "p", "text": "يعتمد التطبيق على التسمية الاسمية (Named Routes) عبر MaterialApp.routes = AppRoutes.routes حيث يعرّف المسار الابتدائي splash = '/'."}
+      ]
+    },
+    {
+      "heading": "مجموعات المسارات الثابتة",
+      "items": [
+        {"type": "table", "header": ["المجموعة", "المسارات", "التعليق"], "rows": [
+          ["المصادقة", "splash='/'، onboarding، login، register، forgotPassword", "مسار الجذر محجوز لشاشة الانطلاق."],
+          ["الرئيسية", "home، recipeDetail، search، category، allCategories", "تصفح الوصفات والتصنيفات والبحث."],
+          ["الملف الشخصي", "profile، editProfile، userProfile، followers، following", "ملف المستخدم ومتابعيه."],
+          ["الوصفات", "addRecipe، editRecipe، myRecipes، favoriteRecipes", "إدارة الوصفات الخاصة."],
+          ["المحادثات", "chatList، chatDetail، chatRequests", "الدردشة وطلباتها."],
+          ["الإشعارات", "notifications", "مركز الإشعارات."],
+          ["الإدارة", "adminLogin، adminDashboard، manageUsers، manageRecipes، manageComments، manageCategories، manageTrash، manageActivityLog، manageReports، manageVisits، reports", "لوحة تحكم المدير."],
+          ["الطباخين", "chefsList، chefDetail، chefApplication", "الطباخون والتقديم."],
+          ["الإعدادات والميزات", "settings، mealPlanner، recipeCollections، drafts، helpCenter، privacyPolicy، advancedSearch، followingFeed", "إعدادات وميزات إضافية."]
+        ]}
+      ]
+    },
+    {
+      "heading": "خريطة المسارات routes",
+      "items": [
+        {"type": "code", "text": "static Map<String, WidgetBuilder> get routes => {\n  splash: (context) => const SplashScreen(),\n  login: (context) => const LoginScreen(),\n  home: (context) => const HomeScreen(),\n  // ... بقية الشاشات تعيد Typed const widgets\n  chefDetail: (context) {\n    final args = ModalRoute.of(context)?.settings.arguments;\n    final chefId = (args is Map<String, dynamic> && args.containsKey('chefId'))\n        ? args['chefId'] as String\n        : (args is String ? args : '');\n    return ChefDetailScreen(chefId: chefId);\n  },\n};"},
+        {"type": "p", "text": "معظم الإدخالات تعيد الشاشات مباشرة، لكن ChefDetailScreen تُستثنى: فهي تقرأ arguments من ModalRoute لتستخرج chefId الذي قد يأتي كخريطة Map<String, dynamic> بشرط وجود المفتاح chefId أو كسلسلة نصية مباشرة، وتمرره للشاشة."}
+      ]
+    },
+    {
+      "heading": "دوال التنقل",
+      "items": [
+        {"type": "num", "items": [
+          "navigateToLogin(context): pushNamedAndRemoveUntil نحو login مع مسح كل شريط المسارات (route => false) ليتجدد التنقل من الصفر بعد الخروج.",
+          "navigateToHome(context): pushNamedAndRemoveUntil نحو home مع مسح الذاكرة للوصول للواجهة الرئيسية دون إمكانية الرجوع لشاشات سابقة.",
+          "navigateTo(context, routeName, {arguments}): pushNamed عادي مع إمكانية تمرير معاملات arguments.",
+          "replaceTo(context, routeName, {arguments}): pushReplacementNamed لاستبدال الشاشة الحالية بالوجهة دون إضافة للمكدس.",
+          "goBack(context): Navigator.pop للرجوع خطوة."
+        ]}
+      ]
+    },
+    {
+      "heading": "مساعدات استخراج المعاملات",
+      "items": [
+        {"type": "p", "text": "أربع دوال بمخطط موحّد يقرأ arguments من ModalRoute.of(context)?.settings.arguments فتقبل إمّا خريطة Map<String, dynamic> تحتوي المفتاح المطلوب (recipeId، userId، chatId، categoryId) أو سلسلة نصية مباشرة، وتُعيد النص المستخرج أو سلسلة فارغة عندما لا يوجد شيء:"},
+        {"type": "code", "text": "static String getRecipeId(BuildContext context) {\n  final args = ModalRoute.of(context)?.settings.arguments;\n  if (args is Map<String, dynamic> && args.containsKey('recipeId')) {\n    return args['recipeId'] as String;\n  }\n  if (args is String) return args;\n  return '';\n}"},
+        {"type": "bullet", "text": "getRecipeId: لاستخراج معرف الوصفة في شاشة التفاصيل."},
+        {"type": "bullet", "text": "getUserId: لاستخراج معرف المستخدم في ملفات المستخدمين والمتابعين."},
+        {"type": "bullet", "text": "getChatId: لاستخراج معرف المحادثة في شاشة الدردشة."},
+        {"type": "bullet", "text": "getCategoryId: لاستخراج معرف التصنيف في شاشة التصنيف."}
+      ]
+    },
+    {
+      "heading": "أدوات تحسين التجربة",
+      "items": [
+        {"type": "p", "text": "confirmLogout(context): تعرض AlertDialog بتصميم دائري (borderRadius 16) يسأل 'هل أنت متأكد من تسجيل الخروج؟' بزرّي إلغاء وتأكيد (الأخير أحمر بخط عريض)، وتُعيد true عند التأكيد أو false عند الإلغاء."},
+        {"type": "p", "text": "showSuccess(context, message): SnackBar عائم أخضر (بخلفية AppTheme.primaryGreen) بحواف دائرية 10 وهامش 12 ومدة ثانيتين لرسائل النجاح."},
+        {"type": "p", "text": "showError(context, message): SnackBar عائم أحمر (Colors.red) بنفس الشكل معدة 3 ثوانٍ لرسائل الخطأ."},
+        {"type": "p", "text": "performLogout(context): تُنفّذ الخروج فعليًا عبر context.read<AuthProvider>().logout() ثم navigateToLogin(context)."},
+        {"type": "p", "text": "logoutWithConfirm(context): تجمع الخطوتين: تعرض حوار التأكيد، وإذا أُكّد (confirmed && context.mounted) تُنفّذ performLogout."}
+      ]
+    },
+    {
+      "heading": "الشاشات والاستخدام",
+      "items": [
+        {"type": "bullet", "text": "تُستخدم AppRoutes.navigateTo في شريط التنقل السفلي (home_screen، الحساب، الوصفات، المحادثات...) للقفز بين الأقسام."},
+        {"type": "bullet", "text": "تُستخدم getRecipeId/getUserId/getChatId داخل الشاشات المستهدفة لقراءة المعاملات الممررة عبر arguments."},
+        {"type": "bullet", "text": "تُستخدم logoutWithConfirm في settings_screen و admin_dashboard_screen عند النقر على زر الخروج، وshowSuccess/showError في كافة الشاشات لتغذية راجعة سريعة."}
+      ]
+    },
+    {
+      "heading": "ملاحظات",
+      "items": [
+        {"type": "note", "title": "ملاحظة اتساق", "text": "المعاملات تُمرَّر بنمط مرن (خريطة أو نص) لذا تدعم الدوال كلا الشكلين، وهو ما يجعل نقل الشاشات أكثر مرونة عبر مختلف أنماط الاستدعاءات."},
+        {"type": "note", "title": "ملاحظة أمان", "text": "لا توجد حماية مسارات على مستوى التوثيق داخل هذا الملف؛ أي شاشة يمكن الوصول إليها بالمسار مباشرة، وحماية الصلاحيات تتم داخل الشاشات نفسها."},
+        {"type": "note", "title": "ملاحظة تصميم", "text": "دوال الرسائل تشير إلى AppTheme.primaryGreen الثابت الموروث من oliveGreen (متوافق مع الأنماط القديمة) بهدف التوحيد اللوني."}
+      ]
+    }
+  ],
+  "conclusion": "يُعدّ AppRoutes المرجع المركزي لخريطة التنقل في التطبيق: يعرّف أسماء جميع المسارات بمجموعات منطقية، ويربطها بمصمّميها عبر خريطة routes، ويوفّر دوال تنقل مريحة (نقل/استبدال/رجوع/مسح للمكدس)، ومساعدات لقراءة معاملات الوجهات، وأدوات تجربة المستخدم مثل تأكيد الخروج ورسائل النجاح والخطأ، مما يجعل إدارة التنقل منتظمة وموحّدة على كل الشاشات."
+}

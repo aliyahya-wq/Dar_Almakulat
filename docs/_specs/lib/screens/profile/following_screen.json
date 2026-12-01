@@ -1,0 +1,95 @@
+{
+  "file_path": "lib/screens/profile/following_screen.dart",
+  "title": "شاشة قائمة الطهاة المتابعين",
+  "lines": 172,
+  "summary": "تعرض هذه الشاشة قائمة الطهاة/الحسابات التي يتابعها المستخدم الحالي، مع تحميل كل شيف عبر AuthProvider.getUserById لكل معرّف في followingChefIds، وزر إلغاء المتابعة لكل عنصر بعد نافذة تأكيد، مع حالات عدم تسجيل الدخول وعدم وجود متابعات، والتنقل إلى ملف المستخدم عند النقر على العنصر.",
+  "sections": [
+    {
+      "heading": "نظرة عامة ودور الشاشة",
+      "items": [
+        {
+          "type": "p",
+          "text": "following_screen.dart تعرض قائمة الحسابات التي يتابعها المستخدم الحالي (الطهاة المتابعون). تعتمد على StatefulWidget مع تحميل البيانات مرة واحدة في didChangeDependencies عبر حارس _initialized."
+        },
+        {
+          "type": "code",
+          "text": "class _FollowingScreenState extends State<FollowingScreen> {\n  bool _initialized = false;\n  UserModel? _user;\n  List<UserModel> _followedChefs = [];\n}"
+        }
+      ]
+    },
+    {
+      "heading": "جلب قائمة المتابَعين",
+      "items": [
+        {
+          "type": "p",
+          "text": "في _loadData تُقرأ بيانات المستخدم الحالي من AuthProvider؛ إذا لم يوجد مستخدم تُعيّن الحالة _user = null وتتوقف. وإلا تُخزَّن بيانات المستخدم في _user ثم يبدأ حلقة على followingChefIds لجلب كل شيف عبر getUserById، ويضاف أي نتيجة غير فارغة إلى قائمة _followedChefs."
+        },
+        {
+          "type": "code",
+          "text": "for (final id in user.followingChefIds) {\n  final chef = await context.read<AuthProvider>().getUserById(id);\n  if (chef != null) followedChefs.add(chef);\n}"
+        }
+      ]
+    },
+    {
+      "heading": "إلغاء المتابعة",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعرض _unfollowChef أولاً نافذة AlertDialog تأكيد بعنوان «إلغاء المتابعة» ونص «هل أنت متأكد من إلغاء متابعة {الاسم}؟» مع زري «إلغاء» (يعيد false) و«تأكيد» باللون الأحمر (يعيد true). إن أُكِّد، تُستدعى unfollowChef من AuthProvider ثم تُعاد شحنة القائمة عبر _loadData؛ وإن وقع خطأ تُعرض SnackBar حمراء بنص الخطأ."
+        },
+        {
+          "type": "num",
+          "items": [
+            "عرض AlertDialog للتأكيد والعودة بنتيجة منطقية.",
+            "إن كانت النتيجة true استدعاء context.read<AuthProvider>().unfollowChef(chefId).",
+            "بعد النجاح إعادة استدعاء _loadData لتحديث القائمة.",
+            "عند الخطأ عرض SnackBar حمراء بنص الاستثناء."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "حالات العرض وهيكل القائمة",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الشرط", "المحتوى المعروض"],
+          "rows": [
+            ["_user == null && _initialized (غير مسجّل)", "شاشة «يجب تسجيل الدخول أولاً»"],
+            ["followedChefs فارغة", "رسالة «لا تتابع أي شيف بعد» مع أيقونة وأيقونة أفراد"],
+            ["غير ذلك", "ListView.builder بعناصر بطاقات الطهاة"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "شريط العنوان يظهر «الطهاة المتابعون ({العدد})» مع تحديث العدد ديناميكياً. وعند غياب المتابعين تُعرض واجهة تحفيزية بأيقونة people_outline كبيرة ونصين (العنوان والوصف «استكشف الطهاة وتابع المفضل منهم»)."
+        },
+        {
+          "type": "h",
+          "text": "تخطيط عنصر البطاقة (ListTile)"
+        },
+        {
+          "type": "bullet",
+          "text": "leading: صورة دائرية (CircleAvatar) تعرض AssetImage إن وُجدت، وإلا حرفاً أولاً من الاسم باللون الأخضر."
+        },
+        {
+          "type": "bullet",
+          "text": "title: اسم الشيف بخط عريض."
+        },
+        {
+          "type": "bullet",
+          "text": "subtitle: النبذة bio بسطر واحد مع truncation عبر TextOverflow.ellipsis."
+        },
+        {
+          "type": "bullet",
+          "text": "trailing: زر TextButton «إلغاء المتابعة» ذي حدود رمادية دائرية يتيح إلغاء متابعة ذلك الشيف."
+        },
+        {
+          "type": "bullet",
+          "text": "النقر على البطاقة ينقل إلى AppRoutes.userProfile مع تمرير {'userId': chef.id}."
+        }
+      ]
+    }
+  ],
+  "conclusion": "توفر FollowingScreen واجهة واضحة لاستعراض حسابات الطهاة الذين يتابعهم المستخدم، مع شحن تفصيلي لكل شيف عبر AuthProvider، وعناصر قائمة تفاعلية بالتنقل إلى الملفات الشخصية وزر إلغاء متابعة محمي بنافذة تأكيد، إضافة إلى معالجة حالتي عدم تسجيل الدخول وفارغ القائمة بأسلوب ودّي وتصميم متجاوب مع Responsive."
+}

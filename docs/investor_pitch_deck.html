@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>دار المأكولات — عرض تقديمي للمستثمرين</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --ink:#241501;
+    --paper:#F1EDE5;
+    --accent-deep:#C8B28A;
+    --accent-light:#7A653E;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:'Cairo',Tahoma,Arial,sans-serif;
+    background:var(--ink);color:var(--paper);overflow:hidden;
+    -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  }
+  /* .stage{
+    width:100vw;height:100vh;display:grid;place-items:center;padding:18px;overflow:hidden;
+    background:radial-gradient(circle at 50% -10%,#9e9588,var(--ink) 62%);
+  } */
+  .deck{width:1280px;height:720px;position:relative;transform-origin:center center}
+
+  /* نغمة واحدة تتدرّج من العميق إلى الفاتح */
+  .tone-deep{
+    --fg:#F1EDE5;
+    --muted:rgba(241,237,229,.64);--line:rgba(241,237,229,.14);
+    --accent:var(--accent-deep);
+  }
+  .tone-deepish{
+    --fg:#F1EDE5;
+    --muted:rgba(241,237,229,.66);--line:rgba(241,237,229,.16);
+    --accent:var(--accent-deep);
+  }
+  .tone-mid{
+    --fg:#F7F3EB;
+    --muted:rgba(247,243,235,.74);--line:rgba(247,243,235,.2);
+    --accent:#DCC79E;
+  }
+  .tone-lightish{
+    --bg1:#CFC7B8;
+    --accent:var(--accent-light);--panel:rgba(255,255,255,.28);
+  }
+  .tone-light{
+    --bg1:#EAE5DB;
+    --accent:var(--accent-light);--panel:rgba(255,255,255,.42);
+  }
+
+  .slide{
+    position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden;
+    padding:44px 60px 100px;
+    background:linear-gradient(132deg,var(--bg1) 0%,var(--bg2) 100%);
+    color:var(--fg);box-shadow:0 38px 110px rgba(0,0,0,.48);
+  }
+  .slide.active{display:flex;animation:fade .4s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .topbar{
+    display:flex;align-items:center;justify-content:space-between;gap:16px;
+    padding-bottom:15px;margin-bottom:26px;border-bottom:1px solid var(--line);flex:0 0 auto;
+  }
+  .brand{display:flex;align-items:center;gap:11px}
+  .monogram{
+    width:34px;height:34px;border:1px solid var(--accent);display:grid;place-items:center;
+    font-size:16px;font-weight:800;color:var(--accent);line-height:1;
+  }
+  .brand strong{display:block;font-size:15px;font-weight:800;line-height:1.2}
+  .brand small{display:block;font-size:10px;color:var(--muted);margin-top:3px}
+  .kicker{font-size:11.5px;color:var(--accent);border:1px solid var(--line);border-radius:999px;padding:5px 13px}
+
+  .eyebrow{font-size:12px;color:var(--accent);font-weight:800;letter-spacing:.5px;margin-bottom:9px}
+  h1{font-size:clamp(42px,5.2vw,72px);line-height:1.08;font-weight:900;letter-spacing:-1px;margin-bottom:16px}
+  h2{font-size:clamp(28px,3.5vw,44px);line-height:1.18;font-weight:900;letter-spacing:-.5px;margin-bottom:11px}
+  h3{font-size:16px;font-weight:800;margin-bottom:8px}
+  p{color:var(--muted);line-height:1.8;font-size:clamp(13.5px,1.25vw,16.5px)}
+  .lead{font-size:clamp(15px,1.45vw,19px);color:var(--fg);max-width:840px;opacity:.92}
+
+  .content{flex:1;min-height:0;display:flex;flex-direction:column;gap:16px}
+  .grid{display:grid;gap:14px;flex:1;min-height:0}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  .card{border-top:1px solid var(--line);padding:17px 3px 0;position:relative}
+  .card .num{font-size:11px;color:var(--accent);font-weight:800;margin-bottom:9px;letter-spacing:.4px}
+  .card ul{list-style:none;margin-top:10px;display:grid;gap:6px}
+  .card li{font-size:13px;color:var(--muted);line-height:1.65;padding-right:15px;position:relative}
+  .card li::before{content:'—';position:absolute;right:0;color:var(--accent)}
+  .note-line{
+    margin-top:auto;padding-top:13px;border-top:1px solid var(--line);
+    font-size:13.5px;color:var(--fg);font-weight:700;opacity:.9;line-height:1.75;
+  }
+  .placeholder{border-bottom:1px dashed var(--accent);color:var(--accent);padding-bottom:1px;font-size:.92em}
+
+  .metric{text-align:center}
+  .metric .value{
+    font-size:clamp(27px,3.3vw,44px);font-weight:900;color:var(--accent);
+    line-height:1.1;margin-bottom:7px;font-variant-numeric:tabular-nums;
+  }
+  .metric .label{font-size:12.5px;color:var(--muted);line-height:1.7}
+
+  .timeline{display:grid;grid-template-columns:repeat(4,1fr);gap:0;flex:1;min-height:0;position:relative}
+  .timeline::before{content:'';position:absolute;top:16px;right:5%;left:5%;height:1px;background:var(--line)}
+  .step{padding:0 18px;position:relative}
+  .step .badge{
+    width:33px;height:33px;border:1px solid var(--accent);border-radius:50%;
+    display:grid;place-items:center;color:var(--accent);font-weight:800;font-size:14px;
+    background:var(--bg1);margin-bottom:15px;
+  }
+  .step p{font-size:13px;line-height:1.7}
+
+  .table{width:100%;border-collapse:collapse;font-size:13.5px}
+  .table th,.table td{padding:13px 12px;text-align:right;border-bottom:1px solid var(--line)}
+  .table th{color:var(--accent);font-size:12.5px;font-weight:800}
+  .table td{color:var(--muted)}
+  .table td:last-child{color:var(--fg);font-weight:700}
+
+  .ask{display:grid;grid-template-columns:1.05fr .95fr;gap:24px;flex:1;min-height:0}
+  .ask-box{
+    border:1px solid var(--line);padding:28px;display:flex;flex-direction:column;
+    justify-content:center;background:var(--panel);
+  }
+  .ask-box .big{font-size:clamp(30px,4vw,50px);font-weight:900;color:var(--accent);line-height:1.25;margin:6px 0 12px}
+  .stack{display:grid;gap:12px;align-content:center}
+  .mini{border-top:1px solid var(--line);padding-top:12px}
+  .mini p{font-size:12.8px;line-height:1.7}
+
+  /* الغلاف: طباعة فقط بلا صور */
+  .cover::before{content:'';position:absolute;top:0;bottom:0;right:0;width:1px;background:var(--line)}
+  .cover .content{justify-content:center;gap:0}
+  .cover .mark{
+    width:62px;height:62px;border:1px solid var(--accent);display:grid;place-items:center;
+    font-size:28px;font-weight:900;color:var(--accent);margin-bottom:26px;
+  }
+  .cover .rule{width:74px;height:2px;background:var(--accent);margin:24px 0}
+  .cover .tagline{color:var(--accent);font-size:14px;font-weight:800;letter-spacing:.3px;margin-bottom:16px}
+  .cover .meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:28px}
+  .cover .meta span{font-size:11.5px;color:var(--muted);border:1px solid var(--line);padding:6px 12px;border-radius:999px}
+
+  .notes{
+    display:none;position:absolute;bottom:14px;left:60px;right:60px;z-index:5;
+    background:var(--bg1);border:1px solid var(--line);border-radius:9px;padding:11px 15px;
+    font-size:12px;color:var(--fg);line-height:1.75;max-height:31%;overflow:auto;
+    box-shadow:0 14px 44px rgba(0,0,0,.32);
+  }
+  body.show-notes .notes{display:block}
+
+  .footer{
+    display:flex;justify-content:space-between;align-items:center;gap:12px;
+    margin-top:14px;padding-top:11px;border-top:1px solid var(--line);
+    font-size:10.5px;color:var(--muted);flex:0 0 auto;
+  }
+  .nav{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;z-index:50}
+  .nav button{
+    font-family:inherit;cursor:pointer;border:1px solid rgba(241,237,229,.2);
+    background:rgba(14,13,12,.88);color:#F1EDE5;border-radius:999px;
+    padding:6px 13px;font-size:11.5px;font-weight:700;
+  }
+  .nav button:hover{background:#F1EDE5;color:#0E0D0C}
+  #counter{color:var(--accent-deep);font-size:11.5px;min-width:48px;text-align:center;font-variant-numeric:tabular-nums}
+  .progress{position:fixed;top:0;right:0;height:2px;background:var(--accent-deep);z-index:60;transition:width .3s}
+  .hint{position:fixed;top:10px;left:14px;font-size:10px;color:rgba(241,237,229,.45);z-index:40}
+
+  @media print{
+    @page{size:297mm 167mm;margin:0}
+    body{background:#fff;overflow:visible}
+    .stage{padding:0;width:auto;height:auto;display:block;overflow:visible;background:#fff}
+    .deck{width:auto;height:auto;transform:none !important}
+    .slide{
+      display:flex !important;position:relative;inset:auto;width:297mm;height:167mm;
+      box-shadow:none;page-break-after:always;animation:none;
+    }
+    .nav,.progress,.hint,.notes{display:none !important}
+  }
+</style>
+</head>
+<body >
+<div class="progress" id="bar" "></div>
+<div class="hint">الأسهم للتنقّل · N للملاحظات · P للطباعة</div>
+
+<div class="stage">
+<div class="deck">
+
+<!-- 1 -->
+<section class="slide active tone-deep cover" >
+  <div class="content" >
+    <div class="mark">د</div>
+    <div class="eyebrow">عرض تقديمي للمستثمرين · 2026</div>
+    <h1>دار المأكولات</h1>
+    <div class="rule"></div>
+    <div class="tagline">وصفات · كتب · فيديوهات · مجتمع الطهاة</div>
+    <p class="lead">منصة طبخ عربية موثوقة تُحوّل المعرفة الغذائية إلى مجتمع حيّ، وتحمي الثقة بمركز أمن وتحقيق جنائي رقمي مدمج.</p>
+    <div class="meta"><span>هوية موحّدة</span><span>عربي RTL</span><span>ويب + جوال</span><span>ثقة قابلة للتدقيق</span></div>
+  </div>
+  <div class="footer"><span>دار المأكولات © 2026</span><span>سرّي · للاستخدام التقديمي فقط</span></div>
+  <div class="notes">افتح بجملة واحدة: «نبني طبقة ثقة حول الطعام العربي». لا تبدأ بالتقنية؛ ابدأ بالمستخدم والشيف.</div>
+</section>
+
+<!-- 2 -->
+<section class="slide tone-deepish">
+  <div class="topbar"><div class="brand"><div class="monogram">د</div><div><strong>دار المأكولات</strong><small>عرض المستثمرين</small></div></div><div class="kicker">المشكلة</div></div>
+  <div class="eyebrow">لماذا يجب أن يوجد هذا المنتج؟</div>
+  <h2>الوصفات كثيرة… لكن الثقة نادرة</h2>
+  <div class="content">
+    <div class="grid g3">
+      <div class="card"><div class="num">01</div><h3>مصدر مجهول</h3><ul><li>وصفات منسوخة بلا توثيق</li><li>لا يعرف المستخدم من طبخها فعلاً</li><li>لا سجل موثوق للتعديلات</li></ul></div>
+      <div class="card"><div class="num">02</div><h3>محتوى متفرق</h3><ul><li>بين منصات ومجموعات وسوشيال ميديا</li><li>بحث بطيء ونتائج غير مصنّفة</li><li>لا رصيد دائم للشيف</li></ul></div>
+      <div class="card"><div class="num">03</div><h3>حقوق بلا حيازة</h3><ul><li>الشيف لا يملك أرشيفاً موثقاً</li><li>لا بصمة رقمية للمحتوى</li><li>لا تدقيق عند النزاع</li></ul></div>
+    </div>
+    <div class="note-line">النتيجة: المستخدم يتردد، والشيف لا يبني رصيداً، والسوق يفتقر إلى مرجع عربي موثوق.</div>
+  </div>
+  <div class="footer"><span>دار المأكولات</span><span>٢ / ١٠</span></div>
+  <div class="notes">اجعل المستثمر يشعر بالمشكلة: اطلب منه أن يتذكّر آخر وصفة طبخها من الإنترنت وهل يعرف صاحبها؟ ثم اربط ذلك بنقطة الثقة.</div>
+</section>
+
+<!-- 3 -->
+<section class="slide tone-deepish">
+  <div class="topbar"><div class="brand"><div class="monogram">د</div><div><strong>دار المأكولات</strong><small>عرض المستثمرين</small></div></div><div class="kicker">الحل</div></div>
+  <div class="eyebrow">منصة واحدة، طبقتان متكاملتان</div>
+  <h2>مجتمع طبخ حيّ + طبقة ثقة صلبة</h2>
+  <div class="content">
+    <div class="grid g2">
+      <div class="card"><div class="num">المنصة</div><h3>تجربة الطهي اليومية</h3><ul><li>وصفات مُصنّفة وقابلة للبحث</li><li>كتب وفيديوهات ومجتمع شيفات</li><li>تقييم، متابعة، ومفضلة شخصية</li><li>هوية موحّدة عبر الويب والجوال</li></ul></div>
+      <div class="card"><div class="num">الثقة</div><h3>بنية أمنية من اليوم الأول</h3><ul><li>مصادقة مشددة وMFA للأدوار الحساسة</li><li>صلاحيات دقيقة على مستوى الصفوف</li><li>بصمات SHA-256 وسلسلة حيازة للأدلة</li><li>مركز SOC للمراقبة والتحقيق الجنائي الرقمي</li></ul></div>
+    </div>
+    <div class="note-line">لا نبيع وصفات فقط؛ نبيع اليقين: من قالها، ومتى، وهل تغيّرت.</div>
+  </div>
+  <div class="footer"><span>دار المأكولات</span><span>٣ / ١٠</span></div>
+  <div class="notes">اعرض شاشتين فقط: الرئيسية ثم لوحة التحقيق. قل: «الأمن ليس قسماً منفصلاً، هو طريقة بناء المنتج».</div>
+</section>
+
+<!-- 4 -->
+<section class="slide tone-mid">
+  <div class="topbar"><div class="brand"><div class="monogram">د</div><div><strong>دار المأكولات</strong><small>عرض المستثمرين</small></div></div><div class="kicker">السوق والتوقيت</div></div>
+  <div class="eyebrow">لماذا الآن؟</div>
+  <h2>جمهور عربي يبحث يومياً عن «وصفة صحيحة»</h2>
+  <div class="content">
+    <div class="grid g3">
+      <div class="card metric"><div class="value">[رقم]</div><div class="label">مستخدمون نشطون شهرياً<br />حدّث من Supabase</div></div>
+      <div class="card metric"><div class="value">[رقم]</div><div class="label">شيفات مسجّلون<br />حدّث من Supabase</div></div>
+      <div class="card metric"><div class="value">[رقم]</div><div class="label">وصفات موثّقة<br />حدّث من Supabase</div></div>
+    </div>
+    <div class="card"><h3>الاتجاه الذي نستثمر فيه</h3><p>المحتوى الغذائي العربي ينمو، لكن الثقة والمصدر واللغة وتجربة الجوال ما زالت غير محسومة. نحن نبني المرجع الذي يجمعها في مكان واحد.</p></div>
+    <div class="note-line">أضف حجم السوق من مصدر موثوق قبل الاجتماع؛ لا تستخدم أرقاماً تقديرية غير موثقة.</div>
+  </div>
+  <div class="footer"><span>دار المأكولات</span><span>٤ / ١٠</span></div>
+  <div class="notes">هذه الشريحة تحتاج بحثاً: مصدر حجم سوق المحتوى الغذائي في المنطقة، ومعدل نمو استخدام الجوال. ضع الرقم ومصدره بجانب البطاقات.</div>
+</section>
+
+<!-- 5 -->
+<section class="slide tone-lightish">
+  <div class="topbar"><div class="brand"><div class="monogram">د</div><div><strong>دار المأكولات</strong><small>عرض المستثمرين</small></div></div><div class="kicker">تجربة المستخدم</div></div>
+  <div class="eyebrow">رحلة بسيطة تُبقي المستخدم</div>
+  <h2>اكتشف → جرّب → احفظ → شارك</h2>
+  <div class="content">
+    <div class="timeline">
+      <div class="step"><div class="badge">١</div><h3>اكتشف</h3><p>بحث سريع وتصفية حسب المطبخ والوقت والمكوّنات.</p></div>
+      <div class="step"><div class="badge">٢</div><h3>جرّب</h3><p>خطوات واضحة، صور، وكتاب وفيديو يرافقان الوصفة.</p></div>
+      <div class="step"><div class="badge">٣</div><h3>احفظ</h3><p>مفضلة، تاريخ مشاهدة، ومتابعة للشيف المفضل.</p></div>
+      <div class="step"><div class="badge">٤</div><h3>شارك</h3><p>تقييم وتعليق ونسخة موثقة تحفظ حق صاحبها.</p></div>
+    </div>
+    <div class="note-line">كل تفاعل يغذّي التوصية، وكل وصفة تبني سجلاً موثقاً للشيف.</div>
+  </div>
+  <div class="footer"><span>دار المأكولات</span><span>٥ / ١٠</span></div>
+  <div class="notes">اربط الرحلة بالاحتفاظ: كلما زاد الحفظ والمتابعة، زاد عودة المستخدم. إن توفر لديك معدل الاحتفاظ ضعه هنا.</div>
+</section>
+
+<!-- 6 -->
+<section class="slide tone-light">
+  <div class="topbar"><div class="brand"><div class="monogram">د</div><div><strong>دار المأكولات</strong><small>عرض المستثمرين</small></div></div><div class="kicker">الميزة التنافسية</div></div>
+  <div class="eyebrow">الأمن كـ«خندق» تنافسي</div>
+  <h2>مركز عمليات وتحقيق جنائي رقمي داخل المنصة</h2>
+  <div class="content">
+    <div class="grid g4">
+      <div class="card"><div class="num">مراقبة</div><h3>رؤية لحظية</h3><p>أحداث أمنية وتنبيهات تُعرض للمخولين فقط حسب الصلاحية.</p></div>
+      <div class="card"><div class="num">تحريز</div><h3>أدلة ببصمة</h3><p>SHA-256 وسجل حيازة يوثّق من لمس الدليل ومتى.</p></div>
+      <div class="card"><div class="num">عزل</div><h3>أقل صلاحية</h3><p>MFA وRLS وسياسات منفصلة لكل عملية حساسة.</p></div>
+      <div class="card"><div class="num">استجابة</div><h3>أثر حقيقي</h3><p>حظر جلسات وحسابات وتسجيل تدقيق كامل عند الحادث.</p></div>
+    </div>
+    <div class="note-line">نقول «ضوابط قابلة للتدقيق»، ولا نقول «حماية مطلقة». الصدق هنا جزء من الثقة.</div>
+  </div>
+  <div class="footer"><span>دار المأكولات</span><span>٦ / ١٠</span></div>
+  <div class="notes">هذه الشريحة للمستثمر التقني أو الجاد. إن كان المستثمر غير تقني، قل جملة واحدة: «منصتنا لا تُخترق بسهولة لأنها صُممت للتحقيق قبل أن تُصمَّم للعرض».</div>
+</section>
+
+<!-- 7 -->
+<section class="slide tone-lightish">
+  <div class="topbar"><div class="brand"><div class="monogram">د</div><div><strong>دار المأكولات</strong><small>عرض المستثمرين</small></div></div><div class="kicker">نموذج العمل</div></div>
+  <div class="eyebrow">أربعة مسارات إيراد</div>
+  <h2>المجتمع يجلب الجمهور… والثقة تجلب العقود</h2>
+  <div class="content">
+    <div class="grid g4">
+      <div class="card"><div class="num">B2C</div><h3>اشتراك الشيفات</h3><p>أدوات نشر، أرشيف موثق، وإحصاءات للشيف المحترف.</p></div>
+      <div class="card"><div class="num">B2B</div><h3>محتوى برعاية</h3><p>حملات وصفات مع علامات تجارية مرتبطة بالمطبخ.</p></div>
+      <div class="card"><div class="num">Marketplace</div><h3>مكوّنات وأدوات</h3><p>ربط الوصفة بشراء المكوّنات وأدوات الطبخ.</p></div>
+      <div class="card"><div class="num">Licensing</div><h3>ترخيص الأمن</h3><p>مركز التحقيق للجهات التي تحتاج تدقيقاً رقمياً.</p></div>
+    </div>
+    <div class="note-line">الترتيب المقترح: مجتمع أولاً، ثم اشتراكات، ثم رعاية، ثم ترخيص الأمن.</div>
+  </div>
+  <div class="footer"><span>دار المأكولات</span><span>٧ / ١٠</span></div>
+  <div class="notes">لا تعطِ أرقام إيرادات متوقعة قبل بيانات حقيقية. اشرح المنطق: الثقة ترفع التحويل، والتحويل يرفع الإيراد.</div>
+</section>
+
+<!-- 8 -->
+<section class="slide tone-mid">
+  <div class="topbar"><div class="brand"><div class="monogram">د</div><div><strong>دار المأكولات</strong><small>عرض المستثمرين</small></div></div><div class="kicker">الإنجازات</div></div>
+  <div class="eyebrow">ما أنجزناه فعلياً</div>
+  <h2>منصة مبنية… لا فكرة على الورق</h2>
+  <div class="content">
+    <div class="grid g3">
+      <div class="card metric"><div class="value">١٥</div><div class="label">قسماً في مركز العمليات الأمني</div></div>
+      <div class="card metric"><div class="value">٧</div><div class="label">دوال طرفية للتحقق والاستجابة</div></div>
+      <div class="card metric"><div class="value">١٨/١٨</div><div class="label">اختبار RLS سلبي ناجح محلياً</div></div>
+      <div class="card metric"><div class="value">٢٥/٢٥</div><div class="label">اختبار Flutter ناجح</div></div>
+      <div class="card metric"><div class="value">[—]</div><div class="label">أضف مستخدمين حقيقيين</div></div>
+      <div class="card metric"><div class="value">[—]</div><div class="label">أضف شيفات حقيقيين</div></div>
+    </div>
+    <div class="note-line">إن سُئلت عن النشر الحي: قل بوضوح «البناء والاختبارات مكتملة، والنشر على Supabase بانتظار بيانات الوصول».</div>
+  </div>
+  <div class="footer"><span>دار المأكولات</span><span>٨ / ١٠</span></div>
+  <div class="notes">هذه أقوى شريحة لك: أنت لا تطلب تمويلاً لتبني الفكرة، بل لتوسيع منتج قائم. حدّث الخانتين الفارغتين بأرقام حقيقية قبل الاجتماع.</div>
+</section>
+
+<!-- 9 -->
+<section class="slide tone-deepish">
+  <div class="topbar"><div class="brand"><div class="monogram">د</div><div><strong>دار المأكولات</strong><small>عرض المستثمرين</small></div></div><div class="kicker">المنافسة</div></div>
+  <div class="eyebrow">لماذا لا تكفي المنصات العامة؟</div>
+  <h2>نحن لا ننافس على الوصفة… ننافس على الثقة</h2>
+  <div class="content">
+    <table class="table">
+      <thead><tr><th>البُعد</th><th>المنصات العامة</th><th>دار المأكولات</th></tr></thead>
+      <tbody>
+        <tr><td>مصدر الوصفة</td><td>غالباً غير موثق</td><td>شيف معروف + سجل محفوظ</td></tr>
+        <tr><td>اللغة والتجربة</td><td>عامّة أو مترجمة</td><td>عربية RTL مصممة أولاً</td></tr>
+        <tr><td>رصيد الشيف</td><td>داخل منصة خارجية</td><td>أرشيف وبصمة رقمية دائمة</td></tr>
+        <tr><td>الأمان والتدقيق</td><td>غير مرئي للمستخدم</td><td>صلاحيات مشددة وسجل حيازة</td></tr>
+        <tr><td>الهوية</td><td>متعددة ومشتتة</td><td>دار المأكولات موحّدة</td></tr>
+      </tbody>
+    </table>
+    <div class="note-line">الرسالة: أي منصة تستطيع نشر وصفة؛ قلة تستطيع إثبات مصدرها وحمايتها.</div>
+  </div>
+  <div class="footer"><span>دار المأكولات</span><span>٩ / ١٠</span></div>
+  <div class="notes">لا تذكر أسماء منافسين بالتفصيل إلا إن سُئلت. اذكر الفئة فقط: مواقع الوصفات العامة ومجموعات السوشيال ميديا.</div>
+</section>
+
+<!-- 10 -->
+<section class="slide tone-deep">
+  <div class="topbar"><div class="brand"><div class="monogram">د</div><div><strong>دار المأكولات</strong><small>عرض المستثمرين</small></div></div><div class="kicker">الطلب</div></div>
+  <div class="eyebrow">ما نطلبه وما سننجزه</div>
+  <h2>ندعوك لتكون جزءاً من طبقة الثقة</h2>
+  <div class="content">
+    <div class="ask">
+      <div class="ask-box">
+        <div class="eyebrow">التمويل المطلوب</div>
+        <div class="big">[المبلغ]</div>
+        <p>مقابل <span class="placeholder">[النسبة]</span> لمدة ١٢ شهراً. يُستخدم لتوسيع المحتوى، جذب الشيفات، وتحويل البنية الأمنية إلى ميزة منتج.</p>
+      </div>
+      <div class="stack">
+        <div class="mini"><h3>خلال ٦ أشهر</h3><p>إطلاق النسخة الحية، تفعيل MFA لكل الأدوار الحساسة، و[عدد] وصفة موثقة.</p></div>
+        <div class="mini"><h3>خلال ١٢ شهراً</h3><p>وصول إلى [عدد] مستخدم و[عدد] شيف، وتوقيع أول عقد ترخيص للمركز الأمني.</p></div>
+        <div class="mini"><h3>مقياس النجاح</h3><p>الاحتفاظ، عدد الوصفات الموثقة، ومعدل عودة الشيفات للنشر.</p></div>
+      </div>
+    </div>
+    <div class="note-line">اجعل الرقم واضحاً: المبلغ + النسبة + مدة الاستخدام + ثلاثة مؤشرات قابلة للقياس.</div>
+  </div>
+  <div class="footer"><span>دار المأكولات © 2026</span><span>تواصل: [البريد / الرقم]</span></div>
+  <div class="notes">اختم بسؤال مباشر: «هل ترغب أن نرسل لك نسخة من الهجرة الأمنية وعرضاً تجريبياً حياً خلال أسبوع؟» ولا تنهِ بـ«شكراً» فقط.</div>
+</section>
+
+</div>
+</div>
+
+<div class="nav">
+  <button onclick="prev()">السابق ›</button>
+  <span id="counter">1 / 10</span>
+  <button onclick="next()">‹ التالي</button>
+  <button onclick="toggleNotes()">ملاحظات</button>
+  <button onclick="window.print()">طباعة</button>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const counter = document.getElementById('counter');
+  const bar = document.getElementById('bar');
+  const deck = document.querySelector('.deck');
+  let current = 0;
+  function fit(){
+    const scale = Math.min((window.innerWidth - 24) / 1280, (window.innerHeight - 92) / 720);
+    deck.style.transform = 'scale(' + Math.max(0.2, scale).toFixed(4) + ')';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+  function show(n){
+    current = Math.max(0, Math.min(n, slides.length - 1));
+    slides.forEach((s,i) => s.classList.toggle('active', i === current));
+    counter.textContent = (current + 1) + ' / ' + slides.length;
+    bar.style.width = (((current + 1) / slides.length) * 100) + '%';
+    if (location.hash !== '#s' + (current + 1)) history.replaceState(null,'','#s' + (current + 1));
+  }
+  function next(){ show(current + 1); }
+  function prev(){ show(current - 1); }
+  function toggleNotes(){ document.body.classList.toggle('show-notes'); }
+  window.addEventListener('keydown', function(e){
+    if (['ArrowLeft','ArrowDown','PageDown',' '].includes(e.key)) { e.preventDefault(); next(); }
+    else if (['ArrowRight','ArrowUp','PageUp'].includes(e.key)) { e.preventDefault(); prev(); }
+    else if (e.key.toLowerCase() === 'n') { toggleNotes(); }
+    else if (e.key.toLowerCase() === 'p') { window.print(); }
+    else if (e.key === 'Home') { show(0); }
+    else if (e.key === 'End') { show(slides.length - 1); }
+  });
+  let touchStartX = 0;
+  window.addEventListener('touchstart', e => { touchStartX = e.changedTouches[0].screenX; }, {passive:true});
+  window.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].screenX - touchStartX;
+    if (Math.abs(dx) > 60) { dx < 0 ? next() : prev(); }
+  }, {passive:true});
+  const initial = parseInt((location.hash || '').replace('#s',''), 10);
+  show(Number.isFinite(initial) ? initial - 1 : 0);
+</script>
+</body>
+</html>

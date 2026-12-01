@@ -1,0 +1,81 @@
+{
+  "file_path": "lib/screens/chat/chat_detail_screen.dart",
+  "title": "شاشة تفاصيل المحادثة — عرض الرسائل وإرسالها وتمييزها كمقروءة",
+  "lines": 256,
+  "summary": "ChatDetailScreen تعرض محادثة نصية فردية داخل فقاعات محاذاة بحسب الطرف المرسل، وتقرأ معاملات العبور (chatId وuserName) من ModalRoute، وتحمّل رسائل المحادثة عبر ChatProvider.loadMessages ثم تحدّدها كمقروءة عبر markAsRead، وتتيح إرسال رسائل جديدة عبر sendMessage مع تمرير تلقائي لأسفل القائمة، وتعرض فقاعات بنمط RTL مع علامة قراءة (قراءة واحدة done أو مزدوجة done_all عند المقروءة) وشريط إدخال سفلي بزر إرسال دائري.",
+  "sections": [
+    {
+      "heading": "نظرة عامة ودور الشاشة",
+      "items": [
+        {"type": "p", "text": "ChatDetailScreen شاشة StatefulWidget بلا بناء معاملات مباشر؛ تحصل على معاملاتها عبر didChangeDependencies من ModalRoute.of(context)?.settings.arguments، حيث تُقرأ chatId (المعرف المركّب) وuserName لعرضه في AppBar. تستهلك AuthProvider للمستخدم الحالي وChatProvider لتحميل الرسائل وإرسالها وتمييزها قراءة."},
+        {"type": "code", "text": "final args = ModalRoute.of(context)?.settings.arguments;\nif (args is Map<String, dynamic>) {\n  _conversationId = args['chatId'] as String? ?? '';\n  _userName = args['userName'] as String? ?? '';\n  _loadMessages();\n}"}
+      ]
+    },
+    {
+      "heading": "حالة الشاشة",
+      "items": [
+        {"type": "table", "header": ["الحقل", "النوع", "الغرض"], "rows": [
+          ["_messageController", "TextEditingController", "حقل نص الرسالة المرسلة."],
+          ["_scrollController", "ScrollController", "التحكم بنطاق التمرير لقائمة الرسائل."],
+          ["_conversationId", "String", "معرّف المحادثة (chatId) من المعاملات."],
+          ["_userName", "String", "اسم الطرف الآخر لعرضه في العنوان."],
+          ["_messages", "List<MessageModel>", "رسائل المحادثة الحالية."],
+          ["_isLoading", "bool", "علم التحميل يعرض دائرته أثناء الجلب."]
+        ]}
+      ]
+    },
+    {
+      "heading": "تحميل الرسائل وتمييزها كمقروءة",
+      "items": [
+        {"type": "num", "items": [
+          "_loadMessages يفعّل _isLoading ثم يستدعي chatProvider.loadMessages(_conversationId).",
+          "يجلب المستخدم الحالي من AuthProvider.currentUser وإن وُجد يستدعي chatProvider.markAsRead(_conversationId, user.id).",
+          "بعدها ينقل chatProvider.currentMessages إلى _messages محلياً ويوقف التحميل، ثم يستدعي _scrollToBottom ليرفع القائمة لآخر رسالة."
+        ]},
+        {"type": "p", "text": "_scrollToBottom يستخدم addPostFrameCallback ثم animateTo نحو maxScrollExtent بمدة 300 مللي وCurves.easeOut، مع حماية hasClients ليكون آمناً في كل مراحل البناء."}
+      ]
+    },
+    {
+      "heading": "إرسال رسالة جديدة",
+      "items": [
+        {"type": "p", "text": "_sendMessage يقرأ text = _messageController.text.trim() ويرجع فوراً إن كانت فارغة، ثم يمسح الحقل ويستدعي chatProvider.sendMessage(_conversationId, user.id, text) — المزوّد يحفظ الرسالة في المخدم ويحدّث قائمته المحلية _currentMessages — ثم يحدّث _messages من chatProvider.currentMessages ويتحرك لأسفل. يدعم الإرسال بزر الإرسال أو مفتاح enter عبر onSubmitted."},
+        {"type": "code", "text": "final chatProvider = context.read<ChatProvider>();\nawait chatProvider.sendMessage(_conversationId, user.id, text);\nsetState(() => _messages = chatProvider.currentMessages);\n_scrollToBottom();"}
+      ]
+    },
+    {
+      "heading": "فقاعات الرسائل (Message Bubbles)",
+      "items": [
+        {"type": "p", "text": "_buildMessageBubble تحدد isMe = message.senderId == user?.id وتستند بالمحاذاة عكسياً للطرف: رسائلي Align.centerLeft (يسار للقراءة العربية) والأخرى centerRight. الفقاعة بكائن ColorHidden: خلفية primaryGreen لرسائلي وبيضاء للآخر، وزوايا عليا دائرية 18 وحصرية للركن السفلي حسب الطرف (bottomLeft لرسائلي وbottomRight للآخر) لتحقيق شكل الذيل المحادثة، مع حدا أقصى عرض 75% من شاشة MediaQuery."},
+        {"type": "table", "header": ["العنصر داخل الفقاعة", "الوصف"], "rows": [
+          ["نص الرسالة", "خط 14؛ أبيض لرسائلي وAppTheme.textPrimaryLight للآخر."],
+          ["توقيت _formatTime", "خط 10 شفاف بلون متناسب مع الطرف."],
+          ["علامة القراءة (رسائلي فقط)", "أيقونة done مفردة قبل القراءة وdone_all خضراء 81C784 بعدها."]
+        ]}
+      ]
+    },
+    {
+      "heading": "شريط الإدخال السفلي",
+      "items": [
+        {"type": "num", "items": [
+          "حاوية بيضاء بظل صاعد (offset 0, -2) تحتضن SafeArea.",
+          "TextField قابل للتوسع بحدود دائرية 24 بلا إطار وخلفية AppTheme.backgroundLight، مع hint «اكتب رسالتك...» وtextDirection RTL وonSubmitted يستدعي الإرسال.",
+          "بجواره زر دائري بخلفية primaryGreen بأيقونة send بيضاء تستدعي _sendMessage عند النقر."
+        ]}
+      ]
+    },
+    {
+      "heading": "تنسيق الوقت _formatTime",
+      "items": [
+        {"type": "p", "text": "وظيفة زمنية سياقية تناسب المحادثات: أقل من دقيقة «الآن»، وأقل من ساعة «منذ N د»، وأقل من يوم ساعة:دقيقة (hour:minute بمحاذاة صفرين)، وما بعد ذلك يوم/شهر."},
+        {"type": "note", "title": "ملاحظة الحالة الفارغة", "text": "عند انتهاء التحميل دون رسائل تُعرض رسالة «لا توجد رسائل بعد / ابدأ المحادثة الآن» مركزية بدل قائمة، بدلاً من استخدام EmptyStateWidget."}
+      ]
+    },
+    {
+      "heading": "التنظيف",
+      "items": [
+        {"type": "p", "text": "dispose يحرر _messageController و_scrollController لمنع تسرب الموارد. لا يتصل بالشاشة عند مغادرتها، ولا مسح بعلامات قراءة إضافية."}
+      ]
+    }
+  ],
+  "conclusion": "ChatDetailScreen عقل واجهة المحادثة النصية الفردية: تعتمد كلياً على ChatProvider الذي يحمّل الرسائل (currentMessages) ويرسلها (sendMessage) ويميزها كمقروءة (markAsRead)، بينما تقتصر الشاشة على العرض المتحرك القائم على الفقاعات المتميّزة بطرفيها وعلامات القراءة حسب نموذج MessageModel.isRead، مع شريط إدخال عملي وتمرير تلقائي، ومعالجة كاملة لمسار المعاملات والتحميل وحالة الفراغ وفق الاتجاه العربي RTL."
+}

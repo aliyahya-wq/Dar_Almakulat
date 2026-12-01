@@ -1,0 +1,87 @@
+{
+  "file_path": "lib/models/user.dart",
+  "title": "نموذج المستخدم (UserModel) في منصة مشاركة الوصفات المنزلية",
+  "lines": 158,
+  "summary": "هذا الملف يعرّف النموذج UserModel الذي يُمثّل مستخدم المنصة بجميع أدواره (مشرف عام / مشرف / شيف / مستخدم عادي). يحمل الحقول الشخصية (الاسم، البريد، الهاتف، الصورة، السيرة الذاتية، كلمة المرور)، وحالة الحظر والتحقق، وقوائم التفاعل (المتابِعون، الشيفات المُتابَعة، الوصفات المفضلة، سجل المشاهدة)، والحذف المنطقي. يوفّر خصائص محسوبة لتحديد الدور (isAdmin, isChef, isNormalUser...)، ويستثني كلمة المرور من toMap لأن المصادقة تُدار عبر Supabase Auth. يُستخدم في auth_provider.dart للدخول والتسجيل وتحديث الملف، وفي chef_card.dart لعرض الشيفات، وadmin_provider.dart لإدارة المستخدمين.",
+  "sections": [
+    {
+      "heading": "مقدمة عن النموذج ودوره",
+      "items": [
+        {"type": "p", "text": "UserModel هو نموذج بيانات المستخدم داخل نظام المشاركة. يُمثّل صفًا في جدول users في Supabase. يتعامل التطبيق مع عدة أنواع من المستخدمين عبر حقل role: super_admin، admin، chef، و user العادي، ولبّ التعامل معها تُقدَّم خصائص محسوبة منطقية (isSuperAdmin, isAdmin, isChef, isNormalUser)."},
+        {"type": "p", "text": "كمعظم النماذج في المشروع يتبع النمط: حقول قابلة للتعديل مع id ثابت، دالتا toMap/fromMap، دالة copyWith، مُصنع empty، وتجاوز لـ toString و == و hashCode بناءً على id."}
+      ]
+    },
+    {
+      "heading": "حقول النموذج بالتفصيل",
+      "items": [
+        {"type": "table", "header": ["الاسم", "النوع", "الوصف"], "rows": [
+          ["id", "String (final)", "المعرّف الفريد للمستخدم (عادةً معرف Supabase Auth)."],
+          ["name", "String", "اسم المستخدم الظاهر."],
+          ["email", "String", "البريد الإلكتروني للمستخدم."],
+          ["password", "String", "كلمة المرور (افتراضي فارغة). تُستخدم محليًا ولا تُرسل إلى الجدول في toMap."],
+          ["phone", "String", "رقم هاتف المستخدم."],
+          ["profileImage", "String?", "رابط الصورة الشخصية (قد يكون null)."],
+          ["bio", "String?", "نبذة قصيرة أو سيرة ذاتية عن المستخدم (قد تكون null)."],
+          ["role", "String", "دور المستخدم: admin / chef / user — بالإضافة إلى super_admin."],
+          ["isBanned", "bool", "هل المستخدم محظور من المنصة (افتراضي false)."],
+          ["isVerified", "bool", "هل تم التحقق من المستخدم (افتراضي false)."],
+          ["createdAt", "DateTime", "وقت إنشاء الحساب."],
+          ["followersIds", "List<String>", "قائمة معرّفات المستخدمين الذين يتابعون هذا المستخدم."],
+          ["followingChefIds", "List<String>", "قائمة معرّفات الشيفات التي يتابعها المستخدم."],
+          ["favoriteRecipeIds", "List<String>", "قائمة معرّفات الوصفات المفضلة لدى المستخدم."],
+          ["viewHistoryIds", "List<String>", "قائمة معرّفات الوصفات التي شاهدها المستخدم (سجل المشاهدة)."],
+          ["isDeleted", "bool", "علم الحذف المنطقي (افتراضي false)."],
+          ["deletedAt", "DateTime?", "توقيت الحذف المنطقي إن وُجد."]
+        ]}
+      ]
+    },
+    {
+      "heading": "الخصائص المحسوبة للدور (Role Getters)",
+      "items": [
+        {"type": "p", "text": "النموذج يوفّر أربع خصائص محسوبة تعتمد على قيمة role لتسهيل منطق الصلاحيات في الواجهة:"},
+        {"type": "code", "text": "bool get isSuperAdmin => role == 'super_admin';\nbool get isAdmin => role == 'admin' || role == 'super_admin';\nbool get isChef => role == 'chef';\nbool get isNormalUser => role == 'user';"}
+      ]
+    },
+    {
+      "heading": "المُنشئ والقيم الافتراضية",
+      "items": [
+        {"type": "p", "text": "المُنشئ يستقبل id و name و email و phone إلزاميًا، بينما تأخذ password و role و isBanned و isVerified و isDeleted قيمًا افتراضية. القوائم تستقبل كـ nullable ثم تُحوَّل إلى قوائم فارغة، وcreatedAt يأخذ DateTime.now() عند الغياب."},
+        {"type": "code", "text": "UserModel({\n  required this.id, required this.name, required this.email,\n  this.password = '', required this.phone, this.role = 'user',\n  DateTime? createdAt, List<String>? followersIds, ...\n})  : createdAt = createdAt ?? DateTime.now(),\n    followersIds = followersIds ?? [], ...;"}
+      ]
+    },
+    {
+      "heading": "دالة toMap — والاستثناء المهم لكلمة المرور",
+      "items": [
+        {"type": "p", "text": "toMap تحوّل الكائن إلى خريطة. النقطة الجوهرية: على الرغم من وجود حقل password في النموذج، إلا أن toMap تستثنيه عمدًا (مع تعليق توضيحي) لأن المصادقة تُدار بواسطة Supabase Auth وليس بتخزين كلمة المرور في جدول profiles/users. لذلك لا تُرسل كلمة المرور إلى قاعدة البيانات أبدًا عبر هذه الدالة."},
+        {"type": "code", "text": "Map<String, dynamic> toMap() {\n  return {\n    'id': id, 'name': name, 'email': email,\n    // password intentionally omitted - auth is handled by Supabase Auth\n    'phone': phone, 'profileImage': profileImage, ...\n    'createdAt': createdAt.toIso8601String(),\n    'deletedAt': deletedAt?.toIso8601String(),\n  };\n}"}
+      ]
+    },
+    {
+      "heading": "دالة fromMap",
+      "items": [
+        {"type": "num", "items": [
+          "يقرأ كل حقل بمفتاحه مع قيم افتراضية: id ?? ''، name ?? ''، email ?? ''، password ?? ''، phone ?? ''.",
+          "الحقول القابلة للـ null مثل profileImage و bio تُقرأ كما هي دون افتراضيات.",
+          "role يقرأ بقيمة افتراضية 'user'، و isBanned و isVerified بـ false.",
+          "createdAt يُحلل عبر DateTime.parse إن لم يكن null.",
+          "القوائم تُضمن عبر List<String>.from(map['followersIds'] ?? []) وهكذا لبقية القوائم."
+        ]},
+        {"type": "code", "text": "role: map['role'] ?? 'user',\nfollowersIds: List<String>.from(map['followersIds'] ?? []),\ncreatedAt: map['createdAt'] != null ? DateTime.parse(map['createdAt']) : null,"}
+      ]
+    },
+    {
+      "heading": "دالة copyWith ومُصنع empty",
+      "items": [
+        {"type": "p", "text": "copyWith تنشئ نسخة معدّلة مع الحفاظ على القيم الحالية غير الممرَّرة (id ?? this.id ...). تُستخدم لتحديث بيانات المستخدم كتغيير الدور أو الحظر بعد إعادة الحفظ. أما UserModel.empty() فيُنشئ مستخدمًا فارغًا بمعرّفات وحقول نصية فارغة وتاريخ حالي، مفيدًا في نماذج الإدخال."}
+      ]
+    },
+    {
+      "heading": "العلاقة بجداول Supabase والاستخدام في التطبيق",
+      "items": [
+        {"type": "p", "text": "النموذج يطابق جدول users/profiles في Supabase، حيث id يُرتبط بمستخدم Supabase Auth. يُستخدم في auth_provider.dart في دوال login و register و updateProfile و getAllChefs و getUserById، وفي تسجيل نشاط عبر SupabaseService.addLog(ActivityLogModel). كما يُستخدم في chef_card.dart لعرض معلومات الشيف، وفي admin_provider.dart بإدارة جميع المستخدمين."},
+        {"type": "note", "title": "ملاحظة", "text": "الفرق بين isAdmin و isSuperAdmin: isAdmin تعود true لكل من admin و super_admin، بينما isSuperAdmin تعود true فقط للدور super_admin. هذا يميّز صلاحيات الإدارة العامة عن الصلاحيات العليا."}
+      ]
+    }
+  ],
+  "conclusion": "UserModel يلخّص كل بيانات المستخدم وأدواره وقوائم تفاعلاته في كائن واحد. التصميم يراعي الأمان باستثناء كلمة المرور من التصدير عبر toMap، ويقدّم خصائص محسوبة لتمييز الصلاحيات بسهولة. النمط الموحّد (toMap/fromMap/copyWith/empty) يضمن تماسكه مع بقية نماذج المشروع، وهو جاهز بالتفصيل المطلوب."
+}

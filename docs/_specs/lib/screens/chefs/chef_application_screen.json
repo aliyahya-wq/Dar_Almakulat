@@ -1,0 +1,101 @@
+{
+  "file_path": "lib/screens/chefs/chef_application_screen.dart",
+  "title": "شاشة طلب الانضمام كطاهٍ — نموذج تقديم طلب الشيف للإدارة",
+  "lines": 576,
+  "summary": "نموذج طلب الانضمام كمطبّخ (ChefApplicationScreen) يتيح للمستخدم المسجّل تقديم طلب ليصبح شيفاً عبر حقول معرفة مسبقاً (الاسم والبريد) ومستوى الخبرة والتخصص وسنوات الخبرة ونبذة لا تقل عن 50 حرفاً ورابط معرض اختياري، مع اختيار صورة شخصية من المعرض عبر image_picker، وموافقة إلزامية على شروط الانضمام، وعملية إرسال تُحاكي استدعاء API بتأخير ثانيتين ثم تعرض حوار نجاح يوضح أن الطلب سيُراجع من الإدارة خلال 24-48 ساعة.",
+  "sections": [
+    {
+      "heading": "نظرة عامة ودور الشاشة",
+      "items": [
+        {"type": "p", "text": "ChefApplicationScreen شاشة StatefulWidget بلا معاملات بناء، أغلفتها Directionality بالاتجاه RTL، وتحتوي AppBar بعنوان «طلب انضمام كطاهٍ» وزر رجوع بسهم arrow_forward_ios (مخصص للـ RTL). الجسم Form بمفتاح _formKey داخل ListView يضم بالترتيب: الترويسة، منتقي الصورة، قسم المعلومات الشخصية، قسم المعلومات المهنية، قسم الأعمال السابقة، قسم الشروط، ثم زر الإرسال."},
+        {"type": "code", "text": "final _formKey = GlobalKey<FormState>();\nbool _isSubmitting = false;\nbool _agreeToTerms = false;\nXFile? _profileImage;"}
+      ]
+    },
+    {
+      "heading": "حقول الحالة والمتحكمات",
+      "items": [
+        {"type": "table", "header": ["الحقل", "النوع", "الغرض"], "rows": [
+          ["_formKey", "GlobalKey<FormState>", "مفتاح النموذج للتحقق من الحقول."],
+          ["_nameController", "TextEditingController", "الاسم الكامل."],
+          ["_emailController", "TextEditingController", "البريد الإلكتروني."],
+          ["_specialtyController", "TextEditingController", "التخصص الرئيسي."],
+          ["_experienceController", "TextEditingController", "سنوات الخبرة."],
+          ["_bioController", "TextEditingController", "نبذة عن المتقدم."],
+          ["_portfolioController", "TextEditingController", "رابط معرض الأعمال (اختياري)."],
+          ["_selectedExperience", "String?", "قيمة مستوى الخبرة المختارة من القائمة المنسدلة."],
+          ["_profileImage", "XFile?", "الصورة الشخصية المختارة من معرض الصور."],
+          ["_agreeToTerms", "bool", "الموافقة على شروط الانضمام."],
+          ["_isSubmitting", "bool", "علم الإرسال يفعّل دوران التحميل ويعطّل الزر."]
+        ]},
+        {"type": "p", "text": "قائمة _experienceLevels تحدد مستويات الخبرة المتاحة: «مبتدئ (أقل من سنة)»، «متوسط (1-3 سنوات)»، «متمرس (3-5 سنوات)»، «خبير (أكثر من 5 سنوات)»."}
+      ]
+    },
+    {
+      "heading": "التعبئة المسبقة من الحساب واختيار الصورة",
+      "items": [
+        {"type": "p", "text": "في initState يُقرأ المستخدم الحالي من AuthProvider.currentUser، وإن وُجد تُملأ حقول الاسم والبريد تلقائياً من بيانات الحساب (name وemail)."},
+        {"type": "p", "text": "_pickImage تنشئ ImagePicker وتستدعي pickImage بمصدر ImageSource.gallery، وإن اختير ملف تخزّنه في _profileImage عبر setState. واجهة منتقي الصورة دائرة قطرها 120 بحدود زيتونية شفافة تعرض الصورة المختارة بتقنيع دائري ClipRRect مع errorBuilder لأيقونة شخص، أو أيقونة camera_alt_outlined ونص «إضافة صورة شخصية» عند عدم الاختيار."},
+        {"type": "code", "text": "final picker = ImagePicker();\nfinal pickedFile = await picker.pickImage(source: ImageSource.gallery);\nif (pickedFile != null) setState(() => _profileImage = pickedFile);"}
+      ]
+    },
+    {
+      "heading": "بنية الأقسام (header / section builder)",
+      "items": [
+        {"type": "p", "text": "_buildHeader بطاقة بتدرّج AppTheme.orangeGradient وظل AppTheme.buttonShadow تضم أيقونة restaurant_menu كبيرة بيضاء وعنواناً «انضم إلى فريق الطهاة» ووصفاً «شارك وصفاتك مع الآلاف من المستخدمين»."},
+        {"type": "p", "text": "_buildSection قالب بطاقة بيضاء بظل AppTheme.cardShadow يضم رأس (أيقونة 20 برتقالية + عنوان خط 16 عريض برتقالي) ثم children متتالية بمسافة 16؛ وتُستخدم في كل الأقسام."}
+      ]
+    },
+    {
+      "heading": "قسم المعلومات الشخصية وحقوله",
+      "items": [
+        {"type": "table", "header": ["الحقل", "القواعد والمحقق", "ملاحظات"], "rows": [
+          ["الاسم الكامل", "إلزامي؛ رسالة «الاسم مطلوب» عند الفراغ", "أيقونة person / نصي input."],
+          ["البريد الإلكتروني", "إلزامي وشرط أن يحتوي «@» وإلا «البريد الإلكتروني غير صحيح»", "لوحة مفاتيح emailAddress."],
+          ["مستوى الخبرة", "إلزامي؛ «يرجى اختيار مستوى الخبرة» عند القيمة الفارغة", "قائمة منسدلة DropdownButtonFormField بعناصر _experienceLevels."]
+        ]}
+      ]
+    },
+    {
+      "heading": "قسم المعلومات المهنية وحقوله",
+      "items": [
+        {"type": "table", "header": ["الحقل", "القواعد والمحقق", "ملاحظات"], "rows": [
+          ["التخصص الرئيسي", "إلزامي؛ «التخصص مطلوب» عند الفراغ", "أيقونة fastfood."],
+          ["سنوات الخبرة", "إلزامي؛ «سنوات الخبرة مطلوبة» عند الفراغ", "لوحة مفاتيح number."],
+          ["نبذة عنك", "إلزامي بالإضافة إلى شرط أن لا يقل النص عن 50 حرفاً وإلا «النبذة يجب أن تكون 50 حرف على الأقل»", "حقل متعدد الأسطر maxLines: 3."]
+        ]}
+      ]
+    },
+    {
+      "heading": "قسم الأعمال السابقة والشروط",
+      "items": [
+        {"type": "p", "text": "_buildPortfolioSection يعرض حقلاً اختيارياً بعنوان «رابط معرض أعمالك (اختياري)» بلوحة مفاتيح url وأيقونة link، مع نص توضيحي «يمكنك إضافة رابط لصفحتك على إنستغرام أو فيسبوك أو موقع شخصي». لا يوجد محقق على هذا الحقل."},
+        {"type": "p", "text": "_buildTermsSection بطاقة بيضاء تضم Checkbox (activeColor برتقالي) مع نص «أوافق على شروط وأحكام الانضمام كطاهٍ»، وتحتها فقرة شروط توضح: الالتزام بمعايير المحتوى، عدم نشر محتوى مخالف، احترام المستخدمين، والالتزام بسياسات التطبيق."}
+      ]
+    },
+    {
+      "heading": "أسلوب الحقول والقائمة المنسدلة",
+      "items": [
+        {"type": "p", "text": "_buildTextField قالب TextFormField موحد يستقبل controller والتصنيف والأيقونة والمحقق ولوحة المفاتيح وعدد الأسطر، بحدود دائرية نصف قطر 12 بلون 0xFFE8D5BE، وحدود التركيز بحدود برتقالية سماكة 1.5، مع حشوة داخلية وافقية 16 ورأسية 14، وكل النصوص بخط AppTheme.cairo."},
+        {"type": "p", "text": "_buildDropdownField قالب DropdownButtonFormField<String> يستقبل القيمة والتسمية والأيقونة وقائمة العناصر ومحدد onChanged والمحقق، ويبني العناصر عبر items.map إلى DropdownMenuItem، مع dropddownColor أبيض مع إهمال التوثيق deprecated_member_use."},
+        {"type": "code", "text": "return DropdownButtonFormField<String>(\n  initialValue: value,\n  onChanged: onChanged,\n  validator: validator,\n  items: items.map((item) {\n    return DropdownMenuItem(value: item, child: Text(item));\n  }).toList(),\n);"}
+      ]
+    },
+    {
+      "heading": "إجراء الإرسال وحالاته",
+      "items": [
+        {"type": "p", "text": "_submitApplication يتحقق أولاً من _formKey.currentState!.validate()، فإن فشل يتوقف. ثم يتحقق من _agreeToTerms: إن كانت خاطئة يعرض SnackBar أحمر بنص «يجب الموافقة على الشروط والأحكام» ويوقف التنفيذ. وإن نجح يفعل _isSubmitting = true (مما يعطّل الزر ويعرض CircularProgressIndicator أبيض داخله)."},
+        {"type": "code", "text": "setState(() => _isSubmitting = true);\n// Simulate API call\nawait Future.delayed(const Duration(seconds: 2));\nif (mounted) setState(() => _isSubmitting = false);"},
+        {"type": "p", "text": "بعد انتهاء المحاكاة يُعرض AlertDialog بعنوان «تم إرسال طلبك» ورسالة «تم إرسال طلب انضمامك بنجاح. سيتم مراجعته من قبل الإدارة والرد عليك خلال 24-48 ساعة.» وزر «حسناً» يغلق الحوار ثم يغلق الشاشة نفسها عبر Navigator.pop(context)."},
+        {"type": "p", "text": "_buildSubmitButton زر بعرض كامل وارتفاع 52، بلون AppTheme.primaryOrange وحدود دائرية 14، ويعرض دوراناً بدلاً من النص عند _isSubmitting؛ وعند الإرسال يكون onPressed مختصراً إلى null (disabledBackgroundColor رمادي)."},
+        {"type": "note", "title": "ملاحظة المحاكاة", "text": "الإرسال هنا لا يستدعي خدمة حقيقية أو مسار إدارة فعلية؛ إنه نموذج معروض بتعليق «Simulate API call» وتأخير ثانيتين، فتدفق تحول المستخدم إلى طاهٍ على المخدم غير مطبق في هذه الشاشة."}
+      ]
+    },
+    {
+      "heading": "التنظيف release للموارد",
+      "items": [
+        {"type": "p", "text": "dispose يعيد تحرير جميع TextEditingController الستة (الاسم، البريد، التخصص، سنوات الخبرة، النبذة، الرابط) لمنع تسرب الذاكرة. لا توجد مهام دفق أو استماعات أخرى تتطلب تحريراً."}
+      ]
+    }
+  ],
+  "conclusion": "ChefApplicationScreen نموذج متعدد الأقسام منسق بعناية يغطي مرحلة التقديم لطلب الانضمام كطاهٍ: تعبئة مسبقة من بيانات الحساب، اختيار صورة شخصية، حقول شخصية ومهنية مع محققات صارمة (إلزامية + تنسيق بريد + نبذة 50 حرفاً + مستوى خبرة من قائمة)، وموافقة إلزامية على الشروط، وإرسال بمحاكاة واجهة برمجية مع حالة تحميل مرئية وحوار نجاح يطمئن المتقدم بأن الإدارة ستراجع طلبه خلال يومين، مع خط Cairo موحّد وألوان التطبيق البرتقالية والزيتونية في كل المكونات."
+}

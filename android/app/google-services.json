@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "1033674200650",
+    "project_id": "maanaklna",
+    "storage_bucket": "maanaklna.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1033674200650:android:78101ba12acf1fe0ed78b3",
+        "android_client_info": {
+          "package_name": "com.daralmakulat.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1033674200650-qs4co8kl7gdakmfluvqb0ecnvf1gcbjq.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAqXj_fTUUlk3bB4Vxoa-wfUw1X3zsoy9c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1033674200650-qs4co8kl7gdakmfluvqb0ecnvf1gcbjq.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1033674200650-hebbg1i1h140r24uloj8liskkclb6r7n.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.daralmakulat.app"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

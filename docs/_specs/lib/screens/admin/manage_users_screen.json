@@ -1,0 +1,310 @@
+{
+  "file_path": "lib/screens/admin/manage_users_screen.dart",
+  "title": "شاشة إدارة المستخدمين",
+  "lines": 1020,
+  "summary": "شاشة ManageUsersScreen تستخدم لإدارة حسابات مستخدمي المنصة من قبل المدير. توفر قائمة بجميع المستخدمين مع إمكانية البحث بالاسم أو البريد، وتصفية حسب الدور (الكل/مدير/شيف/مستخدم)، وعرض بيانات كل مستخدم في بطاقات. تتضمن إجراءات متعددة لكل مستخدم: عرض الملف الشخصي، الوصفات، تغيير الصلاحية، الحظر/إلغاء الحظر، والحذف، مع نوافذ تأكيد مناسبة وحالات تحميل وأخطاء. كما توفر إمكانية إضافة مستخدم جديد. تعتمد على AdminProvider للعمليات الإدارية (getAllUsers, toggleUserBan, changeUserRole, deleteUser) وعلى AuthProvider للتسجيل وعرض الملف الشخصي.",
+  "sections": [
+    {
+      "heading": "نظرة عامة على الشاشة",
+      "items": [
+        {
+          "type": "p",
+          "text": "هذه الشاشة تتيح للمدير إدارة جميع حسابات المستخدمين في المنصة. تبدأ بجلب قائمة المستخدمين من الخادم، ثم تسمح بالبحث والتصفية، وتعرض النتائج كبطاقات قابلة للنقر لعرض الملف الشخصي. تشمل الشاشة شريطاً سفلياً ثابتاً بزر «إضافة مستخدم جديد». الواجهة كاملة موجهة RTL بخلفية (0xFFF8F9FA) وشريط تطبيق أخضر."
+        },
+        {
+          "type": "code",
+          "text": "class ManageUsersScreen extends StatefulWidget { ... }\nclass _ManageUsersScreenState extends State<ManageUsersScreen> { ... }\nclass _UserProfileViewer extends StatelessWidget { ... }"
+        }
+      ]
+    },
+    {
+      "heading": "الاستيرادات والاعتماديات",
+      "items": [
+        {
+          "type": "p",
+          "text": "تستورد الشاشة AppRoutes من config/routes.dart للتنقل إلى ملف المستخدم، وAppTheme من config/theme.dart للألوان، ونموذج UserModel من models/user.dart، وAdminProvider من providers/admin_provider.dart، وAuthProvider من providers/auth_provider.dart."
+        }
+      ]
+    },
+    {
+      "heading": "حالة الشاشة (State Variables)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["المتغير", "النوع", "الغرض"],
+          "rows": [
+            ["_searchController", "TextEditingController", "حقل البحث عن الاسم أو البريد"],
+            ["_users", "List<UserModel>", "القائمة الكاملة للمستخدمين من الخادم"],
+            ["_filteredUsers", "List<UserModel>", "القائمة بعد تطبيق البحث والتصفية"],
+            ["_roleFilter", "String", "فلتر الدور الحالي (الكل/مدير/شيف/مستخدم)"],
+            ["_isLoading", "bool", "حالة تحميل البيانات من الخادم"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "تحميل المستخدمين (_loadUsers)",
+      "items": [
+        {
+          "type": "num",
+          "items": [
+            "ضبط _isLoading إلى true للحصول على حالة التحميل",
+            "استدعاء AdminProvider.getAllUsers() وتخزين النتيجة في _users",
+            "معالجة أي خطأ عبر debugPrint",
+            "استدعاء _applyFilters() لتحديث القائمة المعروضة",
+            "ضبط _isLoading إلى false عند الانتهاء"
+          ]
+        },
+        {
+          "type": "code",
+          "text": "_users = await context.read<AdminProvider>().getAllUsers();\n_applyFilters();\nif (mounted) setState(() => _isLoading = false);"
+        }
+      ]
+    },
+    {
+      "heading": "البحث والتصفية (_applyFilters)",
+      "items": [
+        {
+          "type": "p",
+          "text": "الدالة _applyFilters تحدّث _filteredUsers بالاعتماد على نص البحث وفلتر الدور. البحث يطابق الاسم أو البريد الإلكتروني (بعد تحويلهما إلى أحرف صغيرة) مع النص المُدخل. فلتر الدور يتحقق من أنه «الكل» أو يجري تطابقاً مع خصائص المستخدم: isAdmin للـ«مدير»، isChef للـ«شيف»، أو role == 'user' للمستخدم العادي. الشرط النهائي هو (تطابق الاسم أو البريد) و(تطابق الدور)."
+        },
+        {
+          "type": "code",
+          "text": "return (nameMatch || emailMatch) && roleMatch;"
+        }
+      ]
+    },
+    {
+      "heading": "واجهة البناء الرئيسية (build)",
+      "items": [
+        {
+          "type": "bullet",
+          "text": "Scaffold موجه RTL مع AppBar أخضر بعنوان «إدارة المستخدمين» وزر تحديث"
+        },
+        {
+          "type": "bullet",
+          "text": "قسم البحث أعلى الشاشة عبر _buildSearchSection"
+        },
+        {
+          "type": "bullet",
+          "text": "المنطقة الموسعة تعرض: مؤشر تحميل، أو حالة فارغة، أو قائمة مستخدمين قابلة للسحب للتحديث"
+        },
+        {
+          "type": "bullet",
+          "text": "شريط سفلي ثابت بزر إضافة مستخدم عبر _buildBottomBar"
+        }
+      ]
+    },
+    {
+      "heading": "قسم البحث (_buildSearchSection)",
+      "items": [
+        {
+          "type": "p",
+          "text": "حاوية بخلفية خضراء وزوايا سفلية مستديرة (borderRadius أسفل فقط) تحتوي على حقل بحث TextField بنص راهن «ابحث باسم أو بريد...» مع أيقونة بحث وزر مسح يظهر عند وجود نص، ويستدعي _applyFilters كلما تغيّر النص. أسفله شريط خيارات أفقي (ListView أفقي) مع أربع شرائح تصفية عبر _buildFilterChip."
+        },
+        {
+          "type": "table",
+          "header": ["شرائح التصفية", "الأيقونة", "القيمة"],
+          "rows": [
+            ["الكل", "Icons.all_inclusive", "بدون فلترة"],
+            ["مدير", "Icons.admin_panel_settings", "isAdmin"],
+            ["شيف", "Icons.restaurant_rounded", "isChef"],
+            ["مستخدم", "Icons.person", "role == user"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "شرائح التصفية (_buildFilterChip)",
+      "items": [
+        {
+          "type": "p",
+          "text": "كل شريحة هي GestureDetector بحاوية AnimatedContainer (مدة 200 ملي ثانية) يتغير شكلها بحسب حالة الاختيار: الشريحة المحددة بخلفية بيضاء وخط أبيض ونص أخضر، وغير المحددة بخلفية شفافة وخط أبيض شفاف ونص أبيض. عند النقر على الشريحة يتم تحديث _roleFilter وتطبيق الفلاتر."
+        },
+        {
+          "type": "code",
+          "text": "onTap: () {\n  setState(() => _roleFilter = label);\n  _applyFilters();\n}"
+        }
+      ]
+    },
+    {
+      "heading": "قائمة المستخدمين (ListView.builder)",
+      "items": [
+        {
+          "type": "p",
+          "text": "مغلّفة في RefreshIndicator لإعادة التحميل بالسحب. عدد العناصر هو طول _filteredUsers + 1، إذ العنصر الأول نص يعرض عدد المستخدمين («N مستخدم»)، أما بقية العناصر فتُبنى عبر _buildUserCard من القائمة المفلترة. عند عدم وجود مطابقة يعرض _buildEmptyState."
+        },
+        {
+          "type": "code",
+          "text": "ListView.builder(\n  padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),\n  itemCount: _filteredUsers.length + 1,\n  itemBuilder: (context, index) { ... })"
+        }
+      ]
+    },
+    {
+      "heading": "حالة الفراغ (_buildEmptyState)",
+      "items": [
+        {
+          "type": "p",
+          "text": "تظهر عند عدم وجود مستخدمين مطابقين: دائرة كبيرة بخلفية خضراء فاتحة تحتوي أيقونة people_outline_rounded، ونص «لا يوجد مستخدمون» ونص فرعي «لم يتم العثور على مستخدمين مطابقين»."
+        }
+      ]
+    },
+    {
+      "heading": "بطاقة المستخدم (_buildUserCard)",
+      "items": [
+        {
+          "type": "p",
+          "text": "كل مستخدم يُعرض في حاوية بيضاء مستديرة الزوايا (16px) مع ظل خفيف، مغلّفة في Material وInkWell بحيث النقر الكامل على البطاقة يفتح الملف الشخصي. تحتوي البطاقة على صف علوي يعرض: صورة المستخدم (دائرة بتدرج لوني حسب الدور مع إمكانية تحميل صورة من الشبكة أو أيقونة شخص) مع شارة حظر صغيرة حمراء بأيقونة block تظهر فوق الصورة إذا كان المستخدم محظوراً، ثم الاسم مع شارة الدور، والبريد الإلكتروني، وتاريخ التسجيل، وسهم chevron_left للإشارة إلى مزيد من التفاصيل."
+        },
+        {
+          "type": "p",
+          "text": "أسفل الصف يوجد خط فاصل ثم صف Wrap من أزرار الإجراءات (شرائح _buildActionChip) مرتبة في نهاية السطر. تظهر مشاركة الدور (الصلاحية)، الحظر/إلغاء الحظر، والحذف فقط للمستخدمين غير المسجلين كمديرين (if !user.isAdmin)."
+        },
+        {
+          "type": "table",
+          "header": ["شرائح الإجراءات", "الأيقونة", "اللون", "السلوك"],
+          "rows": [
+            ["الملف الشخصي", "Icons.person_rounded", "primaryGreen", "فتح _UserProfileViewer"],
+            ["الوصفات", "Icons.restaurant_menu_rounded", "#FF8F00", "الانتقال إلى AppRoutes.userProfile بالمعرّف"],
+            ["الصلاحية (غير المديرين)", "Icons.swap_horiz_rounded", "أزرق", "فتح _changeRole"],
+            ["حظر / إلغاء الحظر (غير المديرين)", "block أو check_circle_outline", "أحمر/أخضر", "فتح _toggleBan"],
+            ["حذف (غير المديرين)", "Icons.delete_outline_rounded", "أحمر", "فتح _deleteUser"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "شارة الدور (_buildRoleBadge)",
+      "items": [
+        {
+          "type": "p",
+          "text": "شارة صغيرة مستديرة الزوايا بخلفية من لون الدور الفاتح ونص بلون الدور، تعرض نص الدور (مدير/شيف/مستخدم) بخط عريض صغير. ألوان الأدوار: المدير بلون AppTheme.error، الشيف بلون #FF8F00، والمستخدم بلون primaryGreen."
+        },
+        {
+          "type": "code",
+          "text": "final roleLabel = user.isAdmin ? 'مدير' : user.isChef ? 'شيف' : 'مستخدم';"
+        }
+      ]
+    },
+    {
+      "heading": "عرض الملف الشخصي (_showUserProfile و_UserProfileViewer)",
+      "items": [
+        {
+          "type": "p",
+          "text": "الدالة _showUserProfile تحاول جلب بيانات المستخدم الكاملة عبر authProvider.getUserById(user.id) وتستخدم النتيجة إن نجحت وإلا تعود لبيانات البطاقة. تحسب نص ولون الدور ثم تفتح شاشة _UserProfileViewer الجديدة."
+        },
+        {
+          "type": "p",
+          "text": "شاشة _UserProfileViewer هي StatelessWidget تعرض ملفاً مفصلاً: تطبيق AppBar أخضر بعنوان «الملف الشخصي: {الاسم}»، ثم بطاقة علوية بصورة كبيرة (حجم 48) واسم الدور كشارة، وبطاقتا معلومات عبر _profileCard و _profileRow (الأولى: البريد، الهاتف، تاريخ التسجيل، الحالة؛ والثانية: المفضلة، المتابعون، يتابع)، وبطاقة إضافية للنبذة والسيرة البيوغرافية إن وُجدت."
+        },
+        {
+          "type": "code",
+          "text": "_profileRow(Icons.block, 'الحالة', user.isBanned ? 'محظور' : 'نشط')"
+        }
+      ]
+    },
+    {
+      "heading": "الإجراء: تغيير الصلاحية (_changeRole)",
+      "items": [
+        {
+          "type": "num",
+          "items": [
+            "تحديد الأدوار الممكنة (user/chef/admin) مع تسمياتها العربية",
+            "فتح AlertDialog بعنوان «تغيير صلاحية المستخدم» يعرض الاسم والصلاحية الحالية",
+            "عنصر DropdownButtonFormField لاختيار الصلاحية الجديدة",
+            "عند الحفظ، التأكد من اختلاف الدور الجديد (وإلا إغلاق النافذة) ثم استدعاء adminProvider.changeUserRole(user.id, selectedRole)",
+            "عند النجاح إغلاق النافذة وإعادة تحميل القائمة وإظهار «تم تغيير الصلاحية بنجاح»",
+            "عند الفشل إعادة حالة الحفظ وإظهار رسالة الخطأ"
+          ]
+        },
+        {
+          "type": "code",
+          "text": "await context.read<AdminProvider>().changeUserRole(user.id, selectedRole);"
+        }
+      ]
+    },
+    {
+      "heading": "الإجراء: الحظر / إلغاء الحظر (_toggleBan)",
+      "items": [
+        {
+          "type": "p",
+          "text": "إذا كان المستخدم مديراً تظهر SnackBar حمراء «لا يمكن حظر حساب مدير» دون فتح نافذة. خلاف ذلك تُفتح نافذة تأكيد AlertDialog بعنوان «حظر المستخدم» أو «إلغاء حظر المستخدم» حسب الحالة الحالية، مع رسالة تأكيد مناسبة. عند التأكيد يستدعي adminProvider.toggleUserBan(user.id, currentlyBanned: user.isBanned) ثم يعيد تحميل القائمة ويعرض رسالة نجاح أو خطأ."
+        },
+        {
+          "type": "code",
+          "text": "await context.read<AdminProvider>().toggleUserBan(user.id, currentlyBanned: user.isBanned);"
+        }
+      ]
+    },
+    {
+      "heading": "الإجراء: حذف المستخدم (_deleteUser)",
+      "items": [
+        {
+          "type": "p",
+          "text": "يمنع الحذف للمستخدمين الذين دورهم مدير (نفس رسالة «لا يمكن حذف حساب مدير»). يفتح نافذة تأكيد بعنوان «حذف المستخدم» ورسالة «هل أنت متأكد من حذف {الاسم}؟ لا يمكن التراجع عن هذه الخطوة.» مع زر «حذف» أحمر. عند التأكيد يستدعي adminProvider.deleteUser(user.id) ويعيد تحميل القائمة ويعرض رسالة «تم حذف المستخدم» أو رسالة الخطأ."
+        },
+        {
+          "type": "code",
+          "text": "await context.read<AdminProvider>().deleteUser(user.id);"
+        }
+      ]
+    },
+    {
+      "heading": "إضافة مستخدم جديد (_showAddUserDialog)",
+      "items": [
+        {
+          "type": "p",
+          "text": "نافذة AlertDialog غير قابلة للإغلاق بالنقر الخارجي (barrierDismissible: false) تعرض نموذجاً يحتوي: الاسم الكامل، البريد الإلكتروني (مفتاح email)، رقم الهاتف (مفتاح phone)، كلمة مرور مؤقتة (obscureText)، وحقل DropdownButtonFormField لاختيار الدور. عند الحفظ يتحقق من تعبئة الاسم والبريد وكلمة المرور (وإلا SnackBar «الرجاء تعبئة جميع الحقول المطلوبة»)، ثم يستدعي authProvider.register مع البيانات والدور المختار."
+        },
+        {
+          "type": "code",
+          "text": "await context.read<AuthProvider>().register(\n  name: nameCtrl.text.trim(),\n  email: emailCtrl.text.trim(),\n  password: passCtrl.text,\n  phone: phoneCtrl.text.trim(),\n  role: selectedRole,\n);"
+        }
+      ]
+    },
+    {
+      "heading": "الشريط السفلي (_buildBottomBar)",
+      "items": [
+        {
+          "type": "p",
+          "text": "شريط سفلي ثابت بخلفية بيضاء وظل علوي خفيف يحتوي زراً ElevatedButton.icon بعرض كامل وارتفاع 50 بخلفية برتقالية (#FF8F00) بعنوان «إضافة مستخدم جديد» مع أيقونة person_add_rounded، يفتح نافذة الإضافة عند النقر."
+        }
+      ]
+    },
+    {
+      "heading": "حالات التحميل والأخطاء",
+      "items": [
+        {
+          "type": "bullet",
+          "text": "حالة التحميل: CircularProgressIndicator أخضر يظهر أثناء جلب القائمة"
+        },
+        {
+          "type": "bullet",
+          "text": "أخطاء تحميل القائمة: تُطبع عبر debugPrint وتُعرض القائمة الفارغة/القديمة"
+        },
+        {
+          "type": "bullet",
+          "text": "أخطاء العمليات (حظر/دور/حذف/إضافة): SnackBar حمراء تعرض رسالة الاستثناء (مع إزالة بادئة Exception: في حالة الإضافة)"
+        },
+        {
+          "type": "bullet",
+          "text": "النجاح: SnackBar خضراء بخلفية primaryGreen"
+        },
+        {
+          "type": "bullet",
+          "text": "زر الحفظ في حوارات التغيير يعرض مؤشر تحميل صغير (CircularProgressIndicator مقاس 16) أثناء التنفيذ ويعطَّل لتجنب النقر المتكرر"
+        }
+      ]
+    },
+    {
+      "heading": "دورة حياة الشاشة",
+      "items": [
+        {
+          "type": "p",
+          "text": "تبدأ الشاشة بتحميل المستخدمين في initState عبر _loadUsers، وتحرر حقل البحث في dispose عبر _searchController.dispose() لمنع تسرب الذاكرة."
+        }
+      ]
+    }
+  ],
+  "conclusion": "الشاشة تُقدّم تجربة إدارة كاملة للمستخدمين ضمن لوحة التحكم، وتجمع بين عرض قائمة المستخدمين والبحث الفوري بالاسم/البريد وتصفية الأدوار، وبين مجموعة إجراءات إدارية محمية بواجهات تأكيد: تغيير الصلاحية، الحظر/إلغاء الحظر، الحذف، وإضافة مستخدم جديد. تراعي الشاشة منع العمليات على حسابات المديرين، وتوفر حالات تحميل وفراغ وأخطاء واضحة. تعتمد أساساً على AdminProvider للعمليات الإدارية (getAllUsers، toggleUserBan، changeUserRole، deleteUser) وAuthProvider للتسجيل وجلب بيانات الملف الشخصي الكاملة، مع تنسيق عربي RTL كامل وألوان منسجمة عبر AppTheme."
+}

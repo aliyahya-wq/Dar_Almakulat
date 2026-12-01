@@ -1,0 +1,76 @@
+{
+  "file_path": "lib/providers/chat_provider.dart",
+  "title": "مزوّد المحادثات ChatProvider — إدارة المحادثات وطلبات الدردشة والرسائل",
+  "lines": 84,
+  "summary": "يُعرّف هذا الملف ChatProvider وهو ChangeNotifier مسؤول عن كل ما يتعلق بميزة المحادثة: تحميل قائمة المحادثات المقبولة _conversations وقوائم طلبات الدردشة المعلّقة _pendingRequests وتخزين رسائل المحادثة الحالية _currentMessages، إضافة إلى إرسال ورفض وقبول طلبات الدردشة وقراءة/إرسال الرسائل وعدّادات الرسائل غير المقروءة، ويستدعي الخدمة SupabaseService ويُخطر المشتركين عبر notifyListeners بعد كل تغيير في الحالة.",
+  "sections": [
+    {
+      "heading": "مقدمة ودور المزوّد",
+      "items": [
+        {"type": "p", "text": "ChatProvider يُنشأ في main.dart عبر ChangeNotifierProvider(create: (_) => ChatProvider()) دون تحميل مسبق، وتستهلكه شاشات chat_list_screen (قائمة المحادثات)، chat_requests_screen (طلبات الدردشة الواردة)، chat_detail_screen (عرض وإرسال الرسائل)، وchef_detail_screen للتحقق من وجود محادثة مقبولة مع شيف قبل فتحها."},
+        {"type": "p", "text": "يستورد الملف flutter/material ونموذجي ChatRequestModel وMessageModel وخدمة SupabaseService، دون توليد سجلات نشاط لأن عمليات الدردشة لا تُسجّل في ActivityLogModel."}
+      ]
+    },
+    {
+      "heading": "حقول الحالة (State Fields) والملاحظات (Getters)",
+      "items": [
+        {"type": "table", "header": ["الحقل/الخاصية", "النوع", "الغرض"], "rows": [
+          ["_conversations", "List<ChatRequestModel>", "المحادثات المقبولة (المعتمدة) الخاصة بالمستخدم الحالي."],
+          ["conversations", "List<ChatRequestModel>", "ملاحظ لإرجاع قائمة المحادثات."],
+          ["_pendingRequests", "List<ChatRequestModel>", "طلبات الدردشة المعلّقة الواردة إلى المستخدم."],
+          ["pendingRequests", "List<ChatRequestModel>", "ملاحظ لإرجاع قائمة الطلبات المعلقة."],
+          ["_currentMessages", "List<MessageModel>", "رسائل المحادثة المفتوحة حاليًا في شاشة التفاصيل."],
+          ["currentMessages", "List<MessageModel>", "ملاحظ لإرجاع الرسائل الحالية."],
+          ["_isLoading", "bool", "علم تحميل يُنشّط أثناء جلب المحادثات أو الرسائل."],
+          ["isLoading", "bool", "ملاحظ لإرجاع حالة التحميل."]
+        ]}
+      ]
+    },
+    {
+      "heading": "تحميل المحادثات والطلبات",
+      "items": [
+        {"type": "num", "items": [
+          "loadConversations(String userId): تعيّن التحميل وتُخطر، تجلب المحادثات المقبولة عبر SupabaseService.getAcceptedConversations(userId)، ثم تنهي التحميل وتُخطر مجددًا؛ يُستدعى في chat_list_screen عند فتح الشاشة أو عند إعادة البناء بمعرف المستخدم الحالي.",
+          "loadPendingRequests(String userId): تجلب الطلبات المعلّقة عبر getPendingRequestsForUser(userId) وتُخطر؛ يُستدعى في chat_requests_screen."
+        ]}
+      ]
+    },
+    {
+      "heading": "طلبات الدردشة (إرسال/قبول/رفض)",
+      "items": [
+        {"type": "p", "text": "sendChatRequest(senderId, receiverId): تتحقق أولاً من وجود طلب معلّق مسبق بين الطرفين عبر getPendingChatRequest، وإذا وُجد تُعيده مباشرة لمنع التكرار، وإلا تُنشئ طلبًا جديدًا عبر sendChatRequest وتُخطر وتُعيده."},
+        {"type": "p", "text": "acceptRequest(requestId): تستدعي respondToChatRequest(requestId, 'accepted') ثم تُزيل الطلب من _pendingRequests وتُخطر ليدخل الطرفان في محادثة مقبولة."},
+        {"type": "p", "text": "rejectRequest(requestId): تستدعي respondToChatRequest(requestId, 'rejected') ثم تُزيل الطلب أيضًا وتُخطر."},
+        {"type": "p", "text": "hasAcceptedConversation(userId1, userId2): تتحقق من وجود محادثة مقبولة بين طرفين عبر hasExistingAcceptedRequest؛ يُستدعى في chef_detail_screen لتحديد ما إذا كان زر فتح المحادثة نشطًا."}
+      ]
+    },
+    {
+      "heading": "الرسائل (تحميل/إرسال/قراءة)",
+      "items": [
+        {"type": "p", "text": "loadMessages(conversationId): تنشّط التحميل وتُخطر ثم تجلب الرسائل عبر getConversationMessages وتخزّنها في _currentMessages ثم تنهي التحميل وتُخطر؛ يُستدعى عند فتح chat_detail_screen."},
+        {"type": "code", "text": "Future<void> sendMessage(String conversationId, String senderId, String text) async {\n  final message = MessageModel(id: '', conversationId: conversationId, senderId: senderId, text: text);\n  await SupabaseService.sendMessage(message);\n  _currentMessages.add(message.copyWith(\n    id: DateTime.now().microsecondsSinceEpoch.toString(),\n    createdAt: DateTime.now(),\n  ));\n  notifyListeners();\n}"},
+        {"type": "p", "text": "sendMessage تنشئ MessageModel مؤقتًا بمعرّف فارغ، تُرسله للخدمة، ثم تُضيف نسخة محلية تحتوي المعرّف النهائي (المولد من الطابع الزمني بالميكروثانية) وتاريخ الإنشاء حتى تظهر الرسالة فورًا دون انتظار إعادة التحميل."},
+        {"type": "p", "text": "markAsRead(conversationId, userId): تُمرّر للمخدم markMessagesAsRead لتحديد الرسائل كمقروءة دون إخطار محلي."},
+        {"type": "p", "text": "getUnreadCount(conversationId, userId): تُعيد عدد الرسائل غير المقروءة عبر getUnreadMessageCount ليُستخدم في عرض الشارات داخل chat_list_screen."}
+      ]
+    },
+    {
+      "heading": "الشاشات المستهلكة للمزوّد",
+      "items": [
+        {"type": "bullet", "text": "chat_list_screen: loadConversations + conversations + getUnreadCount."},
+        {"type": "bullet", "text": "chat_requests_screen: loadPendingRequests + pendingRequests + acceptRequest + rejectRequest."},
+        {"type": "bullet", "text": "chat_detail_screen: loadMessages + currentMessages + sendMessage + markAsRead."},
+        {"type": "bullet", "text": "chef_detail_screen: hasAcceptedConversation للتحقق من إمكانية بدء المحادثة مع الشيف."}
+      ]
+    },
+    {
+      "heading": "ملاحظات على التصميم",
+      "items": [
+        {"type": "note", "title": "ملاحظة تحديث محلي", "text": "بعد قبول أو رفض طلب لا تُحدَّث قائمة _conversations محليًا؛ تعتمد الشاشة على إعادة تحميل loadConversations عند العودة إلى قائمة المحادثات."},
+        {"type": "note", "title": "ملاحظة زمن الوصول", "text": "إضافة الرسالة إلى _currentMessages محليًا بعد استجابة الخدمة تحافظ على ترتيب متسق، لكن لا يوجد تحديث لحظي real-time هنا؛ يعتمد التطبيق على إعادة الجلب."},
+        {"type": "note", "title": "ملاحظة تناسق", "text": "بخلاف مزوّدات أخرى لا يملك ChatProvider حقل _errorMessage، فالأخطاء تُحمّل على الشاشات نفسها عبر try/catch."}
+      ]
+    }
+  ],
+  "conclusion": "ChatProvider يغطي دورة حياة المحادثة كاملة من طلب الدردشة المعلّق مرورًا بالقبول/الرفض ووصولاً إلى تحميل الرسائل وإرسالها وتمييزها كمقروءة، مع الاحتفاظ بثلاث قوائم محلية متزامنة مع الخدمة وإخطار الواجهات (قائمة المحادثات، الطلبات، التفاصيل) في كل تغيير، ويُعدّ المزوّد المرجعي لميزة التواصل بين المستخدمين والطباخين في التطبيق."
+}

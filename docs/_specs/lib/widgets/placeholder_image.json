@@ -1,0 +1,68 @@
+{
+  "file_path": "lib/widgets/placeholder_image.dart",
+  "title": "الصورة البديلة PlaceholderImage",
+  "lines": 110,
+  "summary": "مكوّن يعرض صورة بديلة موحّدة عند غياب صورة حقيقية أو فشل تحميلها، بخلفية متدرجة (LinearGradient) وأيقونة ونص اختياري. يوفر ثلاثة منشئات مختصرة (كاملة) chef / recipe / category تحدد أيقونات وحوافًا مناسبة لكل سياق، مع منطق تكيفي لحجم الأيقونة بناءً على أبعاد الحاوية.",
+  "sections": [
+    {
+      "heading": "نظرة عامة",
+      "items": [
+        {"type": "p", "text": "يُستخدم في كل مكان يُتوقع فيه صورة (صور الوصفات، صور الطهاة، صور الفئات) لضمان مظهر متسق وأنيق حين لا تتوفر صورة. يعرض مربعًا بتدرج لوني (برتقالي إلى أخضر زيتوني افتراضيًا) وفي وسطه أيقونة، مع إمكانية إضافة نص تحتي قصير."}
+      ]
+    },
+    {
+      "heading": "خصائص المنشئ العام",
+      "items": [
+        {"type": "table", "header": ["الخاصية", "النوع/الافتراضي", "الغرض"], "rows": [
+          ["width", "double?", "عرض الحاوية"],
+          ["height", "double?", "ارتفاع الحاوية"],
+          ["borderRadius", "double?", "استدارة الزوايا"],
+          ["icon", "IconData (restaurant_rounded)", "الأيقونة المركزية"],
+          ["backgroundColor", "Color?", "لون بداية التدرج المخصص"],
+          ["iconColor", "Color?", "لون الأيقونة/النص المخصص"],
+          ["text", "String?", "نص صغير أسفل الأيقونة"]
+        ]},
+        {"type": "code", "text": "const PlaceholderImage({super.key, this.width, this.height, this.borderRadius,\n  this.icon = Icons.restaurant_rounded, this.backgroundColor, this.iconColor, this.text});"}
+      ]
+    },
+    {
+      "heading": "المنشئات المختصرة (ثوابت ثانية)",
+      "items": [
+        {"type": "table", "header": ["المنشئ", "الأيقونة", "borderRadius الافتراضي", "السياق"], "rows": [
+          ["PlaceholderImage.chef", "person_rounded", "30", "الصور الشخصية للطهاة"],
+          ["PlaceholderImage.recipe", "restaurant_menu_rounded", "16", "صور الوصفات"],
+          ["PlaceholderImage.category", "category_rounded", "12", "صور الفئات"]
+        ]},
+        {"type": "code", "text": "const PlaceholderImage.chef({super.key, this.width, this.height,\n  this.borderRadius = 30, this.text})\n  : icon = Icons.person_rounded, backgroundColor = null, iconColor = null;"}
+      ]
+    },
+    {
+      "heading": "بنية build()",
+      "items": [
+        {"type": "p", "text": "يولِّد fgColor من iconColor أو آخر لون من التدرج، ثم Container بعرض/ارتفاع وبخلفية إما borderRadius (إن خُصصت) أو بدون، مع LinearGradient من _getGradientColors()."},
+        {"type": "p", "text": "الداخل Column بمحاذاة مركزية: Icon بحجم _getIconSize() ولون fgColor بشفافية 0.7، وإن وُجد text يُضاف SizedBox(4) ثم Text بحجم 10 وبوزن 600 ولون fgColor بشفافية 0.8 مع سطر واحد Ellipsis."}
+      ]
+    },
+    {
+      "heading": "الدوال المساعدة",
+      "items": [
+        {"type": "p", "text": "_getGradientColors(): إن وُجد backgroundColor يعيد زوج [اللون, اللون بشفافية 0.7] كمقياس تدرج، وإلا يعيد التدرج الإفتراضي [البرتقالي 0.2، الأخضر الزيتوني 0.2]."},
+        {"type": "p", "text": "_getIconSize(): منطق تكيفي بحسب الارتفاع: أقل من 60 تعيد 24، أقل من 100 تعيد 32، وإلا 48."},
+        {"type": "code", "text": "double _getIconSize() {\n  if (height != null && height! < 60) return 24;\n  if (height != null && height! < 100) return 32;\n  return 48;\n}"}
+      ]
+    },
+    {
+      "heading": "التكامل مع أخطاء الصور",
+      "items": [
+        {"type": "p", "text": "يُستخدم عادةً كـ errorBuilder في Image.asset (مثل RecipeCard) وفي السيرورات المنطقية إن كان مسار الصورة فارغًا. على سبيل المثال يُمرَّر PlaceholderImage.recipe(width: double.infinity, height: 95) داخل errorBuilder وفي حالة الصورة الفارغة في RecipeCard، وPlaceholderImage.chef داخل _buildAvatar في ChefCard."}
+      ]
+    },
+    {
+      "heading": "إعادة الاستخدام",
+      "items": [
+        {"type": "p", "text": "يُعاد استخدامه في: صور الوصفات داخل RecipeCard، صور الطهاة في ChefCard، صور الفئات في القوائم/الشبكات، وأي صورة عامة تعرض مكوّنًا نصيًا/أيقونيًا. وتسمح المنشئات المختصرة بالاستدعاء القصير المتناسق في كل سياق."}
+      ]
+    }
+  ],
+  "conclusion": "PlaceholderImage يوفر حلاً موحدًا وأنيقًا لمعالجة حالات غياب/فشل الصور في التطبيق، بتدرج لوني جذاب وأيقونات سياقية وأحجام تكيفية. يضمن تجربة بصرية متسقة رغم غياب أصول الصور ويسهّل صيانة المظهر بالتخصيص الكامل أو المنشئات الجاهزة."
+}

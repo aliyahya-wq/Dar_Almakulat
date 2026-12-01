@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    body { background: #0b101b; margin: 0; padding: 20px; color: #fff; font-family: sans-serif; }
+    .mermaid { display: flex; justify-content: center; }
+  </style>
+</head>
+<body>
+  <div class="mermaid">
+erDiagram
+    PROFILES ||--o{ RECIPES : "publishes (1:N)"
+    CATEGORIES ||--o{ RECIPES : "categorizes (1:N)"
+    RECIPES ||--o{ COMMENTS : "receives (1:N)"
+    PROFILES ||--o{ COMMENTS : "writes (1:N)"
+    RECIPES ||--o{ RATINGS : "evaluated_by (1:N)"
+    PROFILES ||--o{ RATINGS : "rates (1:N)"
+    PROFILES ||--o{ COOKING_VIDEOS : "uploads (1:N)"
+    PROFILES ||--o{ COOKBOOKS : "authors (1:N)"
+    COOKBOOKS ||--o{ COOKBOOK_RECIPES : "contains (1:N)"
+    RECIPES ||--o{ COOKBOOK_RECIPES : "grouped_in (1:N)"
+    PROFILES ||--o{ REPORTS : "submits (1:N)"
+    PROFILES ||--o{ NOTIFICATIONS : "receives (1:N)"
+    PROFILES ||--o{ CHAT_REQUESTS : "sends_receives (1:N)"
+    PROFILES ||--o{ MESSAGES : "sends (1:N)"
+    RECIPES ||--o{ VISITS : "tracked_by (1:N)"
+    PROFILES ||--o{ ACTIVITY_LOGS : "triggers (1:N)"
+
+    INVESTIGATION_CASES ||--o{ DIGITAL_EVIDENCE : "contains (1:N)"
+    DIGITAL_EVIDENCE ||--o{ EVIDENCE_ACCESS_LOG : "chain_of_custody (1:N)"
+    PROFILES ||--o{ EVIDENCE_ACCESS_LOG : "investigator (1:N)"
+    PROFILES ||--o{ INVESTIGATION_CASES : "leads (1:N)"
+    PROFILES ||--o{ SECURITY_INCIDENTS : "assigned_to (1:N)"
+    PROFILES ||--o{ SECURITY_ALERTS : "resolved_by (0..1:N)"
+    PROFILES ||--o{ SECURITY_ACTIONS : "executes (1:N)"
+    PROFILES ||--o{ INVESTIGATOR_AUDIT_LOGS : "audits (1:N)"
+    PROFILES ||--o{ SECURITY_EVENTS : "actor (0..1:N)"
+    SECURITY_RULES ||--o{ SECURITY_EVENTS : "evaluates (1:N)"
+
+    PROFILES {
+        text id PK
+        text name
+        text email
+        text role
+        boolean isBanned
+        boolean isVerified
+        boolean isDeleted
+        text createdAt
+    }
+
+    CATEGORIES {
+        text id PK
+        text name
+        text description
+        text icon
+        boolean isActive
+        integer recipesCount
+        boolean isDeleted
+    }
+
+    RECIPES {
+        text id PK
+        text chefId FK
+        text categoryId FK
+        text title
+        text description
+        integer cookingTime
+        integer servings
+        text difficulty
+        double averageRating
+        boolean isForSale
+        numeric price
+        boolean isApproved
+        boolean isDeleted
+    }
+
+    COMMENTS {
+        text id PK
+        text recipeId FK
+        text userId FK
+        text text
+        boolean isDeleted
+        text createdAt
+    }
+
+    RATINGS {
+        text id PK
+        text recipeId FK
+        text userId FK
+        double rating
+        text createdAt
+    }
+
+    COOKING_VIDEOS {
+        text id PK
+        text chefId FK
+        text title
+        text videoUrl
+        integer durationMinutes
+        integer views
+        boolean isApproved
+        boolean isDeleted
+    }
+
+    COOKBOOKS {
+        text id PK
+        text chefId FK
+        text title
+        numeric price
+        boolean isPublished
+        boolean isDeleted
+    }
+
+    COOKBOOK_RECIPES {
+        text id PK
+        text cookbookId FK
+        text recipeId FK
+        integer orderIndex
+    }
+
+    REPORTS {
+        text id PK
+        text reporterId FK
+        text target
+        text targetId
+        text reason
+        text status
+    }
+
+    NOTIFICATIONS {
+        text id PK
+        text userId FK
+        text type
+        text title
+        boolean isRead
+        text createdAt
+    }
+
+    CHAT_REQUESTS {
+        text id PK
+        text senderId FK
+        text receiverId FK
+        text status
+    }
+
+    MESSAGES {
+        text id PK
+        text conversationId
+        text senderId FK
+        text text
+        boolean isRead
+        text createdAt
+    }
+
+    ACTIVITY_LOGS {
+        text id PK
+        text userId FK
+        text action
+        text targetId
+        text createdAt
+    }
+
+    VISITS {
+        text id PK
+        text recipeId FK
+        text date
+        integer count
+    }
+
+    SECURITY_EVENTS {
+        uuid id PK
+        text event_type
+        text severity
+        text source_ip
+        text actor_user_id FK
+        text session_id
+        text request_path
+        text action_taken
+        timestamptz occurred_at
+    }
+
+    SECURITY_ALERTS {
+        uuid id PK
+        text title
+        text severity
+        text status
+        text threat_type
+        text resolved_by_id FK
+    }
+
+    SECURITY_INCIDENTS {
+        uuid id PK
+        text incident_number UK
+        text title
+        text status
+        text severity
+        text priority
+        text assigned_investigator_id FK
+    }
+
+    INVESTIGATION_CASES {
+        uuid id PK
+        text case_number UK
+        text title
+        text status
+        text lead_investigator_id FK
+    }
+
+    DIGITAL_EVIDENCE {
+        uuid id PK
+        uuid case_id FK
+        text evidence_number UK
+        text evidence_type
+        text sha256_hash
+        text collected_by_id FK
+        text status
+    }
+
+    EVIDENCE_ACCESS_LOG {
+        uuid id PK
+        uuid evidence_id FK
+        text investigator_id FK
+        text action
+        text reason
+        timestamptz occurred_at
+    }
+
+    SECURITY_ACTIONS {
+        uuid id PK
+        text action_type
+        text target_identifier
+        text reason
+        boolean is_simulation
+        text status
+        text executed_by_id FK
+    }
+
+    SECURITY_RULES {
+        uuid id PK
+        text rule_name UK
+        text category
+        text severity
+        integer threshold_count
+        boolean is_enabled
+    }
+
+    INVESTIGATOR_AUDIT_LOGS {
+        uuid id PK
+        text investigator_id FK
+        text action
+        text resource_type
+        text resource_id
+        timestamptz occurred_at
+    }
+
+  </div>
+  <script>
+    mermaid.initialize({ startOnLoad: true, theme: 'dark', er: { useMaxWidth: false } });
+  </script>
+</body>
+</html>

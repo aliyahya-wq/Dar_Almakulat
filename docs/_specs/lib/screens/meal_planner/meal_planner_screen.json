@@ -1,0 +1,247 @@
+{
+  "file_path": "lib/screens/meal_planner/meal_planner_screen.dart",
+  "title": "شاشة مخطط الوجبات الأسبوعية: جدول 7 أيام × 3 وجبات مع اختيار وصفات من القائمة",
+  "lines": 608,
+  "summary": "تتيح هذه الشاشة للمستخدم التخطيط لوجباته الأسبوعية بجدول شبكي (Grid) بنية 7 أيام مضروبة في 3 وجبات (فطور، غداء، عشاء)، حيث يمكن نقره على أي خلية فارغة لفتح لوحة سفلية (BottomSheet) لاختيار وصفة من قائمة الوصفات المتوفرة عبر RecipeProvider، وأيضاً إزالة وصفة مخططة بزر إغلاق. تعرض لوحة ملخصة أعلى الشاشة تعرض نسبة الإنجاز من 21 وجبة، وتبرز اليوم الحالي بحدود برتقالية وشارة 'اليوم'، مع زر في شريط الأدوات يفتح شاشة ثانوية (StatelessWidget) تعرض جميع الوصفات المخططة. بيانات الخطة محفوظة في الحالة المحلية (in-memory) داخل List<List<MealSlot>> وتُفقد عند إغلاق الشاشة: لا يوجد حفظ دائم عبر SharedPreferences أو Supabase أو أي خدمة تخزين.",
+  "sections": [
+    {
+      "heading": "الاستيرادات والتبعيات",
+      "items": [
+        {
+          "type": "p",
+          "text": "تستورد الشاشة مكتبة material.dart لواجهة المستخدم، وملف theme.dart لنظام التصميم، ونموذج recipe.dart (RecipeModel)، وموفّر recipe_provider.dart (RecipeProvider)، وملف utils/responsive.dart لحسابات الحشو حسب حجم الشاشة، و package:provider لقراءة Provider بطريقة context.read."
+        },
+        {
+          "type": "code",
+          "text": "import 'package:flutter/material.dart';\nimport '../../config/theme.dart';\nimport '../../models/recipe.dart';\nimport '../../providers/recipe_provider.dart';\nimport '../../utils/responsive.dart';\nimport 'package:provider/provider.dart';"
+        }
+      ]
+    },
+    {
+      "heading": "نموذج الخلية MealSlot",
+      "items": [
+        {
+          "type": "p",
+          "text": "في أعلى الملف (قبل الويدجت الرئيسية) يُعرَّف class باسم MealSlot يمثل خلية واحدة في الجدول. يحمل ثلاثة حقول: day (اسم اليوم نصياً)، mealType (نوع الوجبة)، و recipe من نوع RecipeModel? وهو قابل للتغيير (بدون final) ليتيح وضع الوصفة أو إزالتها. المُنشئ يطلب day و mealType إجبارياً بينما recipe اختياري."
+        },
+        {
+          "type": "code",
+          "text": "class MealSlot {\n  final String day;\n  final String mealType;\n  RecipeModel? recipe;\n  MealSlot({required this.day, required this.mealType, this.recipe});\n}"
+        }
+      ]
+    },
+    {
+      "heading": "تصميم الويدجت: StatefulWidget وبيانات الحالة",
+      "items": [
+        {
+          "type": "p",
+          "text": "MealPlannerScreen هو StatefulWidget بلا معاملات تولّد حالة _MealPlannerScreenState. تحتوي الحالة على: قائمة _days بأسماء أيام الأسبوع السبعة بالعربية مرتبة السبت..الجمعة، قائمة _mealTypes بأنواع الوجبات الثلاثة 'فطور' و'غداء' و'عشاء'، و _weeklyPlan وهي شبكة قوائم من النوع late List<List<MealSlot>> تُهيَّأ في initState."
+        },
+        {
+          "type": "code",
+          "text": "final List<String> _days = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];\nfinal List<String> _mealTypes = ['فطور', 'غداء', 'عشاء'];\nlate List<List<MealSlot>> _weeklyPlan;"
+        }
+      ]
+    },
+    {
+      "heading": "التهيئة initState وبناء الشبكة",
+      "items": [
+        {
+          "type": "p",
+          "text": "يقوم initState ببناء الشبكة عبر List.generate المتداخلة: الخارجية تولّد 7 صفوف (أيام)، والداخلية تولّد 3 أعمدة (وجبات)، وكل خلية MealSlot تحمل قيم اليوم و نوع الوجبة المرتبطين بموقعها، مع recipe يساوي null مبدئياً (كل الخلايا فارغة)."
+        },
+        {
+          "type": "code",
+          "text": "_weeklyPlan = List.generate(7, (dayIndex) =>\n  List.generate(3, (mealIndex) => MealSlot(\n    day: _days[dayIndex],\n    mealType: _mealTypes[mealIndex],\n  )));"
+        },
+        {
+          "type": "p",
+          "text": "لا يوجد dispose مخصص في هذه الشاشة لأنه لا توجد موارد (متحكمات، بثات، اشتراكات) بحاجة للتحرير."
+        }
+      ]
+    },
+    {
+      "heading": "اختيار وصفة _selectRecipe",
+      "items": [
+        {
+          "type": "p",
+          "text": "عند النقر على خلية فارغة (أو زر الإضافة) تُستدعى _selectRecipe(dayIndex, mealIndex). تعمل الدالة على جلب قائمة الوصفات المتاحة من RecipeProvider عبر context.read<RecipeProvider>().recipes. ثم تعرض showModalBottomSheet مع isScrollControlled: true و backgroundColor شفاف، بحيث يحتل الورقة ويدجت مساعد _RecipeSelectionSheet يستقبل قائمة الوصفات ودالة رد الاتصال onRecipeSelected."
+        },
+        {
+          "type": "code",
+          "text": "final recipes = context.read<RecipeProvider>().recipes;\nshowModalBottomSheet(context: context, isScrollControlled: true,\n  backgroundColor: Colors.transparent,\n  builder: (context) => _RecipeSelectionSheet(\n    recipes: recipes,\n    onRecipeSelected: (recipe) {\n      setState(() { _weeklyPlan[dayIndex][mealIndex].recipe = recipe; });\n      Navigator.pop(context);\n    }));"
+        },
+        {
+          "type": "p",
+          "text": "عند اختيار المستخدم وصفةً، تُستدعى الملكة معالجة كتابة قيمة recipe في الخلية ضمن setState ثم تُغلق اللوحة السفلية فوراً عبر Navigator.pop(context). إذا لم تكن قائمة الوصفات متاحة أو فارغة فستفتح اللوحة بقائمة فارغة (لا توجد حالة فراغ معالجة داخل اللوحة)."
+        }
+      ]
+    },
+    {
+      "heading": "إزالة وصفة _removeRecipe",
+      "items": [
+        {
+          "type": "p",
+          "text": "تستقبل الدالة فهارس الخلية وتعيّن recipe إلى null داخل setState، مما يرجّع الخلية لحالة 'إضافة وصفة' الفارغة. لا يوجد تأكيد قبل الإزالة (لا AlertDialog ولا SnackBar تُفسخ)."
+        },
+        {
+          "type": "code",
+          "text": "void _removeRecipe(int dayIndex, int mealIndex) {\n  setState(() { _weeklyPlan[dayIndex][mealIndex].recipe = null; });\n}"
+        }
+      ]
+    },
+    {
+      "heading": "كونتا الوصفات المخططة _plannedRecipes",
+      "items": [
+        {
+          "type": "p",
+          "text": "getter يمر عبر كل صفوف الشبكة وكل خلية فيها، ويجمع الوصفات غير الفارغة داخل Set<RecipeModel> لضمان عدم التكرار في حال استخدمت الوصفة نفسها في أكثر من خلية (تظهر مرة واحدة في قائمة 'الوصفات المخططة'). يرجع النتيجة كقائمة List.toList()."
+        },
+        {
+          "type": "code",
+          "text": "List<RecipeModel> get _plannedRecipes {\n  final recipes = <RecipeModel>{};\n  for (final dayPlan in _weeklyPlan) {\n    for (final slot in dayPlan) {\n      if (slot.recipe != null) recipes.add(slot.recipe!);\n    }\n  }\n  return recipes.toList();\n}"
+        }
+      ]
+    },
+    {
+      "heading": "شجرة البناء الرئيسية build",
+      "items": [
+        {
+          "type": "p",
+          "text": "ترجع build ويدجت Directionality بمعامل textDirection: TextDirection.rtl يحيط بـ Scaffold. الـ AppBar يعرض عنوان 'خطط الوجبات الأسبوعية' بخط cairo حجم 20 وبوزن 700 بلون أبيض، مع زر رجوع (leading) بأيقونة Icons.arrow_forward_ios يستدعي Navigator.pop."
+        },
+        {
+          "type": "p",
+          "text": "في actions يوجد زر أيقونة Icons.view_list_outlined مع tooltip 'المخطط له'؛ يُفعَّل فقط إذا لم تكن _plannedRecipes فارغة (onPressed null عند الفراغ فيتلاشى الزر تلقائياً)، وعند النقر يدفع شاشة _PlannedRecipesScreen عبر MaterialPageRoute. جسم الويدجت Column مكوّن من _buildWeekSummary ثم Expanded يضم ListView.builder بعدد عناصر 7 (أيام) وكل عنصر بطاقة يوم مبنية عبر _buildDayCard."
+        },
+        {
+          "type": "code",
+          "text": "actions: [IconButton(\n  icon: Icon(Icons.view_list_outlined),\n  onPressed: _plannedRecipes.isNotEmpty ? () {\n    Navigator.push(context, MaterialPageRoute(\n      builder: (_) => _PlannedRecipesScreen(recipes: _plannedRecipes)));\n  } : null,\n  tooltip: 'المخطط له',)],\nbody: Column(children: [_buildWeekSummary(),\n  Expanded(child: ListView.builder(\n    padding: EdgeInsets.all(Responsive.padding(context, mobile: 12)),\n    itemCount: 7, itemBuilder: (context, dayIndex) => _buildDayCard(dayIndex)))])"
+        }
+      ]
+    },
+    {
+      "heading": "ملخص الأسبوع _buildWeekSummary",
+      "items": [
+        {
+          "type": "p",
+          "text": "تحسب الدالة plannedCount بتمرير الشبكة كلها وعدّ الخلايا ذات الوصفة. ثم تعرض حاوية بتدرج زيتوني AppTheme.oliveGradient وحواف دائرية 16 وظل AppTheme.greenButtonShadow وهامش 12 حولها. داخل الصف: مربع بتعبئة بيضاء شفافة 0.2 يعرض أيقونة Icons.calendar_today بيضاء بحجم 28، ثم عمود يحوي عنوان 'خطة هذا الأسبوع' بخط 16 وبوزن 700، ونص فرعي '$plannedCount من 21 وجبة مخططة' بخط 13. وفي الطرف حاوية شريحة تعرض النسبة المئوية '${((plannedCount / 21) * 100).round()}%' بخط 14 وبوزن 700 بلون أبيض داخل خلفية نصف شفافة."
+        },
+        {
+          "type": "code",
+          "text": "Text('${((plannedCount / 21) * 100).round()}%',\n  style: AppTheme.cairo(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white))"
+        },
+        {
+          "type": "p",
+          "text": "النسبة تُحسب بقسمة plannedCount على 21 (7 أيام × 3 وجبات) ثم الضرب في 100 والتدوير للحصول على نسبة مئوية صحيحة."
+        }
+      ]
+    },
+    {
+      "heading": "بطاقة اليوم _buildDayCard",
+      "items": [
+        {
+          "type": "p",
+          "text": "تستقبل البطاقة فهرس اليوم وتسترجع صف الشبكة المقابل dayPlan. تحسب isToday بالمعادلة DateTime.now().weekday == (dayIndex + 6) % 7 + 1 لموازنة أولوية اليومين: الـ 1 يعني الاثنين في Dart بينما القائمة تبدأ السبت، فتقوم الدالة بإزاحة القيم ليطابق الفهرس. إذا كان isToday صحيحاً تحيط البطاقة بحدود برتقالية بعرض 2، وإلا تبقى بيضاء بظل AppTheme.cardShadow."
+        },
+        {
+          "type": "code",
+          "text": "border: isToday ? Border.all(color: AppTheme.primaryOrange, width: 2) : null,\n// ترويسة اليوم:\ndecoration: BoxDecoration(color: isToday\n    ? AppTheme.primaryOrange.withValues(alpha: 0.1)\n    : AppTheme.oliveGreen.withValues(alpha: 0.05), ...)"
+        },
+        {
+          "type": "p",
+          "text": "الترويسة تعرض اسم اليوم بخط 16 وبوزن 700، بلون برتقالي إذا كان اليوم اليوم الحالي أو بلون نص أساسي وإلا، ومع شارة 'اليوم' (Container برتقالي بحواف دائرية 10 ونص أبيض بخط 11) تظهر فقط عند isToday عبر spread operator. بعد الترويسة تبقّط الدالة عبر List.generate مفعم بثلاث خلايا mealSlot عبر _buildMealSlot لتعرض الصفوف الثلاثة للفطور والغداء والعشاء."
+        }
+      ]
+    },
+    {
+      "heading": "خلية الوجبة _buildMealSlot",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعرض كل خلية صفاً: أولاً شارة نوع الوجبة (Container بخلفية لونية حسب _getMealColor بعامل 0.1 وحواف 8) تحوي أيقونة من _getMealIcon ولون _getMealColor ونص slot.mealType بخط 12 وبوزن 700. ثم المساحة Expanded تملؤها وفق حالتين."
+        },
+        {
+          "type": "p",
+          "text": "الحالة الأولى: إذا كانت slot.recipe غير فارغة، تعرض عموداً بعنوان الوصفة بخط 14 وبوزن 600 مع maxLines 1 و TextOverflow.ellipsis، وتحته سطر تفاصيل '${cookingTime} دقيقة • ${servings} أشخاص' بخط 11 بلون ثانوي فاتح. الحالة الثانية (فارغة): GestureDetector (يستدعي _selectRecipe) يحوي مساحة رمادية فاتحة بحواف 8 تعرض أيقونة إضافة '+' ونص 'إضافة وصفة' بخط 12 بلون رمادي."
+        },
+        {
+          "type": "p",
+          "text": "وفي طرف الصف: إذا كانت الخلية ممتلئة يظهر زر أيقونة Icons.close رمادي بحجم 16 لإزالة الوصفة (_removeRecipe)، وإلا يظهر زر Icons.add_circle_outline برتقالي بحجم 18 لفتح الاختيار (_selectRecipe). الجدير بالذكر أن آوراق الوصفة (عند امتلاء الخلية) لا تُفتح عند الضغط على عنوان الوصفة نفسها: لا يوجد GestureDetector على بطاقة الوصفة المختارة."
+        }
+      ]
+    },
+    {
+      "heading": "الإجمال الاثني عشري: أيقونات وألوان الوجبات",
+      "items": [
+        {
+          "type": "p",
+          "text": "الدالة _getMealColor تنسّط لون كل وجبة حسب فهرسها: فطور (0) برتقالي AppTheme.primaryOrange، غداء (1) زيتوني AppTheme.oliveGreen، عشاء (2) بنفسجي Color(0xFF8B5CF6)، والافتراضي يعيد البرتقالي. والدالة _getMealIcon: فطور أيقونة Icons.wb_sunny_outlined (شمس صباح)، غداء Icons.restaurant، عشاء Icons.nightlight_outlined (قمر)، والافتراضي Icons.restaurant."
+        },
+        {
+          "type": "code",
+          "text": "case 0: return AppTheme.primaryOrange;\ncase 1: return AppTheme.oliveGreen;\ncase 2: return Color(0xFF8B5CF6);"
+        }
+      ]
+    },
+    {
+      "heading": "اللوحة السفلية لاختيار الوصفة _RecipeSelectionSheet",
+      "items": [
+        {
+          "type": "p",
+          "text": "هي ويدجت StatelessWidget مساعدة تستقبل قائمة recipes ودالة رد onRecipeSelected. بناؤها: حاوية بيضاء بارتفاع 60% من ارتفاع الشاشة (MediaQuery.size.height * 0.6) وحواف علوية دائرية 20. فيها ترويسة بعنوان 'اختر وصفة' بخط 18 وبوزن 700 مع زر إغلاق Icons.close في الطرف المقابل يستدعي Navigator.pop إلى اليمين."
+        },
+        {
+          "type": "p",
+          "text": "الجزء المتبقي Expanded يعرض ListView.builder يمر عبر الوصفات ويبني ListTile لكل واحدة: leading صورة مصغرة 50×50 بحواف دائرية 10؛ إذا كانت recipe.image متاحاً تعرض Image.network بمعامل fit: BoxFit.cover مع errorBuilder يعيد أيقونة Icons.restaurant_menu عند فشل التحميل، وإلا تعرض أيقونة بديلة. title باسم الوصفة بخط 14 وبوزن 600، subtitle بخط 12 بعبارة مدة الطهي وعدد الأشخاص، و trailing أيقونة Icons.add_circle_outline برتقالية. عند النقر على الخلية تُستدعى onRecipeSelected(recipe)."
+        },
+        {
+          "type": "code",
+          "text": "child: recipe.image != null\n    ? Image.network(recipe.image!, fit: BoxFit.cover,\n        errorBuilder: (_, __, ___) => Icon(Icons.restaurant_menu, color: AppTheme.oliveGreen))\n    : Icon(Icons.restaurant_menu, color: AppTheme.oliveGreen)"
+        }
+      ]
+    },
+    {
+      "heading": "الشاشة الثانوية للوصفات المخططة _PlannedRecipesScreen",
+      "items": [
+        {
+          "type": "p",
+          "text": "شاشة StatelessWidget تفتح من زر عرض القائمة في شريط الأدوات. تبني Directionality RTL بداخله Scaffold يحمل AppBar بعنوان 'الوصفات المخططة' بخط cairo حجم 20 وبوزن 700، وجسماً من ListView.builder بحشو 16 يعرض كل وصفة على شكل Card بهامش سفلي 12 يضم ListTile: leading دائرة متوسط ColorAvatar بخلفية زيتونية شفافة وأيقونة Icons.restaurant_menu زيتونية، title بخط 14 وبوزن 600، و subtitle بخط 12 بسطر مدة الطهي وعدد الأشخاص. لا تتيح هذه الشاشة أي تفاعل إضافي (لا تنقل لصفحة تفاصيل الوصفة)."
+        }
+      ]
+    },
+    {
+      "heading": "الاستمرارية والطبقة التخزين",
+      "items": [
+        {
+          "type": "p",
+          "text": "حفظ بيانات الخطة يبقى محلياً بالكامل داخل حقل الحالة _weeklyPlan في الذاكرة (وهي قيمة متغيرة داخل المتغير الحالاتي). لا يوجد ما يستدعي SharedPreferences أو sqflite أو أي API من SupabaseService أو أي كتابة إلى قاعدة بيانات: بمجرد إغلاق الشاشة (Navigator.pop) تُفقد الخطة كاملة، وكل جلسة تبدأ بجدول فارغ. قائمة الوصفات نفسها تُقرأ من RecipeProvider الذي قد يكون مملوءاً من المصدر نفسه (الخادم) لكن الخطة المختارة ليست محفوظة." 
+        },
+        {
+          "type": "note",
+          "title": "ملاحظة مهمة",
+          "text": "نظراً لغياب أي طبقة تخزين، فإن خطة الأسبوع لن تبقى بعد إغلاق التطبيق أو الشاشة. هذه فرصة تحسين مستقبلية واضحة لربط الخطة بخدمة خلفية أو تخزين محلي دائم."
+        }
+      ]
+    },
+    {
+      "heading": "معالجة الأخطاء والحالات الطرفية",
+      "items": [
+        {
+          "type": "p",
+          "text": "لا توجد حالات تحميل أو أخطاء في هذه الشاشة لأنها تعتمد ضمنياً على بيانات RecipeProvider الجاهزة (المحملة خارجياً في موفّر آخر) ولا تعد شبكة مباشرة. من الحالات الطرفية: (1) فتح اللوحة السفلية بقائمة وصفات فارغة يعرض قائمة بلا عناصر دون إشعار للمستخدم. (2) استخدام وصفة في أكثر من خلية يظهرها مرة واحدة فقط في قائمة _plannedRecipes بواسطة الـ Set ولكنها تظل متكررة في الجدول نفسه. (3) فشل تحميل صورة الوصفة داخل اللوحة تتعامل معه errorBuilder. (4) أيقونة البوم التي تظهر عند ممتلئة الخلية فلا المعالجة النقر مزدوجة؛ عند امتلاء الخلية لا يمكن الضغط على عنوان الوصفة لفتح أي شيء."
+        }
+      ]
+    },
+    {
+      "heading": "التنقّل",
+      "items": [
+        {
+          "type": "p",
+          "text": "توجد ثلاث نقاط تنقل: زر الرجوع في AppBar (Navigator.pop) لإغلاق الشاشة، لوحة القاع BottomSheet التي تفتح وتغلق عبر showModalBottomSheet والنقر في onRecipeSelected أو زر الإغلاق، وزر القائمة الذي يدفع شاشة _PlannedRecipesScreen عبر Navigator.push ثم يعود منها بالزر الافتراضي في AppBar."
+        }
+      ]
+    }
+  ],
+  "conclusion": "شاشة مخطط الوجبات الأسبوعية تقدّم أداة تخطيط بصرية بسيطة داخلية بالكامل: جدول من 7 أيام و3 وجبات يملأ بالوصفات من قائمة RecipeProvider عبر لوحة اختيار سفلية، مع مؤشر إنجاز وتقدم نسبي، تمييز اليوم الحالي، وإمكانية إزالة الوصفات وعرض المخطط في الشاشة الفرعية. الوجهة جاهزة للاستخدام كأداة ثقة التجريب، لكنها تفتقر حالياً إلى أي استمرارية تخزينية (تنتهي الخطة بمجرد مغادرة الشاشة) وإلى تفاصيل إضافية مثل إمكانية وجهة الوصفات من الجدول أو حالة فراغ للوحة الاختيار. تحسينات مقترحة: حفظ الخطة محلياً أو في الخادم، تثبيت فتح الصفحة عند ملوءة خلية بالضغط على عنوان الوصفة."
+}

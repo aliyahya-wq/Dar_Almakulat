@@ -1,0 +1,80 @@
+{
+  "file_path": "lib/widgets/empty_state_widget.dart",
+  "title": "مكوّن الحالة الفارغة EmptyStateWidget ومجموعة النماذج الجاهزة",
+  "lines": 211,
+  "summary": "مكوّن عام للعرض عند عدم وجود محتوى (قوائم فارغة أو أخطاء)، يظهر أيقونة داخل دائرة متدرجة اللون ونص عنوان ونص فرعي وزر إجراء اختياري. يُرفق بنمطه منفصل EmptyStatePresets يحوي 12 حالة جاهزة (لا وصفات، لا نتائج بحث، مفضلة فارغة، لا تعليقات، خطأ، ...) لتوحيد رسائل التطبيق وتقليل التكرار.",
+  "sections": [
+    {
+      "heading": "نظرة عامة",
+      "items": [
+        {"type": "p", "text": "يُستخدم عندما تكون البيانات فارغة أو عند حدوث خطأ، ليعرض للمستخدم رسالة واضحة مع زر إجراء يُعيد التحميل/التصفح أو ينشئ عنصرًا جديدًا. يوفر النمط الجاهز EmptyStatePresets تغليفًا لإعداد المكوّن بسهولة لكل سياق في التطبيق."}
+      ]
+    },
+    {
+      "heading": "خصائص EmptyStateWidget",
+      "items": [
+        {"type": "table", "header": ["الخاصية", "النوع", "الغرض"], "rows": [
+          ["icon", "IconData (مطلوب)", "أيقونة الحالة المعروضة"],
+          ["title", "String (مطلوب)", "العنوان الرئيسي"],
+          ["subtitle", "String (مطلوب)", "النص التوضيحي الفرعي"],
+          ["actionLabel", "String? (افتراضي null)", "نص زر الإجراء، إن خُصص"],
+          ["onAction", "VoidCallback? (افتراضي null)", "إجراء زر الإجراء"],
+          ["actionIcon", "IconData? (افتراضي null)", "أيقونة الزر"],
+          ["iconSize", "double (افتراضي 80)", "حجم الأيقونة"],
+          ["iconColor", "Color? (افتراضي null)", "لون الأيقونة المخصص"]
+        ]},
+        {"type": "code", "text": "const EmptyStateWidget({super.key, required this.icon, required this.title,\n  required this.subtitle, this.actionLabel, this.onAction, this.actionIcon,\n  this.iconSize = 80, this.iconColor});"}
+      ]
+    },
+    {
+      "heading": "بنية build()",
+      "items": [
+        {"type": "num", "items": [
+          "Center يلف Padding(32) يضم Column بمحاذاة مركزية.",
+          "Container دائري بحجم iconSize+40 يحمل LinearGradient متدرج (iconColor أو البرتقالي الأساسي) بشفافية 0.1 إلى 0.05، وبداخله Icon بالحجم iconSize ولون (iconColor أو البرتقالي بشفافية 0.6).",
+          "SizedBox ثم نص العنوان بحجم 20 ووزن 700 ولون نص أساسي بمحاذاة مركزية.",
+          "SizedBox ثم نص الوصف الفرعي بحجم 14 ولون ثانوي بارتفاع سطر 1.5.",
+          "إن وُجد actionLabel و onAction معًا: زر ElevatedButton.icon بخلفية برتقالية أساسية ونص أبيض، أيقونة actionIcon أو refresh افتراضية، حواف دائرية 14 وبادئة أفقية 28 وعمودية 14."
+        ]}
+      ]
+    },
+    {
+      "heading": "مكوّن النماذج EmptyStatePresets",
+      "items": [
+        {"type": "p", "text": "فئة ساكنة بمنشئ خاص (_) لا يمكن نسخها (static utility). توفر دوال static تُرجع EmptyStateWidget مهيأة لكل حالة:"},
+        {"type": "table", "header": ["الدالة", "الأيقونة", "العنوان", "زر الإجراء"], "rows": [
+          ["noRecipes({onRefresh})", "restaurant_menu_rounded", "لا توجد وصفات بعد", "تحديث القائمة"],
+          ["noSearchResults(query, {onClear})", "search_off_rounded", "لا توجد نتائج", "مسح البحث"],
+          ["noFavorites({onBrowse})", "favorite_border_rounded", "المفضلة فارغة", "تصفح الوصفات"],
+          ["noComments({onComment})", "chat_bubble_outline_rounded", "لا توجد تعليقات", "أضف تعليقاً"],
+          ["noChefRecipes()", "restaurant_rounded", "لا توجد وصفات", "بدون زر"],
+          ["noChats({onStartChat})", "chat_bubble_outline_rounded", "لا توجد محادثات", "ابدأ محادثة"],
+          ["noNotifications({onRefresh})", "notifications_none_rounded", "لا توجد إشعارات", "تحديث"],
+          ["noCollections({onCreate})", "collections_bookmark_outlined", "لا توجد مجموعات", "إنشاء مجموعة"],
+          ["noDrafts({onCreate})", "drafts_outlined", "لا توجد مسودات", "إضافة وصفة"],
+          ["noFollowedChefs({onBrowse})", "person_add_outlined", "لا تتابع أي طاهٍ", "تصفح الطهاة"],
+          ["error(message, {onRetry})", "error_outline_rounded", "حدث خطأ", "إعادة المحاولة"]
+        ]},
+        {"type": "code", "text": "static Widget noFavorites({VoidCallback? onBrowse}) => EmptyStateWidget(\n  icon: Icons.favorite_border_rounded, title: 'المفضلة فارغة',\n  subtitle: 'لم تُضف أي وصفة للمفضلة بعد...', actionLabel: 'تصفح الوصفات',\n  onAction: onBrowse, actionIcon: Icons.explore_rounded, iconColor: Colors.red);"}
+      ]
+    },
+    {
+      "heading": "تنوع الألوان والأيقونات بين النماذج",
+      "items": [
+        {"type": "bullet", "text": "noSearchResults: iconColor برتقالي عادي."},
+        {"type": "bullet", "text": "noFavorites: iconColor أحمر (يلائم القلب)."},
+        {"type": "bullet", "text": "noComments: iconSize 60 ولون أخضر زيتوني."},
+        {"type": "bullet", "text": "noChefRecipes: iconSize 60 دون زر."},
+        {"type": "bullet", "text": "noChats: أخضر أساسي، noCollections: أخضر زيتوني."},
+        {"type": "bullet", "text": "error: أحمر مع أزرار إعادة محاولة."}
+      ]
+    },
+    {
+      "heading": "إعادة الاستخدام",
+      "items": [
+        {"type": "p", "text": "تمرر الشاشات (الخلاصة، المفضلة، التعليقات، المحادثات، الإشعارات، المجموعات، المسودات، المتابعين، ملف الطاهي) الحالة الفارغة أو الخطأ إلى هذه المكوّنات، وتستخدم callbacks مثل onRefresh/onRetry لإعادة تحميل البيانات أو onBrowse لتحويل المستخدم إلى صفحة التصفح. كما يعرضون رسالة الخطأ الفعلية عبر error(message, onRetry)."}
+      ]
+    }
+  ],
+  "conclusion": "يوفر هذا الملف نظامًا مركزًا وموحّدًا لعرض الحالات الفارغة والأخطاء، مما يضمن تجانس رسائل التطبيق وسهولة صيانتها. النمط الجاهز يقلل التكرار ويجعل إضافة حالات جديدة أمرًا سريعًا، بينما يدعم المكوّن العام التخصيص الكامل للأيقونات والألوان والزر عند الحاجة."
+}

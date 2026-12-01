@@ -1,0 +1,74 @@
+{
+  "file_path": "lib/screens/chefs/chefs_list_screen.dart",
+  "title": "شاشة قائمة الطباخين — استعراض الشيفات والبحث وفلترة المتابعة",
+  "lines": 375,
+  "summary": "شاشة ChefsListScreen تعرض شبكة ببطاقات الطباخين في التطبيق، وتجلب قائمة الشيفات المعتمدين (حسب الدور عبر AuthProvider.getAllChefs) مع عدد وصفات كل شيف عبر RecipeProvider.getRecipesByChef وسجل المتابَعة لكل شيف، وتوفر حقل بحث في الاسم والنبذة مع فلترة فورية وزر مسح للبحث، وحالات تحميل (ChefCardShimmer) وفراغ داخلية متنوعة، وبطاقة موحدة تضم صورة البداية وتُظهر عدّادي الوصفات والمتابعين مع زر متابعة فوري دون مغادرة الشاشة.",
+  "sections": [
+    {
+      "heading": "نظرة عامة ودور الشاشة",
+      "items": [
+        {"type": "p", "text": "ChefsListScreen شاشة StatefulWidget بلا معاملات، تعرض شريط عنوان أخضر بعنوان «الطباخون» وحقل بحث أسفله بخلفية شفافة ضمن AppBar، وجسم Column يحوي منطقة البحث ثم المنطقة القابلة للتمرير التي تنتقل بين ثلاث حالات: شحنة تحميل، رسالة فراغ، أو شبكة بطاقات الطباخين. النقر على بطاقة يفتح ChefDetailScreen عبر MaterialPageRoute بتمرير chefId."},
+        {"type": "code", "text": "class _ChefsListScreenState extends State<ChefsListScreen> {\n  List<UserModel> _chefs = [];\n  List<UserModel> _filteredChefs = [];\n  Map<String, int> _recipeCounts = {};\n  Set<String> _followingChefIds = {};\n}"}
+      ]
+    },
+    {
+      "heading": "مصدر القائمة: كيف تُستخرج الشيفات حسب الدور",
+      "items": [
+        {"type": "p", "text": "_loadChefs يستدعي authProvider.getAllChefs لعرض الشيفات المعتمدين (المستخدمين الذين يحملون دور الشيف حسب نظام الأدوار في AuthProvider)، ثم يعيد حساب خريطة _recipeCounts وSet المتابَعين، حيث يقوم لكل شيف بما يلي: استدعاء recipeProvider.getRecipesByChef(chef.id) ويحفظ طول النتيجة في _recipeCounts، ثم authProvider.isFollowingChef(chef.id) فإن كانت صحيحة يضيف المعرف إلى _followingChefIds. بعد ذلك ينسخ _chefs إلى _filteredChefs كقائمة أولية ثم يوقف التحميل."},
+        {"type": "code", "text": "for (final chef in _chefs) {\n  final recipes = await recipeProvider.getRecipesByChef(chef.id);\n  _recipeCounts[chef.id] = recipes.length;\n  final following = await authProvider.isFollowingChef(chef.id);\n  if (following) _followingChefIds.add(chef.id);\n}"},
+        {"type": "note", "title": "ملاحظة الأداء", "text": "الحلقة تُنفَّذ طلبين متتاليين (وصفات + حالة متابعة) لكل شيف، أي N طلبات قبل عرض القائمة؛ لا توجد إعادة بناء جزئية ولا تصفّح، فالقائمة كاملة تُحمل مرة واحدة، ويُعاد التشغيل عند السحب للتحديث RefreshIndicator."}
+      ]
+    },
+    {
+      "heading": "البحث والفلترة (filtering)",
+      "items": [
+        {"type": "p", "text": "حقل البحث TextField في AppBar (مع hint «ابحث عن شيف...» وأيقونة بحث وأيقونة مسح تظهر عند وجود نص) يستدعي _filterChefs مع كل تغيير، ويعمل على النحو: تطبيع الحرف لحالة صغيرة، ثم تصفية _chefs بحيث يتطابق اسم الشيف أو نبذته bio (اختيارية) مع النص، وتخزين النتيجة في _filteredChefs. زر المسح nullifies البحث ويعيد القائمة كاملة."},
+        {"type": "code", "text": "void _filterChefs(String query) {\n  final q = query.toLowerCase();\n  setState(() {\n    _filteredChefs = _chefs.where((chef) {\n      final nameMatch = chef.name.toLowerCase().contains(q);\n      final bioMatch = (chef.bio ?? '').toLowerCase().contains(q);\n      return nameMatch || bioMatch;\n    }).toList();\n  });\n}"},
+        {"type": "p", "text": "غالباً عناصر مثل _searchController أولاً في _searchController بالإشارة إليه في setState — هامشياً لا: الفلترة تتم في _filterChefs فقط وتستدعى أيضاً من onChanged للنص وزر المسح."}
+      ]
+    },
+    {
+      "heading": "حالات العرض",
+      "items": [
+        {"type": "table", "header": ["الشرط", "المحتوى"], "rows": [
+          ["_isLoading", "GridView شاحنة من 6 بطاقات ChefCardShimmer بمواصفات الشبكة نفسها."],
+          ["نتائج فارغة مع بحث نشط", "EmptyStateWidget «لا توجد نتائج للبحث» مع زر «مسح البحث» (أيقونة clear_all)."],
+          ["قائمة فارغة دون بحث", "EmptyStateWidget «لا يوجد طباخون حالياً» مع زر «تحديث القائمة» يستدعي _loadChefs (أيقونة refresh)."],
+          ["غير ذلك", "_buildChefsGrid داخل RefreshIndicator مع GridView.builder."]
+        ]},
+        {"type": "note", "title": "معالجة الفراغ", "text": "_buildEmptyState يميز الحالتين بفحص ما إن كانت _searchController.text غير فارغة: إن فعلتُ يتم عرض حالة «لا نتائج» القابلة للمسح، وإن لم تفعل تُعرض حالة «لا وجود للطباخين» مع زر تحديث وإعادة تحميل."},
+        {"type": "h", "text": "إعدادات شبكة GridView"}
+      ]
+    },
+    {
+      "heading": "تخطيط الشبكة",
+      "items": [
+        {"type": "bullet", "text": "الحشوة عبر Responsive.padding(context, mobile: 12)."},
+        {"type": "bullet", "text": "SliverGridDelegateWithFixedCrossAxisCount بعدد أعمدة Responsive.gridCrossAxisCount(context) ونسبة أبعاد Responsive.gridChildAspectRatio(context, mobile: 0.72)."},
+        {"type": "bullet", "text": "تباعد 12 بين الخلايا أفقياً وعمودياً، والتمرير مع RefreshIndicator بلون أخضر يستدعي _loadChefs عند السحب."}
+      ]
+    },
+    {
+      "heading": "بطاقة الشيف _buildChefCard",
+      "items": [
+        {"type": "p", "text": "كل بطاقة تحسب عرضياً: recipeCount من خريطة _recipeCounts، followerCount من chef.followersIds.length، وisFollowing بفحص المعرف داخل _followingChefIds، وهي كلها تخزين محلي لا يتطلب تحميلاً إضافياً أثناء البناء."},
+        {"type": "num", "items": [
+          "لمسة onTap تفتح ChefDetailScreen عبر MaterialPageRoute مع chefId.",
+          "الجزء العلوي (flex 4) خلفية بتدرّج أخضر شفاف تحتضن CircleAvatar نصف قطره 36: يعرض AssetImage إن وُجدت صورة، وإلا الحرف الأول من الاسم بخط 30 أخضر عريض.",
+          "الجزء السفلي (flex 5) يعرض الاسم بخط 14 عريض بسطر واحد مع ellipsis، والنبذة أو «شيف متميز» بخط 10 رمادي بسطرين.",
+          "شارتا _buildStatBadge للوصفات والمتابعين (قيم برتقالية/خضراء داخل حاويات دائرية خضراء فاتحة).",
+          "زر متابعة فوري بعرض كامل وارتفاع 28 بلون برتقالي 0xFF8F00 ويظهر «متابعة»، أو رمادي ويظهر «متابَع»."
+        ]},
+        {"type": "code", "text": "if (isFollowing) {\n  await authProvider.unfollowChef(chef.id);\n} else {\n  await authProvider.followChef(chef.id);\n}\nif (mounted) _loadChefs();"}
+      ]
+    },
+    {
+      "heading": "استجابة زر المتابعة داخل البطاقة",
+      "items": [
+        {"type": "p", "text": "عند النقر يجري التبديل بين followChef وunfollowChef حسب isFollowing، ثم يُعاد تشغيل _loadChefs لتحديث عدادات كل البطاقات. في حال فشلت العملية يُلتقط الاستثناء عبر try/catch وتعرض SnackBar حمراء بنص الخطأ، مع التحقق من mounted قبل استخدام ScaffoldMessenger."},
+        {"type": "note", "title": "ملاحظة إعادة التحميل الشامل", "text": "عملية متابعة واحدة تؤدي إلى إعادة تحميل كامل لقائمة الشيفات وعدّادات الوصفات والأصدقاء، وهو حل بسيط لكنه مكلف شبكياً؛ لا تحديث موضعي للبطاقة المعنية فقط."}
+      ]
+    }
+  ],
+  "conclusion": "تُعد ChefsListScreen نقطة الدخول الأساسية لاستعراض الطباخين: تعرض الشيفات المعتمدين من AuthProvider.getAllChefs حسب الدور مع بيانات مكمّلة (عدد الوصفات وحالة المتابعة) تُجلب لكل شيف عبر RecipeProvider وAuthProvider، وتتيح بحثاً فورياً يعمل على الاسم والنبذة مع حالات فراغ مميزة، وبطاقات بديعة بمستوى احترافي تعرض الشعار وعدّادين وزر متابعة فوري، مع تجاوب تام بفضل Responsive وحالة تحميل شاحنة وبصريات موحدة بألوان التطبيق."
+}

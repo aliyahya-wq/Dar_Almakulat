@@ -1,0 +1,119 @@
+{
+  "file_path": "lib/screens/recipes/my_recipes_screen.dart",
+  "title": "شاشة وصفاتي (My Recipes Screen) — عرض وإدارة وصفات المستخدم الحالية",
+  "lines": 221,
+  "summary": "شاشة StatefulWidget تعرض الوصفات المنشورة/المرسلة للمراجعة الخاصة بالمستخدم الحالي، وتجلبها من RecipeProvider عبر getRecipesByChef(user.id, onlyApproved: false) استنادًا إلى هوية المستخدم من AuthProvider. توفر الشاشة حالة تحميل بدائرة تقدم، وحالة فارغة تحث على إضافة أول وصفة، وحالة تسجيل مطلوب إن لم يوجد مستخدم، وتدعم السحب للتحديث RefreshIndicator، وزر عائم للانتقال إلى شاشة إضافة وصفة، مع إمكانية فتح تفاصيل الوصفة وتعديلها أو حذفها بطلب تأكيد.",
+  "sections": [
+    {
+      "heading": "نظرة عامة على الشاشة ودورها",
+      "items": [
+        {
+          "type": "p",
+          "text": "MyRecipesScreen شاشة «وصفاتي» من قسم الوصفات، مهمتها عرض وصفات المستخدم المسجّل الحالي وإدارتها. تعتمد على مصدرين رئيسيين: AuthProvider للوصول إلى currentUser (لتحديد هوية صاحب الوصفات) و RecipeProvider الذي ينفّذ الاستعلام الفعلي getRecipesByChef. خلافًا لشاشات المسودات والمجموعات، فهذه الشاشة تستخدم طبقة بيانات حقيقية عبر SupabaseService (بواسطة provider)."
+        }
+      ]
+    },
+    {
+      "heading": "حالة الشاشة وبياناتها، وتحميل الوصفات",
+      "items": [
+        {
+          "type": "p",
+          "text": "الحالة تحوي قائمتين: _recipes (قائمة RecipeModel) و _isLoading (قيمة منطقية ابتدائها true). في initState تُستدعى _loadRecipes فورًا. تقوم _loadRecipes بقراءة المستخدم الحالي عبر context.read<AuthProvider>().currentUser؛ وإن وُجد مستخدم تستدعي context.read<RecipeProvider>().getRecipesByChef(user.id, onlyApproved: false) — أي تجلب كل وصفات هذا الطاهي حتى غير المعتمدة/غير المنشورة، ثم تُحدَّث الحالة بإنهاء التحميل إذا كانت الشاشة لا تزال mounted."
+        },
+        {
+          "type": "code",
+          "text": "Future<void> _loadRecipes() async {\n  setState(() => _isLoading = true);\n  final user = context.read<AuthProvider>().currentUser;\n  if (user != null) {\n    _recipes = await context.read<RecipeProvider>()\n        .getRecipesByChef(user.id, onlyApproved: false);\n  }\n  if (mounted) setState(() => _isLoading = false);\n}"
+        }
+      ]
+    },
+    {
+      "heading": "معالجة حالة عدم تسجيل الدخول",
+      "items": [
+        {
+          "type": "p",
+          "text": "قبل بناء الجسد يُقرأ currentUser؛ وإن كان null تُعرض Scaffold مبسّط بعنوان «وصفاتي» ونص مركزي «يجب تسجيل الدخول أولاً» — دون أي زر تسجيل دخول أو زر عائم. تبقى هذه الحالة ساكنة لأن الشاشة لا تستمع لتغييرات المزوّد تلقائيًا في هذا المسار."
+        }
+      ]
+    },
+    {
+      "heading": "بناء الواجهة: شريط التطبيق والزر العائم",
+      "items": [
+        {
+          "type": "p",
+          "text": "عند وجود مستخدم يُبنى Scaffold كامل: AppBar عنوانه «وصفاتي (X)» حيث X = عدد الوصفات المحمّلة، لون خلفي AppTheme.primaryGreen مع عناصر أمامية بيضاء. يوجد زر عائم FloatingActionButton بلون أخضر ينقل عبر Navigator.pushNamed إلى AppRoutes.addRecipe لفتح شاشة إضافة وصفة جديدة."
+        }
+      ]
+    },
+    {
+      "heading": "حالات الجسد: تحميل / فارغ / قائمة",
+      "items": [
+        {
+          "type": "bullet",
+          "text": "حالة التحميل: عند _isLoading تُعرض CircularProgressIndicator بلون primaryGreen في المنتصف."
+        },
+        {
+          "type": "bullet",
+          "text": "حالة الفراغ: عند _recipes فارغة تُعرض رسالة فارغة موضوعة مركزياً من أيقونة restaurant_menu رمادية (80) ونص «لم تنشر أي وصفات بعد» وتحته نص إرشادي «أضف وصفتك الأولى وشاركها مع الجميع»."
+        },
+        {
+          "type": "bullet",
+          "text": "حالة القائمة: RefreshIndicator يلف ListView.builder بحشوة من Responsive.padding (12 على الجوال)، وكل عنصر Card ببطاقة وصفة."
+        }
+      ]
+    },
+    {
+      "heading": "بطاقة الوصفة ومبناها",
+      "items": [
+        {
+          "type": "p",
+          "text": "كل Card (حافات دائرية 12 وظل خفيف) ملفوفة بـ InkWell تستدعي عند النقر Navigator.pushNamed إلى AppRoutes.recipeDetail مع وسائط {'recipeId': recipe.id}. داخل البطاقة صف أفقي: معرّف صورة 90×90 (ClipRRect) يعرض Image.asset عبر recipe.image إن وُجد، أو أيقونة restaurant، ثم عمود بالعنوان والوصف (سطران مع اقتصاص) وصف أرقام التقييم والإعجابات: أيقونة نجمة برتقالية 0xFFFF8F00 مع recipe.averageRating.toStringAsFixed(1)، وأيقونة قلب حمراء مع recipe.likesCount."
+        },
+        {
+          "type": "code",
+          "text": "onTap: () => Navigator.pushNamed(\n  context,\n  AppRoutes.recipeDetail,\n  arguments: {'recipeId': recipe.id},\n),"
+        }
+      ]
+    },
+    {
+      "heading": "إجراءات البطاقة: التعديل والحذف",
+      "items": [
+        {
+          "type": "p",
+          "text": "في الطرف المقابل داخل البطاقة PopupMenuButton بخيارين: «تعديل» ينقل إلى AppRoutes.editRecipe بوسيطة recipeId، و«حذف» بلون أحمر يستدعي _confirmDelete. لا توجد إجراءات سحب (Swipe) على البطاقات في هذه الشاشة."
+        },
+        {
+          "type": "table",
+          "header": ["الخيار", "التنفيذ", "النقل/النتيجة"],
+          "rows": [
+            ["تعديل", "Navigator.pushNamed(AppRoutes.editRecipe)", "فتح شاشة التعديل لهذه الوصفة بمعرّفها"],
+            ["حذف", "_confirmDelete(recipe)", "حوار تأكيد ثم deleteRecipe من المزوّد"],
+            ["فتح الوصفة", "النقر على البطاقة (InkWell)", "AppRoutes.recipeDetail بعرض تفاصيل الوصفة"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "حوار تأكيد الحذف (_confirmDelete)",
+      "items": [
+        {
+          "type": "p",
+          "text": "يُفتح AlertDialog بعنوان «حذف الوصفة» ونص «هل أنت متأكد من حذف X؟» مع زرّي «إلغاء» و«حذف» بالأحمر. عند تأكيد الحذف: يُغلق الحوار أولاً، ثم يُستدعى await context.read<RecipeProvider>().deleteRecipe(recipe.id) — الذي يحذف من SupabaseService ومن قائمة _recipes الداخلية للمزوّد — وبعد التحقق من mounted يتم setState لإعادة بناء القائمة الظاهرة ونداء AppRoutes.showSuccess لعرض رسالة نجاح «تم حذف الوصفة»."
+        },
+        {
+          "type": "code",
+          "text": "await context.read<RecipeProvider>().deleteRecipe(recipe.id);\nif (!mounted) return;\nsetState(() {});\nAppRoutes.showSuccess(context, 'تم حذف الوصفة');"
+        }
+      ]
+    },
+    {
+      "heading": "التحديث والتنقل",
+      "items": [
+        {
+          "type": "p",
+          "text": "RefreshIndicator مع onRefresh: _loadRecipes يتيح إعادة الجلب من الخادم بالسحب للأسفل. كما أن الشاشة بعد العودة من شاشتي الإضافة/التعديل قد لا تُحدِّث القائمة تلقائيًا لأنها لا تستمع إلى RecipeProvider، لذا تُحدَّث القائمة يدويًا عبر التحديث بالسحب أو عبر إعادة فتح الشاشة (يُنشأ initState من جديد عند الدخول المتكرر بالطريقة الافتراضية للـ Navigator)."
+        }
+      ]
+    }
+  ],
+  "conclusion": "MyRecipesScreen شاشة إدارة وصفات المستخدم الخاصة المعتمدة على بيانات حقيقية: تجلب وصفات الطاهي الحالي من RecipeProvider اعتمادًا على AuthProvider.currentUser (بما فيها غير المعتمدة)، وتعرضها في بطاقات بتقييم وإعجابات، وتسمح بالنقر للتفاصيل، والتعديل عبر شاشة editRecipe، والحذف عبر deleteRecipe بعد موافقة، مع حالات كاملة للتحميل والفراغ وعدم تسجيل الدخول وإعادة التحديث بالسحب — ما يجعلها جاهزة لربط تجربة المستخدم اليومية بواجهة الخادم."
+}

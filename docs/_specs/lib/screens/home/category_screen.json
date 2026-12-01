@@ -1,0 +1,102 @@
+{
+  "file_path": "lib/screens/home/category_screen.dart",
+  "title": "شاشة تصنيف مفرد (CategoryScreen) - منصة مشاركة الوصفات المنزلية",
+  "lines": 76,
+  "summary": "شاشة موجزة لعرض وصفات تصنيف واحد محدد، تستقبل معرّف التصنيف من وسائط المسار (Route arguments)، وتقرأ بيانات التصنيف ووصفاته مباشرة من RecipeProvider، وتعرضها في شبكة بطاقات متجاوبة، أو حالة فراغ إن لم توجد وصفات.",
+  "sections": [
+    {
+      "heading": "نظرة عامة على الملف",
+      "items": [
+        {
+          "type": "p",
+          "text": "شاشة بسيطة من 76 سطراً تعرّف CategoryScreen وهي StatefulWidget، لكن حالة _CategoryScreenState لا تحتفظ بأي حقول ولا تتجاوز أي دورة حياة، فكل بياناتها محسوبة في زمن البناء بناءً على معرّف التصنيف القادم من وسائط المسار (Route arguments)."
+        },
+        {
+          "type": "table",
+          "header": ["التصنيف", "التفاصيل"],
+          "rows": [
+            ["المكوّنات", "CategoryScreen (StatefulWidget), _CategoryScreenState (State)"],
+            ["المصدر المفتوح له", "AppRoutes.category مع arguments {'categoryId': ...}"],
+            ["البيانات", "تُقرأ بشكل متزامن من RecipeProvider دون Futures أو Streams"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "الاستيرادات (Imports)",
+      "items": [
+        {
+          "type": "code",
+          "text": "import 'package:flutter/material.dart';\nimport 'package:provider/provider.dart';\nimport '../../config/routes.dart';\nimport '../../config/theme.dart';\nimport '../../models/recipe.dart';\nimport '../../providers/recipe_provider.dart';\nimport '../../utils/responsive.dart';\nimport '../../widgets/recipe_card.dart';\nimport '../../widgets/empty_state_widget.dart';"
+        }
+      ]
+    },
+    {
+      "heading": "قراءة البيانات في زمن البناء",
+      "items": [
+        {
+          "type": "p",
+          "text": "في بداية build تُستخرج البيانات جميعها من السياق: يسترجع AppRoutes.getCategoryId(context) معرّف التصنيف من وسائط المسار، ثم من RecipeProvider يُبحث عن التصنيف نفسه في قائمة categories عبر firstOrNull، وتُفلتر الوصفات المحلية حسب r.categoryId == categoryId. أخيراً اسم التصنيف المعروض إما من الكائن الفعلي أو النص الافتراضي «التصنيف»."
+        },
+        {
+          "type": "code",
+          "text": "final categoryId = AppRoutes.getCategoryId(context);\nfinal recipeProvider = context.read<RecipeProvider>();\nfinal category = recipeProvider.categories.where((c) => c.id == categoryId).firstOrNull;\nfinal recipes = recipeProvider.recipes.where((r) => r.categoryId == categoryId).toList();\nfinal categoryName = category?.name ?? 'التصنيف';"
+        }
+      ]
+    },
+    {
+      "heading": "الهيكل العام (build)",
+      "items": [
+        {
+          "type": "p",
+          "text": "يغلّف scaffold بـ Directionality RTL، وشريط تطبيق أخضر AppTheme.primaryGreen بعنوان اسم التصنيف بخط Cairo الوزن w700، وزر رجوع Icons.arrow_forward_ios ينفذ Navigator.pop. يحتوي body على اختيار ثنائي: إن كانت الوصفات فارغة تُعرض _buildEmptyState وإلا تُعرض _buildRecipeGrid."
+
+        },
+        {
+          "type": "code",
+          "text": "body: recipes.isEmpty\n    ? _buildEmptyState(categoryName)\n    : _buildRecipeGrid(recipes)"
+        }
+      ]
+    },
+    {
+      "heading": "شبكة الوصفات (_buildRecipeGrid)",
+      "items": [
+        {
+          "type": "p",
+          "text": "GridView.builder بإجمالي حشوة عبر Responsive.padding(mobile: 8)، وشبكة بعدد أعمدة متجاوب Responsive.gridCrossAxisCount ونسبة أبعاد الجوال 0.68 وتباعد 8 بكسل بين الخلايا. كل عنصر RecipeCard مع تمرير showCategory: false لإخفاء شارة التصنيف لأن السياق نفسه تصنيف."
+        },
+        {
+          "type": "code",
+          "text": "itemBuilder: (context, index) {\n  return RecipeCard(\n    recipe: recipes[index],\n    showCategory: false,\n  );\n}"
+        }
+      ]
+    },
+    {
+      "heading": "حالة الفراغ (_buildEmptyState)",
+      "items": [
+        {
+          "type": "p",
+          "text": "تستدعي EmptyStatePresets.noRecipes() بلا متغيرات، مع تجاهل اسم التصنيف المرسل، مما يعرض رسالة الفراغ القياسية «لا توجد وصفات» للمستخدم."
+        }
+      ]
+    },
+    {
+      "heading": "ملاحظات السلوك",
+      "items": [
+        {
+          "type": "bullet",
+          "text": "لا يوجد تحميل غير متزامن ولا Shimmer؛ البيانات جاهزة من الـ Provider، فالشاشة تعمل بنمط sync كامل."
+        },
+        {
+          "type": "bullet",
+          "text": "لا يوجد RefreshIndicator ولا إعادة تحميل؛ أي تحديث يكون بتحديث الـ Provider للأعلى ثم إعادة بناء هذه الشاشة، وعند الحاجة تتغير البيانات عبر إعادة الدخول للشاشة."
+        },
+        {
+          "type": "bullet",
+          "text": "لا معالجة أخطاء صريحة هنا لغياب الطبقة غير المتزامنة."
+        }
+      ]
+    }
+  ],
+  "conclusion": "شاشة تصنيف نموذجية وبسيطة: تستخرج المعرّف من المسار، وتقرأ التصنيف ووصفاته من مخزن Provider الجاهز، ثم تعرضها شبكة متجاوبة أو حالة فراغ قياسية، مع تمرير showCategory: false في البطاقة لأن سياق التصنيف مفروغ منه، ولا تعتمد على أي عمليات غير متزامنة."
+}

@@ -1,0 +1,118 @@
+{
+  "file_path": "lib/screens/profile/user_profile_screen.dart",
+  "title": "شاشة عرض ملف مستخدم آخر",
+  "lines": 308,
+  "summary": "تعرض هذه الشاشة الملف الشخصي لمستخدم آخر (وليس المستخدم الحالي) بعد جلب بياناته عبر AuthProvider.getUserById ووصفاته عبر RecipeProvider.getRecipesByChef، مع عرض رأس الملف والإحصاءات، وزر متابعة/إلغاء متابعة (follow/unfollow) منطقي وفق حالة المتابعة الحالية، مع معالجة حالات عدم الوجود وعرض شاشة تحميل هيكلية Shimmer.",
+  "sections": [
+    {
+      "heading": "نظرة عامة ودور الشاشة",
+      "items": [
+        {
+          "type": "p",
+          "text": "user_profile_screen.dart هي شاشة عرض ملف مستخدم آخر، وتُفتح عادةً عند النقر على اسم/صورة مستخدم من قوائم المتابعين أو الطهاة أو من أي مكان يُمرَّر فيه userId. تعتمد على StatefulWidget وتستخدم مؤشر تحميل هيكلي (ProfileShimmer) أثناء جلب البيانات."
+        },
+        {
+          "type": "code",
+          "text": "class _UserProfileScreenState extends State<UserProfileScreen> {\n  bool _initialized = false;\n  dynamic _user;\n  List<RecipeModel> _recipes = [];\n  dynamic _currentUser;\n}"
+        }
+      ]
+    },
+    {
+      "heading": "جلب بيانات المستخدم ووصفاته",
+      "items": [
+        {
+          "type": "p",
+          "text": "تُنفَّذ البيانات في didChangeDependencies مع حارس _initialized يشغّل التحميل مرة واحدة فقط. تستخرج الدالة _loadData معرّف المستخدم المستهدَف عبر AppRoutes.getUserId(context) الذي يقرأ الـ arguments المرسلة عند التنقل، ثم تستدعي getUserById من AuthProvider."
+        },
+        {
+          "type": "code",
+          "text": "final userId = AppRoutes.getUserId(context);\nfinal user = await context.read<AuthProvider>().getUserById(userId);"
+        },
+        {
+          "type": "p",
+          "text": "بعد الحصول على المستخدم، تُخزَّن بياناته وبيانات _currentUser (المستخدم الحالي) في الحالة، ثم إن وُجد المستخدم تُجلب وصفاته عبر getRecipesByChef(user.id) (بدون فلتر الموافقة، أي تشمل الوصفات المتاحة للعرض) وتُخزَّن في _recipes."
+        },
+        {
+          "type": "note",
+          "title": "النوع الديناميكي",
+          "text": "تُستخدم خاصية dynamic للحالتين _user و _currentUser بدلاً من UserModel المُنمّط، مما يدل على تجاوز لنظام الأنواع؛ وعادةً ما تُستخدم الخصائص مثل user.name و user.bio و user.profileImage."
+        }
+      ]
+    },
+    {
+      "heading": "حالات العرض",
+      "items": [
+        {
+          "type": "p",
+          "text": "الدالة build تتحقق من ثلاث حالات: إذا اكتملت التهيئة لكن المستخدم غير موجود تُعرض شاشة بعنوان «الملف الشخصي» ونص «المستخدم غير موجود»؛ وإذا كان المستخدم لا يزال null (قيد التحميل) تُعرض ProfileShimmer كشاشة تحميل؛ وإلا يُعرض المحتوى الكامل للملف."
+        },
+        {
+          "type": "table",
+          "header": ["الشرط", "المحتوى المعروض"],
+          "rows": [
+            ["_user == null && _initialized", "شاشة «المستخدم غير موجود»"],
+            ["_user == null (غير مهيّأ بعد)", "Widget تحميل ProfileShimmer"],
+            ["غير ذلك", "رأس الملف + الإحصاءات + قائمة الوصفات"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "منطق المتابعة // إلغاء المتابعة",
+      "items": [
+        {
+          "type": "p",
+          "text": "قبل البناء تُحسب متغيرات isFollowing و isOwnProfile: الأولى تعني أن المستخدم الحالي يتابع المستخدم المُعرَض (عبر فحص followingChefIds)، والثانية تعني أن الحساب المعروض هو حساب المستخدم نفسه (عبر مقارنة المعرّفات)."
+        },
+        {
+          "type": "code",
+          "text": "final isFollowing =\n    currentUser != null && currentUser.followingChefIds.contains(user.id);\nfinal isOwnProfile = currentUser?.id == user.id;"
+        },
+        {
+          "type": "p",
+          "text": "زر المتابعة يظهر فقط إذا لم يكن الحساب هو ملف المستخدم نفسه وكان هناك مستخدم حالي. عند الضغط: إذا كان يتابع حالياً فيستدعي unfollowChef(user.id)، وإلا فيستدعي followChef(user.id)؛ وبعد النجاح يُحدِّث الواجهة عبر setState. وفي حال حدوث خطأ تُعرض SnackBar حمراء بنص الخطأ."
+        },
+        {
+          "type": "table",
+          "header": ["الحالة", "نص الزر", "لون الزر", "الإجراء"],
+          "rows": [
+            ["isFollowing = true", "«يتابع»", "Colors.grey", "unfollowChef(user.id)"],
+            ["isFollowing = false", "«متابعة»", "0xFFFF8F00 (برتقالي)", "followChef(user.id)"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "رأس الملف والإحصاءات",
+      "items": [
+        {
+          "type": "p",
+          "text": "رأس الملف داخل بطاقة يتضمن صورة دائرية (تعرض AssetImage إذا وُجدت، وإلا حرفاً أولاً من الاسم باللون الأخضر كبديل)، ثم الاسم والبيو إن وُجد والشارة الملونة للدور (وظائف _getRoleName و _getRoleColor مشابهة لشاشة الملف الشخصي: أحمر للمدير، برتقالي للشيف، أخضر للمستخدم)."
+        },
+        {
+          "type": "table",
+          "header": ["الإحصائية", "المصدر"],
+          "rows": [
+            ["الوصفات", "recipes.length"],
+            ["المتابعون", "user.followersIds.length"],
+            ["يتابع", "user.followingChefIds.length"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "قسم الوصفات",
+      "items": [
+        {
+          "type": "p",
+          "text": "إن وُجدت وصفات تُعرض تحت عنوان «وصفات {اسم المستخدم}» قائمة ببطاقات عبر _buildRecipeCard. كل بطاقة تحتوي صورة مصغرة (80×80) بخلفية خضراء شفافة مع بديل أيقونة مطعم إن لم توجد صورة، وعنوان الوصفة، وصف التقييم (نجمة + averageRating) وعدد الإعجابات. والنقر على البطاقة ينتقل إلى صفحة التفاصيل عبر AppRoutes.recipeDetail مع تمرير recipeId."
+        },
+        {
+          "type": "code",
+          "text": "onTap: () => Navigator.pushNamed(context, AppRoutes.recipeDetail,\n    arguments: {'recipeId': recipe.id}),"
+        }
+      ]
+    }
+  ],
+  "conclusion": "تُعد UserProfileScreen الواجهة المخصصة لاستعراض حسابات المستخدمين الآخرين، إذ تجمع بين جلب بيانات المالك ووصفاته، وعرض إحصاءات الملف، ومنطق متابعة/إلغاء متابعة متكامل مع معالجة الأخطاء، وتدير حالات التحميل وعدم وجود المستخدم بسلاّمية، مع عزل واضح عن شاشة الملف الشخصي الشخصية التي تتعامل مع بيانات المستخدم الحالي مباشرة."
+}

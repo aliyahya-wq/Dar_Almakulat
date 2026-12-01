@@ -1,0 +1,61 @@
+{
+  "file_path": "lib/models/chat_request.dart",
+  "title": "نموذج طلب المحادثة (ChatRequestModel) في منصة مشاركة الوصفات المنزلية",
+  "lines": 55,
+  "summary": "يعرّف هذا الملف النموذج ChatRequestModel الذي يُمثّل طلب بدء محادثة بين مستخدمين اثنين في المنصة. يحمل معرّف الطلب، ومرسِل الطلب (senderId)، والمستلِم (receiverId)، وحالة الطلب (pending/accepted/rejected)، وتوقيت الإنشاء. يوفّر خصائص محسوبة منطقية للتحقق من الحالة (isPending, isAccepted, isRejected)، ودالة toMap/fromMap و copyWith. يُستخدم في chat_provider.dart لإدارة المحادثات والطلبات المعلّقة، وفي supabase_service.dart لإرسال الطلبات وجلبها، وفي شاشات الدردشة لإدارة الموافقة/الرفض.",
+  "sections": [
+    {
+      "heading": "مقدمة عن النموذج ودوره",
+      "items": [
+        {"type": "p", "text": "ChatRequestModel يصف طلبًا لفتح محادثة خاصة بين مستخدمين. يلعب دور البوابة: لا تبدأ المحادثة إلا عند قبول الطرف الآخر للطلب. يحمل الحالة كنص (pending/accepted/rejected) بدلًا من تعداد، مع خصائص محسوبة لتسهيل الفحص. يطابق جدول chat_requests في Supabase."}
+      ]
+    },
+    {
+      "heading": "حقول النموذج",
+      "items": [
+        {"type": "table", "header": ["الاسم", "النوع", "الوصف"], "rows": [
+          ["id", "String (final)", "المعرّف الفريد لطلب المحادثة."],
+          ["senderId", "String (final)", "معرّف المستخدم الذي أرسل الطلب."],
+          ["receiverId", "String (final)", "معرّف المستخدم الذي يستلم الطلب."],
+          ["status", "String", "حالة الطلب: pending / accepted / rejected (افتراضي 'pending')."],
+          ["createdAt", "DateTime", "وقت إرسال الطلب (افتراضي الآن)."]
+        ]}
+      ]
+    },
+    {
+      "heading": "الخصائص المحسوبة المنطقية",
+      "items": [
+        {"type": "p", "text": "ثلاث خصائص محسوبة تبسّط فحص الحالة دون مقارنة نصية مكررة في الشاشات:"},
+        {"type": "code", "text": "bool get isPending => status == 'pending';\nbool get isAccepted => status == 'accepted';\nbool get isRejected => status == 'rejected';"}
+      ]
+    },
+    {
+      "heading": "دالة toMap",
+      "items": [
+        {"type": "p", "text": "تحوّل الطلب إلى خريطة بمفاتيح مباشرة، مع حفظ status كنص وcreatedAt بـ ISO 8601:"},
+        {"type": "code", "text": "Map<String, dynamic> toMap() {\n  return {'id': id, 'senderId': senderId, 'receiverId': receiverId,\n    'status': status, 'createdAt': createdAt.toIso8601String()};\n}"}
+      ]
+    },
+    {
+      "heading": "دالة fromMap",
+      "items": [
+        {"type": "p", "text": "يقرأ المعرّفات النصية بقيم افتراضية ''، وstatus افتراضي 'pending'، وcreatedAt يُحلل عبر DateTime.parse مع بديل DateTime.now() عند الغياب."},
+        {"type": "code", "text": "status: map['status'] ?? 'pending',\ncreatedAt: map['createdAt'] != null ? DateTime.parse(map['createdAt']) : DateTime.now(),"}
+      ]
+    },
+    {
+      "heading": "دالة copyWith",
+      "items": [
+        {"type": "p", "text": "تُعدّل أي حقل مع إبقاء البقية (id ?? this.id ...)، وخصوصًا status لتحويل الطلب من معلّق إلى مقبول أو مرفوض عند استجابة المستلِم."},
+        {"type": "note", "title": "ملاحظة", "text": "هذا النموذج لا يوفّر toString ولا تجاوزًا لـ == أو hashCode ولا مُصنع empty (الملف قصير ويختصّ بالوظائف الأساسية فقط)."}
+      ]
+    },
+    {
+      "heading": "الاستخدام في التطبيق",
+      "items": [
+        {"type": "p", "text": "في chat_provider.dart تُخزَّن المحادثات المعلّقة في _pendingRequests والمقبولة في _conversations. في supabase_service.dart: sendChatRequest ينشئ طلبًا، و getPendingChatRequest يتأكد من عدم تكرار طلب سابق، و getPendingRequestsForUser يجلب الطلبات المعلّقة للمستخدم، و getAcceptedConversations يجلب المحادثات المقبولة. في الشاشات تُدار من chat_requests_screen.dart و chat_list_screen.dart."}
+      ]
+    }
+  ],
+  "conclusion": "ChatRequestModel يدير طلبات بدء المحادثات بحالة نصية بسيطة وخصائص محسوبة موفّرة. رغم بساطة الملف، فهو محوري في منطق قبول/رفض المحادثات في الدردشة. الملف جاهز بالوصف التفصيلي الكامل."
+}

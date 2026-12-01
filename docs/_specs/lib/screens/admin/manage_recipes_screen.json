@@ -1,0 +1,155 @@
+{
+  "file_path": "lib/screens/admin/manage_recipes_screen.dart",
+  "title": "شاشة إدارة الوصفات ومراجعة القبول (Manage Recipes Screen)",
+  "lines": 491,
+  "summary": "هذه الشاشة تُكوّن لوحة مراجعة الوصفات للمدير، وتُعرض قائمة بجميع الوصفات في النظام مع إمكانية البحث بالعنوان أو اسم الشيف، والتصفية حسب حالة القبول (الكل / مقبولة / قيد الانتظار). توفّر الشاشة إجراءين رئيسيين على كل وصفة: تبديل حالة القبول (تأكيد أو إلغاء القبول) وحذف الوصفة نهائياً مع تأكيد، وتُظهر معلومات الشيف والتصنيف ومعدل التقييم والإعجابات وعدد الزيارات. تعتمد على AdminProvider وAuthProvider لتحميل الوصفات والمستخدمين.",
+  "sections": [
+    {
+      "heading": "نظرة عامة وهيكل الشاشة",
+      "items": [
+        {
+          "type": "p",
+          "text": "الشاشة ويدجت من نوع StatefulWidget باسم ManageRecipesScreen مع حالة _ManageRecipesScreenState. تدير الحالة متغيرات: _searchController للبحث، _recipes (القائمة الكاملة)، _filteredRecipes (القائمة المفلترة)، _statusFilter (مرشح الحالة الحالي)، _isLoading، و_ userCache وهو قاموس يخزّن كائنات UserModel لكل chefId لتجنّب إعادة تحميل بيانات الشيف مراراً."
+        },
+        {
+          "type": "code",
+          "text": "List<RecipeModel> _recipes = [];\nList<RecipeModel> _filteredRecipes = [];\nString _statusFilter = 'الكل';\nbool _isLoading = true;\nfinal Map<String, UserModel?> _userCache = {};"
+        },
+        {
+          "type": "p",
+          "text": "عند التهيئة يُستدعى _loadRecipes الذي يقرأ جميع الوصفات عبر adminProvider.getAllRecipes()، ثم يمرّ على كل وصفة ويحمّل بيانات الشيف من authProvider.getUserById(recipe.chefId) ويكيّشها في _userCache إن لم تكن موجودة مسبقاً. بعد اكتمال التحميل تُطبَّق المرشحات عبر _applyFilters."
+        },
+        {
+          "type": "code",
+          "text": "_recipes = await adminProvider.getAllRecipes();\nfor (final recipe in _recipes) {\n  if (!_userCache.containsKey(recipe.chefId)) {\n    _userCache[recipe.chefId] = await authProvider.getUserById(recipe.chefId);\n  }\n}"
+        }
+      ]
+    },
+    {
+      "heading": "آلية التصفية والبحث (_applyFilters)",
+      "items": [
+        {
+          "type": "p",
+          "text": "دالة _applyFilters تُحدّث _filteredRecipes بناءً على عنصرين مجتمعين: نص البحث (query) ومرشح الحالة. نص البحث يتحقق من تطابق عنوان الوصفة recipe.title أو اسم الشيف (من _userCache) مع النص المدخل بعد تحويله للحروف الصغيرة."
+        },
+        {
+          "type": "code",
+          "text": "_filteredRecipes = _recipes.where((recipe) {\n  final titleMatch = recipe.title.toLowerCase().contains(query);\n  final chef = _userCache[recipe.chefId];\n  final chefMatch = (chef?.name ?? '').toLowerCase().contains(query);\n  final statusMatch = _statusFilter == 'الكل' ||\n      (_statusFilter == 'مقبولة' && recipe.isApproved) ||\n      (_statusFilter == 'قيد الانتظار' && !recipe.isApproved);\n  return (titleMatch || chefMatch) && statusMatch;\n}).toList();"
+        },
+        {
+          "type": "table",
+          "header": ["مرشح الحالة", "الشرط المنطقي"],
+          "rows": [
+            ["الكل", "يعرض جميع الوصفات دون تقييد الحالة."],
+            ["مقبولة", "يعرض فقط الوصفات ذات recipe.isApproved == true."],
+            ["قيد الانتظار", "يعرض فقط الوصفات ذات recipe.isApproved == false."]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "ملاحظة: التصفية هنا تعتمد على الحقل الثنائي isApproved فقط (مقبول غير مقبول)، لذا تُصنَّف الوصفات غير المقبولة ضمن 'قيد الانتظار'، ولا توجد حالة 'مرفوضة' منفصلة ضمن هذا المرشح."
+        }
+      ]
+    },
+    {
+      "heading": "بنية الواجهة الرئيسية (build)",
+      "items": [
+        {
+          "type": "p",
+          "text": "يُغلَّف البناء بـ Directionality مع textDirection: TextDirection.rtl، وحاوية Scaffold بخلفية فاتحة. تُقسَّم الشاشة إلى جزأين: رأس أخضر يحتوي البحث والمرشحات، وجسم يعرض القائمة."
+        },
+        {
+          "type": "table",
+          "header": ["عنصر الواجهة", "الوصف"],
+          "rows": [
+            ["AppBar", "عنوان 'إدارة الوصفات' أبيض عريض في الوسط على خلفية AppTheme.primaryGreen."],
+            ["حقل البحث", "TextField داخل رأس أخضر بنص 'ابحث في الوصفات...' وأيقونة بحث، يستدعي _applyFilters عند كل تغيير، مع زر clear لمسح النص عند وجوده."],
+            ["صف المرشحات", "ListView أفقي من FilterChip بمرشحات: 'الكل' و'مقبولة' و'قيد الانتظار'، باختيار أخضر عند التحديد."],
+            ["body (تحميل)", "CircularProgressIndicator أخضر في المنتصف."],
+            ["body (فراغ)", "_buildEmptyState (أيقونة restaurant_menu ونص 'لا توجد وصفات')."],
+            ["body (قائمة)", "RefreshIndicator مع ListView.builder يعرض _buildRecipeCard لكل وصفة مفلترة، وتحديث بالسحب for _loadRecipes."]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "بطاقة الوصفة (_buildRecipeCard) وتأثير الحالة على الظهور",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعرض _buildRecipeCard كل وصفة كبطاقة تحتوي: صورة الوصفة (إن وُجدت عبر Image.network مع معالج خطأ يعرض أيقونة restaurant، وإن لم توجد تُعرض أيقونة restaurant خضراء)، وعنوان الوصفة، وشارة الحالة، واسم الشيف، ثم صف الإحصائيات (التقييم بالنجوم والإعجابات وعدد الزيارات)."
+        },
+        {
+          "type": "p",
+          "text": "شارة الحالة تُعرض أعلى اليمين بجانب العنوان: للوصفات المقبولة نص 'مقبولة' بلون أخضر على خلفية خضراء شفافة، وللوصفات غير المقبولة نص 'قيد الانتظار' بلون برتقالي (0xFFFF8F00) على خلفية برتقالية شفافة. هذا يعكس أن الحالة المخزنة في isApproved تتحكم في ظهور الوصفة واعتمادها في النظام."
+        },
+        {
+          "type": "code",
+          "text": "final statusColor = recipe.isApproved\n    ? AppTheme.primaryGreen\n    : const Color(0xFFFF8F00);\n// ...\ntext: recipe.isApproved ? 'مقبولة' : 'قيد الانتظار',"
+        },
+        {
+          "type": "p",
+          "text": "صف الإحصائيات يعرض: نجمة برتقالية مع recipe.averageRating.toStringAsFixed(1)، وأيقونة قلب مع recipe.likesCount، وأيقونة عين مع recipe.visitCount، لإعطاء المدير نظرة سريعة على تفاعل الجمهور مع كل وصفة."
+        }
+      ]
+    },
+    {
+      "heading": "إجراءات المراجعة والتحكم في الوصفة",
+      "items": [
+        {
+          "type": "p",
+          "text": "يوجد في نهاية كل بطاقة صفان من أزرار الإجراءات (ActionChip) مُصطفان لليسار. يعتمد نص الزر وأيقونته على الحالة الحالية للوصفة، وهو ما يشكّل جوهر تدفق المراجعة."
+        },
+        {
+          "type": "table",
+          "header": ["الزر/الإجراء", "السلوك والتفاصيل"],
+          "rows": [
+            ["قبول", "يظهر للوصفات غير المقبولة (isApproved == false): أيقونة check_circle وزر أخضر 'قبول'، يستدعي _toggleApproval."],
+            ["إلغاء القبول", "يظهر للوصفات المقبولة: أيقونة unpublished وزر برتقالي 'إلغاء القبول'، يستدعي _toggleApproval."],
+            ["حذف", "أيقونة delete وزر أحمر 'حذف' يعرض نافذة تأكيد، ويستدعي _deleteRecipe لحذف الوصفة نهائياً."]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "تبديل حالة القبول (_toggleApproval)",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعرض _toggleApproval نافذة تأكيد عنوانها 'قبول الوصفة' أو 'إلغاء قبول الوصفة' حسب الحالة. عند التأكيد تُستدعى adminProvider.toggleRecipeApproval(recipe.id) التي تتبادل قيمة isApproved في قاعدة البيانات، ثم يُعاد تحميل القائمة وتظهر رسالة النجاح المقابلة (بعد الاعتماد على القيمة القديمة لـ isApproved قبل التبديل)."
+        },
+        {
+          "type": "code",
+          "text": "if (confirmed != true) return;\nawait context.read<AdminProvider>().toggleRecipeApproval(recipe.id);\nawait _loadRecipes();"
+        },
+        {
+          "type": "note",
+          "title": "تأثير الحالة على الظهور",
+          "text": "التحكم في قبول الوصفة عبر toggleRecipeApproval يؤثر مباشرة على ظهورها للمستخدمين، إذ أن الوصفات غير المقبولة (isApproved == false) تُحفظ كقيد الانتظار ولا تُعرض للجمهور حتى يقرّها المدير بهذا الإجراء، لذا تُعد هذه الشاشة المسار الوحيد لاعتماد الوصفات في المنصة."
+        }
+      ]
+    },
+    {
+      "heading": "حذف وصفة (_deleteRecipe) وعنصر الإجراء (_buildActionChip)",
+      "items": [
+        {
+          "type": "p",
+          "text": "_deleteRecipe تعرض نافذة تأكيد بعنوان 'حذف الوصفة' مع تنبيه 'لا يمكن التراجع عن هذا الإجراء.' وعند التأكيد تُستدعى adminProvider.deleteRecipe(recipe.id) ثم يُعاد تحميل القائمة وتظهر رسالة 'تم حذف الوصفة' أو رسالة خطأ حمراء عند الفشل."
+        },
+        {
+          "type": "code",
+          "text": "await context.read<AdminProvider>().deleteRecipe(recipe.id);"
+        },
+        {
+          "type": "p",
+          "text": "_buildActionChip مكوّن مشترك لإظهار الأزرار على شكل حُبّبات (chips) دائرية بحدود ملونة شفافة، تحمل أيقونة ونصاً بلون الزر، وتتفاعل مع الضغط عبر InkWell وVoidCallback onTap، ويُستخدم لأزرار القبول/إلغاء القبول والحذف."
+        },
+        {
+          "type": "p",
+          "text": "دالة dispose تُحرر _searchController عند تدمير الشاشة، وتحتل الحالة Memory بشكل صحيح عند مغادرة الشاشة أو إعادة تحميلها."
+        }
+      ]
+    }
+  ],
+  "conclusion": "تشكّل شاشة إدارة الوصفات أداة المراجعة والإشراف على محتوى الوصفات في المنصة، إذ تجمع بين البحث بالعنوان أو اسم الشيف، والتصفية حسب حالة القبول، وعرض معلومات غنية (التقييم، الإعجابات، الزيارات، حالة الشيف)، وبين إجراءين حاسمين هما تبديل حالة القبول وحذف الوصفة. يعتمد سلوكها على الحقل الثنائي isApproved الذي يحدد موافقة المدير وظهور الوصفة للجمهور، وتُدار كامل العمليات عبر AdminProvider وAuthProvider مع معالجة الأخطاء عبر SnackBar وإعادة تحميل قائمة الوصفات بعد كل عملية مراجعة لضمان اتساق البيانات المعروضة."
+}

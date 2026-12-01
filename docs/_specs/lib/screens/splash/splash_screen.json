@@ -1,0 +1,87 @@
+{
+  "file_path": "lib/screens/splash/splash_screen.dart",
+  "title": "شاشة البداية (Splash) — التهيئة وانتظار جاهزية المصادقة مع أنيميشن المتحكم",
+  "lines": 172,
+  "summary": "شاشة البداية التي تظهر أثناء إقلاع التطبيق. تعرض الشعار والنصوص بأسلوب أنيميشن متزامن (تكبير مرن، تلاشي، وانزلاق) عبر AnimationController واحد، وأثناء ذلك تنتظر اكتمال تهيئة المصدِّق AuthProvider (حلقة استطلاع كل 50ms)، ثم بعد ضمان مدة أنيميشن دنيا تنتقل إلى شاشة التوجيه AppRoutes.onboarding. تُعدّ هذه الشاشة حلقة الوصل بين إقلاع التطبيق وقراءة حالة المستخدم، لكن قرار الذهاب للشاشة الرئيسية أو تسجيل الدخول نفسِه يُدار في مرحلة لاحقة بعد التوجيه.",
+  "sections": [
+    {
+      "heading": "نظرة عامة ودور الشاشة",
+      "items": [
+        {"type": "p", "text": "تعمل هذه الشاشة كصورة افتتاحية: تعرض هوية التطبيق (الشعار والنص «دار المأكولات» و «وصفات شهية من مطبخنا لبيتك») بتدرّج لوني أخضر، مع مؤشر تقدم دائري سفلي. وظيفتها الوظيفية الحقيقية هي تفويض الوقت الكافي للتطبيق لتجهيز نفسه قبل أي تنقل."},
+        {"type": "p", "text": "المنطق الجوهري موجود في _initApp(): انتظار جاهزية AuthProvider ثم ضمان مدة عرض دنيا للأنيميشن، وبعدها التنقل إلى شاشة التوجيه. يُلاحظ أن الشاشة لا تقرر مباشرة بين الرئيسية وتسجيل الدخول؛ بل توجّه دائماً إلى شاشة التوجيه (AppRoutes.onboarding) وتترك حسم اتجاه الجلسة للشاشات التالية."}
+      ]
+    },
+    {
+      "heading": "الاستيرادات والاعتماديات",
+      "items": [
+        {"type": "code", "text": "import 'package:flutter/material.dart';\nimport 'package:provider/provider.dart';\nimport '../../config/routes.dart';\nimport '../../config/theme.dart';\nimport '../../providers/auth_provider.dart';"},
+        {"type": "bullet", "text": "provider: للوصول إلى AuthProvider وقراءته عبر context.read (بدون إعادة بناء الشاشة عند كل تغيير)."},
+        {"type": "bullet", "text": "routes.dart و theme.dart: لثوابت المسارات (AppRoutes.onboarding) وهوية الألوان (AppTheme.primaryGreen, primaryGreenDark) ودالة AppTheme.cairo للخط."},
+        {"type": "bullet", "text": "auth_provider.dart: مصدر جاهزية المصادقة؛ يحتوي خاصية initialized التي تُستطلع لمعرفة اكتمال التهيئة."}
+      ]
+    },
+    {
+      "heading": "تصميم الودجيت وحقول حالة الأنيميشن",
+      "items": [
+        {"type": "p", "text": "SplashScreen واجهة StatefulWidget تمزج mixin SingleTickerProviderStateMixin لتمكين AnimationController واحد من استخدام الشاشة كمزود إشارة (vsync) — مناسب لأننا نحرّك عدة أنيميشنات مشتقة من نفس المتحكم."},
+        {"type": "code", "text": "class _SplashScreenState extends State<SplashScreen>\n    with SingleTickerProviderStateMixin {\n  late AnimationController _controller;\n  late Animation<double> _scaleAnimation;\n  late Animation<double> _fadeAnimation;\n  late Animation<Offset> _slideAnimation;"},
+        {"type": "bullet", "text": "_controller: المتحكم الرئيسي بمدة 1500 مللي ثانية."},
+        {"type": "bullet", "text": "_scaleAnimation: تكبير الشعار من 0.5 إلى 1.0 بمنحنى elasticOut (قفزة مرنة)."},
+        {"type": "bullet", "text": "_fadeAnimation: تلاشي من 0 إلى 1 خلال الجزء الأول من المدة (Interval 0.0–0.6 بمنحنى easeIn)."},
+        {"type": "bullet", "text": "_slideAnimation: انزلاق النصوص من الأسفل (Offset(0, 0.3)) إلى الوضع الصفري خلال Interval 0.3–0.8 بمنحنى easeOutCubic."}
+      ]
+    },
+    {
+      "heading": "تهيئة الودجيت (initState) وإعداد الأنيميشن",
+      "items": [
+        {"type": "code", "text": "_controller = AnimationController(\n  vsync: this,\n  duration: const Duration(milliseconds: 1500),\n);\n_scaleAnimation = Tween<double>(begin: 0.5, end: 1.0).animate(\n  CurvedAnimation(parent: _controller, curve: Curves.elasticOut),\n);"},
+        {"type": "p", "text": "تُبنى الأنيميشنات الثلاث كامتدادات معتمدة على المتحكم الواحد، بحيث تتزامن ضمن إطار زمني واحد: الشعار يتكبر بنهاية مرنة، بينما النصوص تتلاشى وتنزلق في وقت لاحق ضمن الجدول كي لا تتداخل الحركات."},
+        {"type": "code", "text": "_controller.forward();\n_initApp();"},
+        {"type": "p", "text": "يبدأ المتحكم بالحركة فوراً ثم يُستدعى تهيئة التطبيق بشكل غير متزامن (لا يُنتظر انتهاؤها قبل إتمام البناء؛ الشاشة تُبنى أولاً ثم يُنفَّذ منطق التنقل)."}
+      ]
+    },
+    {
+      "heading": "دالة _initApp: انتظار الجاهزية وقرار التنقل",
+      "items": [
+        {"type": "code", "text": "final auth = context.read<AuthProvider>();\nwhile (!auth.initialized) {\n  await Future.delayed(const Duration(milliseconds: 50));\n}\nif (mounted) {\n  await Future.delayed(const Duration(milliseconds: 500));\n}\nif (!mounted) return;\nNavigator.pushReplacementNamed(context, AppRoutes.onboarding);"},
+        {"type": "num", "items": [
+          "قراءة AuthProvider مرة واحدة عبر context.read (قراءة خارج الـ widget tree وبدون اشتراك في التغييرات).",
+          "حلقة استطلاع: طالما أن auth.initialized يساوي false تتكرر النوم 50ms، وهذا يتيح لعمليات التهيئة غير المتزامنة (كخلاص الجلسة من الذاكرة/الشبكة) أن تكتمل.",
+          "بعد اكتمال التهيئة، انتظار 500ms إضافية (مشروط بـ mounted) لضمان أن تكون مدة الأنيميشن الدنيا (1500ms) قد مرّت على الأقل جزئياً وتظهر الهوية بوضوح.",
+          "فحص أمان mounted مرة أخيرة قبل أي استخدام للـ context لتفادي خطأ الاستخدام بعد الإزالة.",
+          "التنقل إلى AppRoutes.onboarding عبر pushReplacementNamed، فيُستبدل مسار الشاشة ولا يمكن الرجوع إليها."
+        ]},
+        {"type": "note", "title": "أين قرار «رئيسية مقابل تسجيل دخول»؟", "text": "هذا الملف لا يحتوي على مقارنة جلسة تُفضي لـ AppRoutes.home أو AppRoutes.login؛ فهو يجهّز الجلسة وينتقل إلى شاشة التوجيه، والمقصود من الفحص هنا فقط التأكد من جاهزية حالة المستخدم قبل أي مسار تالٍ يستهلكها."}
+      ]
+    },
+    {
+      "heading": "شجرة الودجت في build()",
+      "items": [
+        {"type": "code", "text": "return Directionality(\n  textDirection: TextDirection.rtl,\n  child: Scaffold( body: Container( ... Column(...) ) )\n);"},
+        {"type": "bullet", "text": "اتجاه RTL صراحةً، ثم Scaffold بدون AppBar."},
+        {"type": "bullet", "text": "Container بعرض وارتفاع كاملَي الشاشة (MediaQuery) بخلفية LinearGradient عمودية من AppTheme.primaryGreen إلى AppTheme.primaryGreenDark."},
+        {"type": "bullet", "text": "Column موسّط بعناصر: Spacer(flex: 3) لدفع المحتوى نحو الأسفل قليلاً، ثم منطقة الشعار داخل FadeTransition و ScaleTransition معاً."},
+        {"type": "bullet", "text": "الشعار: دائرة بيضاء شفافة (شفافية 0.2) بأبعاد 120×120 تحوي الصورة assets/images/logo1.png داخل ClipRRect دائري بأبعاد 80×80 مع BoxFit.cover."},
+        {"type": "bullet", "text": "كتلة النصوص داخل SlideTransition و FadeTransition: العنوان الرئيسي «دار المأكولات» بحجم 32 وعريض وأبيض، وتحته وصف «وصفات شهية من مطبخنا لبيتك» بحجم 16 وبلون أبيض شفاف."},
+        {"type": "bullet", "text": "في الأسفل: CircularProgressIndicator أبيض شفاف داخل FadeTransition بعرض 36 وارتفاع 36 وسماكة خط 3 للدلالة على الأنشطة الجارية، متبوعاً بمسافة 40 ختامية."}
+      ]
+    },
+    {
+      "heading": "أبعاد المدة والتزامن الزمني",
+      "items": [
+        {"type": "p", "text": "الجدول الزمني للأنيميشن (1500ms كاملة): من 0 إلى 60% منها يتم التلاشي للشعار والنصوص، ومن 30% إلى 80% ينزلق النص، ومدة التكبير المرن تمر على مسافة نسبة المتحكم كلها. وبما أن _initApp ينتظر 500ms إضافية بعد الجاهزية، فمن المرجّح أن تظهر كافة الحركات في أغلب الحالات قبل مغادرة الشاشة."}
+      ]
+    },
+    {
+      "heading": "dispose ونقاط الأمان",
+      "items": [
+        {"type": "code", "text": "@override\nvoid dispose() {\n  _controller.dispose();\n  super.dispose();\n}"},
+        {"type": "bullet", "text": "تحرير المتحكم في dispose لمنع تسرب الموارد في كل مرة تُزال فيها الشاشة."},
+        {"type": "bullet", "text": "فحوصات mounted المزدوجة قبل التنقل تقي من استدعاء Navigator أو قراءة context بعد زوال الشاشة."},
+        {"type": "bullet", "text": "خطر حلقة الاستطلاع اللانهائية: إذا فشل AuthProvider في ضبط initialized إلى true نهائياً لأي سبب، ستبقى الحلقة تنتظر للأبد؛ وهذا سلوك يُحتمل تصميمه كمؤمّن بسيط، لكنه خالٍ من أي مهلة (timeout) هنا."},
+        {"type": "bullet", "text": "مدة العرض الدنيا مضمونة فقط شرط أن تكون مدة المتحكم أطول من أو تساوي وقت جاهزية المصادقة؛ فإذا اكتملت المصادقة بسرعة يبقى شرط الـ 500ms فقط يتحكم بالمدة."}
+      ]
+    }
+  ],
+  "conclusion": "شاشة البداية مشهد افتتاحي واحد يجمع بين الجمال البصري (شعار متدرج أخضر وأنيميشنات مرنة متزامنة) والوظيفة التقنية المتمثلة في انتظار جاهزية المصادقة قبل الانتقال. الحل التصميمي بأنيميشن واحد يغذي ثلاث حركات متشابكة بسيط وفعّال، بينما منطق الانتظار عبر استطلاع initialized أسلوب صريح وسهل التتبع، مع بقاء قرار حسم وجهة المستخدم النهائية في شاشات لاحقة."
+}

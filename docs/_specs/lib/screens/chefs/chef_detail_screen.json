@@ -1,0 +1,95 @@
+{
+  "file_path": "lib/screens/chefs/chef_detail_screen.dart",
+  "title": "شاشة ملف الشيف — عرض نبذة الشيف ووصفاته وعمليات المتابعة والمراسلة",
+  "lines": 525,
+  "summary": "شاشة تفاصيل الشيف تعرض الملف الشخصي الكامل لشيف معيّن (يُمرَّر برقمه chefId عبر المعاملات) مشتملاً على الترويسة مع الصورة والاسم والنبذة وثلاث إحصائيات (عدد الوصفات والمتابعين والذين يتابعهم)، تليها أزرار سياقية (متابعة/إلغاء المتابعة، إرسال طلب مراسلة، أو فتح محادثة مقبولة)، ثم معلومات التواصل وصفوف معلومة (البريد والهاتف وتاريخ الانضمام)، وأخيراً شبكة وصفات الشيف المحمّلة عبر RecipeProvider.getRecipesByChef، مع إدارة كاملة لحالات التحميل والشيف غير الموجود.",
+  "sections": [
+    {
+      "heading": "نظرة عامة ودور الشاشة",
+      "items": [
+        {"type": "p", "text": "ChefDetailScreen شاشة StatefulWidget تستقبل chefId إلزامياً في البناء، ويفتحها كلٌ من ChefsListScreen (عبر MaterialPageRoute) والشاشات الأخرى المرتبطة بالطباخين. تعتمد على أربعة مزوّدات: AuthProvider لبيانات الشيف والتحقق من المتابعة، RecipeProvider لوصفات الشيف، ChatProvider للتحقق من وجود محادثة مقبولة، وResponsive للتجاوب مع أحجام الشاشات."},
+        {"type": "code", "text": "class ChefDetailScreen extends StatefulWidget {\n  final String chefId;\n  const ChefDetailScreen({super.key, required this.chefId});\n}"}
+      ]
+    },
+    {
+      "heading": "حالة الشاشة وجلب البيانات",
+      "items": [
+        {"type": "table", "header": ["الحقل", "النوع", "الغرض"], "rows": [
+          ["_chef", "UserModel?", "كائن الشيف المسترجع عبر getUserById."],
+          ["_recipes", "List<RecipeModel>", "وصفات الشيف المسترجعة عبر getRecipesByChef."],
+          ["_isLoading", "bool", "علم تحميل يُعرض خلاله ProfileShimmer."],
+          ["_isFollowing", "bool", "يبين هل المستخدم الحالي يتابع هذا الشيف."],
+          ["_hasAcceptedConversation", "bool", "يبين وجود محادثة مقبولة سابقاً بين الطرفين."]
+        ]},
+        {"type": "num", "items": [
+          "يُستدعى _loadData من initState، فيضع _isLoading = true.",
+          "يجلب الشيف عبر authProvider.getUserById(widget.chefId).",
+          "يجلب الوصفات عبر recipeProvider.getRecipesByChef(widget.chefId).",
+          "إن وُجد الشيف يتحقق من isFollowingChef(_chef!.id) لملء _isFollowing.",
+          "إن وُجد مستخدم مسجّل يتحقق من hasAcceptedConversation بين المستخدم الحالي والشيف ليملأ _hasAcceptedConversation.",
+          "في النهاية وبعد التحقق من mounted يوقف التحميل setState(() => _isLoading = false)."
+        ]}
+      ]
+    },
+    {
+      "heading": "حالات العرض الرئيسية",
+      "items": [
+        {"type": "table", "header": ["الحالة", "المحتوى المعروض"], "rows": [
+          ["_isLoading == true", "Scaffold داخل Directionality بعنصر ProfileShimmer بدون AppBar."],
+          ["_chef == null", "AppBar أخضر بعنوان «الشيف» ورسالة مركزية «الشيف غير موجود»"],
+          ["الشيف موجود", "الواجهة الكاملة داخل CustomScrollView بخلفية F5F5F5."]
+        ]},
+        {"type": "note", "title": "الاتجاه", "text": "جميع فروع العرض مغلّفة بـ Directionality(textDirection: TextDirection.rtl) لفرض الاتجاه من اليمين لليسار في كل الحالات، بما فيها حالة التحميل وحالة الشيف غير الموجود."}
+      ]
+    },
+    {
+      "heading": "الترويسة SliverAppBar والإحصائيات",
+      "items": [
+        {"type": "p", "text": "تستخدم الواجهة SliverAppBar بارتفاع ممتد 260 مبني بالأسفل، بلون أخضر أساسي مع تدرّج إلى 1B5E20، داخله FlexibleSpaceBar بخلفية Column تعرض: مسافة علوية، الصورة الشخصية (CircleAvatar نصف قطره 50 عبر AssetImage، أو PlaceholderImage.chef عند غيابها)، الاسم بخط 22 عريض أبيض، النبذة bio أو النص الافتراضي «شيف متميز» بسطرين مع TextOverflow.ellipsis وشفافية 0.8، وأخيراً صف إحصائيات ثلاثي."},
+        {"type": "p", "text": "صف الإحصائيات يُبنى عبر _buildHeaderStat التي تعرض قيمة بخط 18 عريض أبيض وتحتها تصنيف بخط 12 شفاف، والمحتوى هو: عدد الوصفات «وصفة»، وlength الخاص بـ followersIds «متابع»، وlength الخاص بـ followingChefIds «يتابع»."},
+        {"type": "code", "text": "_buildHeaderStat('${_recipes.length}', 'وصفة')\n_buildHeaderStat('${_chef!.followersIds.length}', 'متابع')\n_buildHeaderStat('${_chef!.followingChefIds.length}', 'يتابع')"}
+      ]
+    },
+    {
+      "heading": "الأزرار السياقية (متابعة / مراسلة / فتح المحادثة)",
+      "items": [
+        {"type": "table", "header": ["الزر", "حالة الظهور", "الإجراء"], "rows": [
+          ["متابعة الشيف / إلغاء المتابعة", "دائماً", "استدعاء followChef أو unfollowChef حسب _isFollowing ثم إعادة _loadData؛ تعرض SnackBar أحمر عند الخطأ."],
+          ["مراسلة (إرسال طلب)", "فقط إن كان _isFollowing صحيحاً و !_hasAcceptedConversation", "استدعاء sendChatRequest للمستخدم الحالي مع الشيف ثم SnackBar أخضر «تم إرسال طلب المراسلة إلى ...»"],
+          ["فتح المحادثة", "فقط إن كان _hasAcceptedConversation صحيحاً", "نتنقل إلى AppRoutes.chatDetail بمعاملات chatId = '<معرف المستخدم>_<معرف الشيف>' و userName = اسم الشيف"]
+        ]},
+        {"type": "code", "text": "Navigator.pushNamed(context, AppRoutes.chatDetail, arguments: {\n  'chatId': '${context.read<AuthProvider>().currentUser?.id}_${_chef!.id}',\n  'userName': _chef!.name,\n});"},
+        {"type": "note", "title": "منطق الظهور", "text": "زر المراسلة لا يظهر إلا بعد متابعة الشيف ودون محادثة مقبولة، أي أن المتابعة شرط مسبق لطلب المراسلة. وبعد القبول يتحول الزر إلى «فتح المحادثة» بلون oliveGreen مع أيقونة الدردشة. زر المتابعة يعتمد لون 0xFF8F00 البرتقالي عند عدم المتابعة ورمادي عند المتابعة."}
+      ]
+    },
+    {
+      "heading": "معلومات التواصل وتاريخ الانضمام",
+      "items": [
+        {"type": "p", "text": "تُبنى صفوف المعلومات عبر _buildInfoRow التي تعرض بطاقة بيضاء بظل خفيف تضم أيقونة خضراء وعمودين: التصنيف بخط 11 رمادي والقيمة بخط 14 متوسط لون 333333."},
+        {"type": "bullet", "text": "سطر البريد الإلكتروني بأيقونة email يظهر شرطيًا إن لم يكن _chef!.email فارغاً."},
+        {"type": "bullet", "text": "سطر الهاتف بأيقونة phone يظهر شرطيًا إن لم يكن _chef!.phone فارغاً."},
+        {"type": "bullet", "text": "سطر «تاريخ الانضمام» بأيقونة calendar_today يعرض دائماً بصيغة يوم/شهر/سنة من _chef!.createdAt."}
+      ]
+    },
+    {
+      "heading": "قسم وصفات الشيف والبطاقة",
+      "items": [
+        {"type": "p", "text": "رأس القسم يعرض أيقونة restaurant_menu خضراء مع العنوان «وصائف الشيف» وعدّاد الوصفات داخل حاوية دائرية خضراء فاتحة تعرض «عدد وصفة». تليها إما EmptyStatePresets.noChefRecipes عند غياب الوصفات، أو SliverPadding مع SliverGrid بتعريف Responsive.gridCrossAxisCount وResponsive.gridChildAspectRatio وتباعد 12 بين الخلايا."},
+        {"type": "p", "text": "_buildRecipeCard تبني بطاقة بعمودين Expanded بنسبة 5:5: صورة الوصفة في الأعلى (Image.asset مع errorBuilder يعود إلى PlaceholderImage.recipe) مع زوايا علوية دائرية، وأسفلها العنوان بسطر واحد، ثم صف التقييم (نجمة صفراء + averageRating.toStringAsFixed(1) + زمن «د»)، ثم صف التفاعل (أيقونة favorite حمراء مع likesCount وأيقونة visibility مع visitCount). النقر على البطاقة ينقل إلى AppRoutes.recipeDetail بمعامل recipeId."},
+        {"type": "code", "text": "Navigator.pushNamed(context, AppRoutes.recipeDetail, arguments: {'recipeId': recipe.id});"}
+      ]
+    },
+    {
+      "heading": "أساليب البناء المساعدة",
+      "items": [
+        {"type": "table", "header": ["الأسلوب", "الوظيفة"], "rows": [
+          ["_buildHeaderStat(value, label)", "يعرض قيمة وتصنيفاً أبيضين لإحصائية في الترويسة."],
+          ["_buildInfoRow(icon, label, value)", "يبني بطاقة بيضاء بظل خفيف تصف معلومات رمزية مع تصنيف وقيمة."],
+          ["_buildRecipeCard(recipe)", "يبني بطاقة شبكة الوصفات كاملة مع التنقل إلى تفاصيل الوصفة."]
+        ]},
+        {"type": "note", "title": "معالجة الاستجابة", "text": "أزرار المتابعة والمراسلة غير محمية بحالة إرسال _isSubmitting؛ عند الخطأ تلتقط try/catch الاستثناء وتعرض نصه في SnackBar أحمر، مع التحقق من context.mounted قبل استخدام ScaffoldMessenger."}
+      ]
+    }
+  ],
+  "conclusion": "تشكّل ChefDetailScreen مركز الملف الشخصي للطباخ في التطبيق، إذ تجمع بين جلب بيانات الشيف ووصفاته من مزوّدي AuthProvider وRecipeProvider، وتقرر بذكاء الإجراءات المتاحة بناءً على حالة المتابعة ووجود محادثة مقبولة عبر ChatProvider.hasAcceptedConversation، وتستخدم بنية CustomScrollView مع SliverAppBar وSliverGrid لتحقيق تمرير متكامل وعرض تجاوبي للوصفات، مع تغطية حالات التحميل وعدم وجود الشيف وغياب الوصفات عبر كومبوننتات Shimmer وEmptyState الجاهزة."
+}

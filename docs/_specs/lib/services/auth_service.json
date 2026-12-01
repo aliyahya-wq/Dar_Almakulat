@@ -1,0 +1,281 @@
+{
+  "file_path": "lib/services/auth_service.dart",
+  "title": "خدمة المصادقة وإدارة الحسابات — AuthenticationService",
+  "lines": 339,
+  "summary": "يدير هذا الكلاس كل ما يتعلق بالمصادقة وإدارة المستخدمين في تطبيق «منصة مشاركة الوصفات المنزلية». يشمل تسجيل حساب جديد (register)، تسجيل الدخول (login)، تسجيل الخروج (logout)، إنشاء المستخدمين من قبل المشرف (adminCreateUser)، تحديث الملف الشخصي (updateProfile)، متابعة الشيفات (followChef) وإلغاء المتابعة (unfollowChef)، والحظر وحذف المستخدمين (toggleUserBan وdeleteUser)، مع حفظ الحالة عبر LocalStorageService لضمان بقاء جلسة المستخدم حتى بعد إغلاق التطبيق. جميع الرسائل المرفوعة للاستثناءات مكتوبة باللغة العربية.",
+  "sections": [
+    {
+      "heading": "نظرة عامة على الملف ودوره",
+      "items": [
+        {
+          "type": "p",
+          "text": "يعرّف الملف كلاسًا باسم AuthenticationService يحتوي على أعضاء ثابتة (static) للوصول إليها من أي مكان في التطبيق دون إنشاء كائن. يبدأ الملف باستيراد dart:async (لاستخدام unawaited) ونموذج UserModel وخدمة LocalStorageService."
+        },
+        {
+          "type": "code",
+          "text": "class AuthenticationService {\n  static UserModel? currentUser;\n  static late List<UserModel> _users;\n  static late List<Map<String, String>> _followingRelationships;\n}"
+        },
+        {
+          "type": "bullet",
+          "text": "المتغير currentUser يحمل المستخدم الحالي المسجّل أو null عند عدم وجود جلسة."
+        },
+        {
+          "type": "bullet",
+          "text": "المتغير _users قائمة بكل حسابات المستخدمين (من بيانات محلية محفوظة)."
+        },
+        {
+          "type": "bullet",
+          "text": "المتغير _followingRelationships قائمة خرائط تربط كل مستخدم بالشيف الذي يتابعه (userId → chefId)."
+        },
+        {
+          "type": "p",
+          "text": "ملاحظة مهمة: على الرغم من أن اسم الخدمة يوحي بالربط مع Supabase، فإن التنفيذ الحالي يعتمد على مصادقة محلية عبر قائمة مستخدمين في الذاكرة تُحمّل من التخزين المحلي (SharedPreferences) عبر LocalStorageService، وهو نمط تجريبي جاهز للتحويل لاحقًا إلى Supabase Auth."
+        }
+      ]
+    },
+    {
+      "heading": "وظيفة التهيئة initialize",
+      "items": [
+        {
+          "type": "p",
+          "text": "تُستدعى هذه الدالة مرة واحدة عند بدء التطبيق (عادةً في splash أو main) لتحميل حالة الجلسة المخزنة محليًا."
+        },
+        {
+          "type": "num",
+          "items": [
+            "تُهيئ LocalStorageService عبر استدعاء LocalStorageService.initialize().",
+            "تحمّل قائمة المستخدمين من LocalStorageService.loadUsers()؛ إذا كانت فارغة تستخدم قائمة المستخدمين الافتراضية _defaultUsers().",
+            "تحمّل علاقات المتابعة من LocalStorageService.loadFollowingRelationships()؛ إذا كانت فارغة تستخدم الافتراضية.",
+            "تحمّل معرف المستخدم الحالي loadCurrentUserId()، ثم تبحث عنه في _users (firstWhere) لتعيين currentUser، أو تُبقيه null إذا لم يُعثر عليه (بسبب حذف أو حظر سابق).",
+            "أخيرًا تستدعي _persistState() لحفظ الحالة المحدّثة." 
+          ]
+        },
+        {
+          "type": "code",
+          "text": "final currentUserId = LocalStorageService.loadCurrentUserId();\nif (currentUserId != null) {\n  try {\n    currentUser = _users.firstWhere((u) => u.id == currentUserId);\n  } catch (_) {\n    currentUser = null;\n  }\n}\nawait _persistState();"
+        }
+      ]
+    },
+    {
+      "heading": "المستخدمون والعلاقات الافتراضية",
+      "items": [
+        {
+          "type": "h",
+          "text": "المستخدمون الافتراضيون (_defaultUsers)"
+        },
+        {
+          "type": "p",
+          "text": "تُرجع الدالة قائمة من UserModel تُستخدم فقط عند عدم وجود بيانات محفوظة مسبقًا، وتتضمن تسعة حسابات موزعة على أدوار مختلفة: مدير رئيسي (super_admin: admin@daralmakulat.com)، مساعد مدير (admin)، أربعة شيفات (chef_001 إلى chef_004)، وثلاثة مستخدمين عاديين (user_001 إلى user_003). كل حساب يعرّف name وemail وpassword وphone وbio وrole وتاريخ الإنشاء."
+        },
+        {
+          "type": "note",
+          "title": "بيانات تجريبية",
+          "text": "كلمات المرور مثل 'admin123' و'123456' هي بيانات تجريبية للعرض فقط ولا تمثل أمانًا حقيقيًا؛ عند الربط مع Supabase Auth ستُدار كلمات المرور بشكل آمن من الخادم."
+        },
+        {
+          "type": "h",
+          "text": "علاقات المتابعة الافتراضية (_defaultFollowingRelationships)"
+        },
+        {
+          "type": "p",
+          "text": "تُرجع هذه الدالة قائمة خرائط من النوع Map<String, String> تربط بين معرف المستخدم ومعرف الشيف، مثل {'userId': 'user_001', 'chefId': 'chef_001'}، وتُستخدم كقيمة أولية لعلاقات المتابعة عند أول تشغيل للتطبيق."
+        }
+      ]
+    },
+    {
+      "heading": "حفظ الحالة (_persistState)",
+      "items": [
+        {
+          "type": "p",
+          "text": "تكتب هذه الدالة الخاصة الحالة الحالية إلى التخزين المحلي لتكون الجلسة دائمة، وتُستدعى بعد كل عملية تغيّر البيانات (تسجيل، دخول، خروج، متابعة، حذف...)."
+        },
+        {
+          "type": "code",
+          "text": "static Future<void> _persistState() async {\n  await LocalStorageService.saveUsers(_users);\n  await LocalStorageService.saveFollowingRelationships(_followingRelationships);\n  await LocalStorageService.saveCurrentUserId(currentUser?.id);\n}"
+        },
+        {
+          "type": "note",
+          "title": "الاستمرارية (Session Persistence)",
+          "text": "بفضل حفظ currentUser?.id عبر saveCurrentUserId، يستعيد التطبيق الجلسة تلقائيًا في التشغيل التالي عند استدعاء initialize، وهذا هو أساس بقاء المستخدم مسجّلًا بين الجلسات."
+        }
+      ]
+    },
+    {
+      "heading": "تسجيل حساب جديد (register)",
+      "items": [
+        {
+          "type": "p",
+          "text": "تتيح للأشخاص إنشاء حساب جديد بحساب الاسم والبريد وكلمة المرور ورقم الهاتف."
+        },
+        {
+          "type": "num",
+          "items": [
+            "تتحقق أولًا من عدم تكرار البريد الإلكتروني (بمقارنة غير حساسة لحالة الأحرف)؛ إن وُجد يرفع Exception('البريد الإلكتروني مسجل بالفعل').",
+            "عند نجاح الفحص تنشئ UserModel بمعرف فريد من نوع 'user_<millisecondsSinceEpoch>' ودور user.",
+            "تُضيف المستخدم إلى _users وتعيّنه كمستخدم حالي currentUser.",
+            "تستدعي _persistState() لاحقًا ومن ثم ترجع المستخدم الجديد." 
+          ]
+        },
+        {
+          "type": "code",
+          "text": "static UserModel register(String name, String email, String password, String phone) {\n  final exists = _users.any((u) => u.email.toLowerCase() == email.toLowerCase());\n  if (exists) {\n    throw Exception('البريد الإلكتروني مسجل بالفعل');\n  }\n  ...\n  currentUser = user;\n  unawaited(_persistState());\n  return user;\n}"
+        }
+      ]
+    },
+    {
+      "heading": "إنشاء مستخدمين من قبل المشرف (adminCreateUser)",
+      "items": [
+        {
+          "type": "p",
+          "text": "تسمح للمشرف الرئيسي فقط بإضافة مستخدمين جدد مع تعيين دورهم (user أو chef أو admin)."
+        },
+        {
+          "type": "num",
+          "items": [
+            "تتحقق أولًا من أن المستخدم الحالي هو super_admin عبر currentUser?.isSuperAdmin؛ وإلا ترفع Exception('غير مصرح لك بإضافة مستخدمين').",
+            "تتحقق من عدم تكرار البريد الإلكتروني.",
+            "تنشئ المستخدم بمعرف بصيغة '<role>_<millisecondsSinceEpoch>' والدور الممرر.",
+            "تُضيفه للقائمة وتحفظ الحالة وترجعه." 
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "تسجيل الدخول (login) وتسجيل الخروج (logout)",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعتمد عملية الدخول على البحث عن المستخدم بالبريد ثم التحقق من كلمة المرور ومن حالة الحظر."
+        },
+        {
+          "type": "table",
+          "header": ["المرحلة", "الشرط", "الرسالة العربية"],
+          "rows": [
+            ["1. البحث", "بريد غير موجود", "'البريد الإلكتروني غير مسجل'"],
+            ["2. كلمة المرور", "كلمة مرور خاطئة", "'كلمة المرور غير صحيحة'"],
+            ["3. الحظر", "الحساب محظور isBanned", "'تم حظر هذا الحساب'"]
+          ]
+        },
+        {
+          "type": "code",
+          "text": "static UserModel login(String email, String password) {\n  final user = _users.firstWhere(\n    (u) => u.email.toLowerCase() == email.toLowerCase(),\n    orElse: () => throw Exception('البريد الإلكتروني غير مسجل'),\n  );\n  if (user.password != password) {\n    throw Exception('كلمة المرور غير صحيحة');\n  }\n  if (user.isBanned) {\n    throw Exception('تم حظر هذا الحساب');\n  }\n  currentUser = user;\n  unawaited(_persistState());\n  return user;\n}"
+        },
+        {
+          "type": "p",
+          "text": "أما logout فيُفرّغ currentUser إلى null ويحفظ الحالة، ما يعني إزالة معرف المستخدم الحالي من التخزين المحلي وبالتالي انتهاء الجلسة."
+        },
+        {
+          "type": "p",
+          "text": "ملاحظة حول إعادة تعيين كلمة المرور: لا توجد دالة مستقلة لإعادة تعيين كلمة المرور (password reset) في ملف auth_service الحالي؛ إعادة التعيين تتم عبر تحديث ملف المستخدم (updateProfile) من قبل المستخدم أو المشرف، بدلًا من آلية إرسال بريد إلكتروني كما في Supabase Auth."
+        }
+      ]
+    },
+    {
+      "heading": "تحديث الملف الشخصي (updateProfile)",
+      "items": [
+        {
+          "type": "p",
+          "text": "تسمح للمستخدم بتعديل بياناته الشخصية (الاسم، البريد، الهاتف، السيرة الذاتية، الصورة، إلخ) باستبدال كائن UserModel بالكامل."
+        },
+        {
+          "type": "num",
+          "items": [
+            "تبحث عن فهرس المستخدم داخل _users عبر معرفه؛ إن لم يوجد ترفع Exception('المستخدم غير موجود').",
+            "تستبدل المستخدم القديم في القائمة بالمحدّث.",
+            "إذا كان المستخدم المحرَّر هو نفسه المستخدم الحالي، تحدّث currentUser أيضًا.",
+            "تحفظ الحالة وترجع المستخدم المحدّث." 
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "البحث واستعلامات المستخدمين",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الدالة", "الوصف"],
+          "rows": [
+            ["getUserById(String id)", "تُرجع المستخدم بالمعرف أو null إذا لم يوجد."],
+            ["getAllChefs()", "تُرجع قائمة المستخدمين الذين يحملون دور chef (عبر isChef)."],
+            ["getAllUsers()", "تُرجع نسخة من قائمة كل المستخدمين (لشاشات إدارة المشرف)."]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "متابعة الشيفات وإلغاؤها",
+      "items": [
+        {
+          "type": "p",
+          "text": "تتيح للمستخدم متابعة الطهاة المفضلين لديه، وتدير علاقات المتابعة من جهتين: قائمة _followingRelationships وخصائص followersIds وfollowingChefIds داخل كائنات المستخدمين."
+        },
+        {
+          "type": "h",
+          "text": "followChef(String chefId)"
+        },
+        {
+          "type": "num",
+          "items": [
+            "تتحقق من وجود مستخدم حالي؛ وإلا ترفع Exception('يجب تسجيل الدخول أولاً').",
+            "تتحقق من عدم وجود متابعة سابقة؛ إن كانت موجودة ترفع Exception('أنت تتابع هذا الشيف بالفعل').",
+            "تُضيف علاقة جديدة {'userId': currentUser.id, 'chefId': chefId} إلى _followingRelationships.",
+            "تُضيف معرف المستخدم إلى followersIds عند الشيف، ومعرف الشيف إلى followingChefIds عند المستخدم، وتحدّث currentUser.",
+            "تحفظ الحالة." 
+          ]
+        },
+        {
+          "type": "h",
+          "text": "unfollowChef(String chefId)"
+        },
+        {
+          "type": "p",
+          "text": "تُزيل علاقة المتابعة من _followingRelationships وتُزيل المعرّف من followersIds عند الشيف ومن followingChefIds عند المستخدم، ثم تحفظ الحالة."
+        },
+        {
+          "type": "h",
+          "text": "isFollowingChef(String chefId)"
+        },
+        {
+          "type": "p",
+          "text": "دالة فحص تُرجع true إذا كان المستخدم الحالي يتابع الشيف المحدد، وإلا false (وترجع false دائمًا إذا لم يوجد مستخدم حالي)."
+        }
+      ]
+    },
+    {
+      "heading": "الحذف والحظر (deleteUser وtoggleUserBan)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الدالة", "الوصف"],
+          "rows": [
+            ["deleteUser(String id)", "تمنع حذف حساب المدير (admin_001) برفع Exception('لا يمكن حذف حساب المدير')، ثم تزيل المستخدم من _users وكل علاقاته من _followingRelationships، وتُفرّغ currentUser إن كان هو المحذوف."],
+            ["toggleUserBan(String id)", "تمنع حظر حساب المدير (admin_001) برفع Exception('لا يمكن حظر حساب المدير')، ثم تعكس قيمة isBanned على المستخدم؛ وإن كان محظورًا هو المستخدم الحالي تُفرّغ currentUser (منع دخول المحظورين)."]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "حماية حساب المدير",
+          "text": "يصمم التطبيق لمنع حذف أو حظر حساب المدير الرئيسي admin_001 تلقائيًا حفاظًا على صلاحية الإدارة العليا، وهو شرط يتحقق قبل أي إجراء."
+        }
+      ]
+    },
+    {
+      "heading": "التكامل مع التخزين المحلي وSupabase Auth",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعتمد الخدمة حاليًا بالكامل على التخزين المحلي عبر LocalStorageService (SharedPreferences) لحفظ المستخدمين والعلاقات ومعرف الجلسة. وعند التحول إلى Supabase Auth، ستُستبدل الدوال المتزامنة (login/register) بدوال غير متزامنة تستدعي Supabase.auth.signInWithPassword وSupabase.auth.signUp، وستتحوّل إدارة الجلسة إلى إدارة التوكنات، مع استمرار حفظ بيانات البروفايل في جدول users."
+        },
+        {
+          "type": "bullet",
+          "text": "خريطة المطابقة المحتملة: register ← supabase.auth.signUp()، login ← signInWithPassword()، logout ← signOut()، إعادة تعيين كلمة المرور ← resetPasswordForEmail()."
+        },
+        {
+          "type": "bullet",
+          "text": "رسائل الخطأ العربية الحالية (مثل 'كلمة المرور غير صحيحة') يمكن الاحتفاظ بها كتعريب للرسائل القادمة من Supabase."
+        }
+      ]
+    }
+  ],
+  "conclusion": "يشكّل AuthenticationService مركز إدارة الهوية والحسابات في التطبيق، إذ يوفّر منظومة كاملة لتسجيل الحسابات وتسجيل الدخول والخروج وإنشاء المستخدمين من قبل المشرف وتحديث الملفات الشخصية ومتابعة الشيفات وانتداب صلاحيات الحظر والحذف، مع حفظ دائم للجلسة عبر LocalStorageService بحيث يظل المستخدم مسجّلًا بين جلسات التطبيق. ورغم أنه مبنٍّ حاليًا على مصادقة محلية وبيانات تجريبية، فإن بنيته المنطقية ورسائله العربية مطابقة لما سيكون عليه الربط مستقبلًا مع Supabase Auth، مما يجعله جاهزًا للترقية دون إعادة تصميم الواجهات التي تعتمد عليه."
+}

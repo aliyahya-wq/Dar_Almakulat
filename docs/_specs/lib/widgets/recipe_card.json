@@ -1,0 +1,121 @@
+{
+  "file_path": "lib/widgets/recipe_card.dart",
+  "title": "بطاقة الوصفة RecipeCard",
+  "lines": 425,
+  "summary": "عبارة عن بطاقة عرض تفاعلية تُستخدم لعرض وصفة واحدة في قوائم الوصفات (الخلاصة، البحث، المفضلة، وصفات الطاهي وغيرها). تعرض صورة الوصفة مع طبقة تدرج لوني، وشارة الفئة، ومدة الطهي، ودرجة الصعوبة، ثم محتوى نصي فيه العنوان واسم الشيف والتقييم وعدد التعليقات وزر الإعجاب التفاعلي. تشمل البطاقة تفاعلات كاملة مثل التوجيه إلى تفاصيل الوصفة وتغيير حالة الإعجاب المصحوب بحركة اهتزازية وبصرية.",
+  "sections": [
+    {
+      "heading": "نظرة عامة ودور البطاقة في التطبيق",
+      "items": [
+        {"type": "p", "text": "تُعد بطاقة RecipeCard المكوّن البصري الأساسي لعرض الوصفات في مختلف شاشات التطبيق. فهي تجمع بين المظهر الجمالي (تم استخدام ظل بطاقة مخصص، حواف مستديرة بزاوية 24، وطبقة تدرج لوني شفافة فوق الصورة) والتفاعل الكامل مع المزودات المستقبلية (Providers) الخاصة بالمصادقة والوصفات."},
+        {"type": "p", "text": "تقرأ البطاقة من AuthProvider لتحديد المستخدم الحالي وحالة تسجيل الدخول، ومن RecipeProvider للحصول على أسماء الفئات وعدد الوصفات المرتبطة بالشيف. وهذا يعني أن البطاقة تعتمد على طرق الاستدلال (context.read) وليس (context.watch)، لذا فهي لا تعيد البناء تلقائيًا عند تغيّر المزود بل تتحدث فقط عبر setState الداخلي عند تغيّر حالة الإعجاب."}
+      ]
+    },
+    {
+      "heading": "منشئ الفئة والخصائص (Constructor Parameters)",
+      "items": [
+        {"type": "table", "header": ["الخاصية", "النوع", "الغرض"], "rows": [
+          ["recipe", "RecipeModel (مطلوب)", "كائن الوصفة الذي تحمله البطاقة وتقرأ منه كل البيانات"],
+          ["showCategory", "bool (افتراضي true)", "يتحكم في إظهار شارة الفئة على الصورة من عدمها"],
+          ["onLikeToggle", "VoidCallback? (اختياري)", "استدعاء يُنفَّذ بعد تبديل حالة الإعجاب لإعلام الشاشة الأب بتحديث البيانات"]
+        ]},
+        {"type": "code", "text": "const RecipeCard({\n  super.key,\n  required this.recipe,\n  this.showCategory = true,\n  this.onLikeToggle,\n});"}
+      ]
+    },
+    {
+      "heading": "الحالة الداخلية ودورة الحياة",
+      "items": [
+        {"type": "p", "text": "الفئة هي StatefulWidget مع State تنفيذه مزوّد بـ SingleTickerProviderStateMixin لتقديم محرك الرسوم (AnimationController) الواحد المستخدم في حركة القلب."},
+        {"type": "h", "text": "الحقول الداخلية للحالة:"},
+        {"type": "num", "items": [
+          "_isLiked (bool): يشير إلى ما إذا كان المستخدم الحالي قد أعجب بالوصفة، ويتم تهيئته عبر isLikedBy(userId) من نموذج الوصفة.",
+          "_likeCount (int): عدد الإعجابات الحالي، يبدأ من recipe.likesCount.",
+          "_likeAnimController (AnimationController): مدته 400 مللي ثانية، يتحكم في تسلسل الحركة.",
+          "_likeScale (Animation<double>): تسلسل TweenSequence يقوم بتكبير القلب إلى 1.4 ثم إرجاعه إلى 1.0 مع منحنى elasticIn لإعطاء تأثير ارتجاج."
+        ]},
+        {"type": "code", "text": "_likeScale = TweenSequence<double>([\n  TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.4).chain(CurveTween(curve: Curves.easeOutCubic)), weight: 50),\n  TweenSequenceItem(tween: Tween(begin: 1.4, end: 1.0).chain(CurveTween(curve: Curves.elasticIn)), weight: 50),\n]).animate(_likeAnimController);"}
+      ]
+    },
+    {
+      "heading": "منطق تبديل الإعجاب (_toggleLike)",
+      "items": [
+        {"type": "p", "text": "عند الضغط على القلب يتم أولاً التحقق من تسجيل الدخول؛ فإذا لم يوجد مستخدم يُعرض SnackBar برسالة «يجب تسجيل الدخول أولاً» بلون الخطأ ويعود التنفيذ دون تغيير."},
+        {"type": "p", "text": "بعد التحقق يتم تشغيل اهتزاز خفيف عبر HapticFeedback.lightImpact، ثم يتم تحديث الحالة محليًا فورًا (تفاؤليًا) بتغيير _isLiked وإضافة/إنقاص العدد، وإذا أصبحت معجبة يُشغَّل محرك الحركة forward(from:0) لتحريك القلب."},
+        {"type": "p", "text": "بعدها يُستدعى بشكل غير متزامن (await) إما likeRecipe أو unlikeRecipe من RecipeProvider بمعرّف الوصفة ومعرّف المستخدم، وأخيرًا يُستدعى widget.onLikeToggle?.call() لإعلام المشرف على الشاشة."},
+        {"type": "code", "text": "HapticFeedback.lightImpact();\nsetState(() { _isLiked = !_isLiked; _likeCount += _isLiked ? 1 : -1; });\nif (_isLiked) { _likeAnimController.forward(from: 0);\n  await context.read<RecipeProvider>().likeRecipe(widget.recipe.id, user.id);\n} else { await context.read<RecipeProvider>().unlikeRecipe(widget.recipe.id, user.id); }\nwidget.onLikeToggle?.call();"}
+      ]
+    },
+    {
+      "heading": "الدوال المساعدة لجلب البيانات والمعاني",
+      "items": [
+        {"type": "p", "text": "تُستخدم عدة دوال خاصة لاستخراج القيم العرضية من المزودات:"},
+        {"type": "bullet", "text": "_getChefName(): تُرجع اسم المستخدم الحالي إذا كان هو صاحب الوصفة، وإلا «طاهٍ مجهول»."},
+        {"type": "bullet", "text": "_getCategoryName(): تبحث في RecipeProvider.categories عن الفئة المطابقة لـ recipe.categoryId وتُعيد اسمها أو سلسلة فارغة."},
+        {"type": "bullet", "text": "_getDifficultyLabel(): تحسب بناءً على متوسط التقييم (>=4.5 صعب، >=3.5 متوسط، غير ذلك سهل)."},
+        {"type": "bullet", "text": "_getDifficultyColor(): تُرجع اللون المناسب من AppTheme.getDifficultyColor حسب التسمية."},
+        {"type": "bullet", "text": "_getCategoryIcon(catName): تُرجع أيقونة مناسبة حسب اسم الفئة (كيك للحلويات، tapas للمقبلات، شوربات، مشروبات، إيكو للسلطات، وغير ذلك أيقونة مطعم)."}
+      ]
+    },
+    {
+      "heading": "build() وبنية شجرة الواجهة",
+      "items": [
+        {"type": "p", "text": "يبدأ build بجلب recipe من widget.recipe ويلفّ المحتوى داخل GestureDetector مع onTap يحوّل المستخدم إلى شاشة تفاصيل الوصفة عبر Navigator.pushNamed إلى AppRoutes.recipeDetail مع تمرير recipeId كحِجّة (arguments)."},
+        {"type": "code", "text": "GestureDetector(\n  onTap: () { Navigator.pushNamed(context, AppRoutes.recipeDetail,\n    arguments: {'recipeId': recipe.id}); },\n  child: Container(\n    margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),\n    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24),\n      boxShadow: AppTheme.cardShadow),\n    clipBehavior: Clip.antiAlias,\n    child: Column(...)"},
+        {"type": "p", "text": "يحتوي Column على قسمين رئيسيين: _buildImageSection ثم _buildContentSection."}
+      ]
+    },
+    {
+      "heading": "قسم الصورة (_buildImageSection)",
+      "items": [
+        {"type": "p", "text": "يُرجع Stack منطبّق على ارتفاع ثابت 95 ويحتوي على:"},
+        {"type": "num", "items": [
+          "SizedBox بارتفاع 95 يعرض Image.asset لتغطية كاملة (BoxFit.cover) مع errorBuilder يعرض PlaceholderImage.recipe عند فشل التحميل، أو يعرض PlaceholderImage.recipe مباشرة عندما تكون الصورة فارغة.",
+          "طبقة DecoratedBox موزعة Positioned.fill تحمل LinearGradient من الأسود الشفاف (0.4) في الأعلى إلى شفاف ثم شفاف ثم أسود 0.6 في الأسفل مع stops [0.0, 0.3, 0.7, 1.0] لتحسين قراءة النصوص.",
+          "إن كانت showCategory صحيحة واسم الفئة غير فارغ، تُعرض شارة الفئة Positioned أعلى اليمين (top:12, right:12) عبر _buildCategoryBadge.",
+          "صف Positioned أسفل الصورة (bottom:12, left:12, right:12) يوضع بينهما شارة مدة الطهي وشارة درجة الصعوبة."
+        ]}
+      ]
+    },
+    {
+      "heading": "شارات الصورة",
+      "items": [
+        {"type": "h", "text": "_buildCategoryBadge():"},
+        {"type": "p", "text": "شارة زجاجية (Glassmorphism) تُطبق ضبابية خلفية عبر BackdropFilter مع ImageFilter.blur(sigma 5)، ولون أبيض شفاف بنسبة 0.25، وحد أبيض شفاف بسمك 1، وتحتوي أيقونة الفئة ونصها بلون أبيض وخط Cairo بوزن 700."},
+        {"type": "h", "text": "_buildCookingTimeBadge(int time):"},
+        {"type": "p", "text": "صف صغير فيه أيقونة timer_outlined بيضاء ونص «(العدد) دقيقة» بالخط الأبيض."},
+        {"type": "h", "text": "_buildDifficultyBadge():"},
+        {"type": "p", "text": "حاوية بلون درجة الصعوبة بنسبة شفافية 0.9، حواف دائرية 10، تحتوي أيقونة AppTheme.getDifficultyIcon والتسمية باللون الأبيض."}
+      ]
+    },
+    {
+      "heading": "قسم المحتوى (_buildContentSection)",
+      "items": [
+        {"type": "p", "text": "يُلتف داخل Expanded مع Padding أفقي 10 وعمودي 8، ويُبني Column بمحاذاة بدء (start) يحتوي على:"},
+        {"type": "num", "items": [
+          "نص عنوان الوصفة بخط Cairo حجم 14 ووزن 800 ولون النص الأساسي، مع maxLines:1 وTextOverflow.ellipsis.",
+          "صف الشيف: CircleAvatar بقطر 20 داخل حاوية دائرية بحد أخضر زيتوني شفاف، يعرض الحرف الأول من اسم الشيف، يليه اسم الشيف بحجم 12 ولون ثانوي.",
+          "Divider أفقي بسمك 1.",
+          "صف التقييمات والأسفله: نجم واحد (Icons.star_rounded) بحجم 14 ولون starFilled وقيمة averageRating بصيغة عشري واحد، ثم Spacer وعدد تعليقات (ثابت 0) وأيقونة فقاعة دردشة، ثم زر الإعجاب."
+        ]},
+        {"type": "h", "text": "زر الإعجاب (GestureDetector لـ _toggleLike):"},
+        {"type": "p", "text": "يفعّل HitTestBehavior.opaque لالتقاط كامل المساحة، يعرض ScaleTransition مرتبطًا بـ _likeScale يلف أيقونة favorite_rounded (معجَب) أو favorite_border_rounded (غير معجَب) بحجم 16، ولونها برتقالي أساسي عند الإعجاب أو رمادي ثانوي عند عدمه، ويليه العداد _likeCount بنفس التلوين."},
+        {"type": "code", "text": "ScaleTransition(\n  scale: _likeScale,\n  child: Icon(_isLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,\n    size: 16, color: _isLiked ? AppTheme.primaryOrange : AppTheme.textSecondaryLight.withValues(alpha: 0.7)),\n),"}
+      ]
+    },
+    {
+      "heading": "الأسلوب البصري والثيم",
+      "items": [
+        {"type": "bullet", "text": "كل النصوص تستخدم AppTheme.cairo بخط القاهرة (Cairo) مع أحجام وأوزان متفاوتة."},
+        {"type": "bullet", "text": "البطاقة الرئيسية: خلفية بيضاء، حواف دائرية 24، ظل AppTheme.cardShadow، clipBehavior: Clip.antiAlias لمنع تجاوز المحتوى."},
+        {"type": "bullet", "text": "الألوان المعتمدة: primaryOrange لزر الإعجاب النشط والشارة، oliveGreen لاسم الشيف وحدود الصورة، textPrimaryLight / textSecondaryLight للنصوص، starFilled للنجوم."}
+      ]
+    },
+    {
+      "heading": "إعادة الاستخدام في التطبيق",
+      "items": [
+        {"type": "p", "text": "تُستخدم RecipeCard في شاشات الخلاصة الرئيسية، نتائج البحث، المفضلة، وصفات الطاهي، وغيرها من القوائم/الشبكات التي تعرض الوصفات. تمرر الشاشات showCategory حسب الحاجة وonLikeToggle لتحديث القائمة عند تغيّر الإعجاب، وتُستبدل بحالة تحميل عبر RecipeCardShimmer أثناء جلب البيانات."}
+      ]
+    }
+  ],
+  "conclusion": "تشكل RecipeCard عنصرًا محوريًا في تجربة تصفح الوصفات، إذ تجمع بين العرض الجميل وحالة تفاعلية كاملة تشمل الإعجاب بتأثير بصري واهتزازي والتوجيه المفصلي لشاشة التفاصيل. تعتمد على نماذج ومزودات التطبيق لقراءة البيانات الحقيقية وتتعامل مع حالات غياب الصورة والتصنيف والتهيئة الأولية لحالة الإعجاب بشكل آمن."
+}

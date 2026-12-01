@@ -1,0 +1,78 @@
+{
+  "file_path": "lib/models/notification.dart",
+  "title": "نموذج الإشعار (NotificationModel) مع التعداد NotificationType في منصة مشاركة الوصفات المنزلية",
+  "lines": 165,
+  "summary": "يعرّف هذا الملف نظام الإشعارات في المنصة. يضم تعداد NotificationType الذي يغطي أنواع الإشعارات (وصفة جديدة، تعليق، رد، متابع جديد، إعجاب، موافقة/رفض وصفة، حل بلاغ، ترقية، تذكير، تحديث) مع دالتي fromString و value للتحويل بين الأسماء البشرية (snake_case مثل new_recipe) وقيم التعداد. كما يعرّف النموذج NotificationModel الذي يحمل المستخدم المستهدف، النوع، العنوان والنص، ومعرّفَي المستخدم/الوصفة المرتبطين، وحالة القراءة، وتوقيت الإنشاء. يوفّر toMap/fromMap و copyWith و empty. يُستخدم في supabase_service.dart (إضافة وجلب إشعارات المستخدم)، وفي شاشة notifications_screen.dart لعرض الإشعارات وتحديد قراءتها وحذفها، وفي chat_requests_screen.dart لإرسال إشعارات عند قبول/رفض طلب محادثة.",
+  "sections": [
+    {
+      "heading": "التعداد NotificationType",
+      "items": [
+        {"type": "p", "text": "تعداد يحدد نوع الإشعار. القيم الإحدى عشرة تغطي مختلف أحداث المنصة:"},
+        {"type": "code", "text": "enum NotificationType {\n  newRecipe, newComment, reply, newFollower, like,\n  recipeApproved, recipeRejected, reportResolved,\n  upgrade, reminder, update;\n}"}
+      ]
+    },
+    {
+      "heading": "طريقة fromString (static) — من نص إلى تعداد",
+      "items": [
+        {"type": "p", "text": "دالة ثابتة تحوّل سلسلة نصية قادمة من قاعدة البيانات (بصيغة snake_case مثل 'new_recipe') إلى قيمة تعداد. كل حالة switch تطابق قيمة نصية معينة؛ وإذا لم تُطابق أي حالة ترجع NotificationType.update افتراضيًا كقيمة أمان."},
+        {"type": "code", "text": "static NotificationType fromString(String value) {\n  switch (value) {\n    case 'new_recipe': return NotificationType.newRecipe;\n    case 'new_comment': return NotificationType.newComment;\n    ...\n    default: return NotificationType.update;\n  }\n}"}
+      ]
+    },
+    {
+      "heading": "الخاصية value — من تعداد إلى نص",
+      "items": [
+        {"type": "p", "text": "خاصية محسوبة تعكس fromString: تحوّل كل قيمة تعداد إلى السلسلة النصية المقابلة لها (مثل NotificationType.newRecipe → 'new_recipe'). تُستخدم في toMap لحفظ النوع نصيًا في Supabase."},
+        {"type": "code", "text": "String get value {\n  switch (this) {\n    case NotificationType.newRecipe: return 'new_recipe';\n    ...\n    case NotificationType.update: return 'update';\n  }\n}"}
+      ]
+    },
+    {
+      "heading": "حقول النموذج (NotificationModel)",
+      "items": [
+        {"type": "table", "header": ["الاسم", "النوع", "الوصف"], "rows": [
+          ["id", "String (final)", "المعرّف الفريد للإشعار."],
+          ["userId", "String (final)", "معرّف المستخدم المستلِم للإشعار."],
+          ["type", "NotificationType", "نوع الإشعار."],
+          ["title", "String (final)", "عنوان الإشعار (مثال: إشعار تنبيهي قصير)."],
+          ["body", "String (final)", "نص/تفاصيل الإشعار."],
+          ["relatedUserId", "String?", "معرّف المستخدم المرتبط إن وُجد (مثل صاحب الإعجاب)."],
+          ["relatedRecipeId", "String?", "معرّف الوصفة المرتبطة إن وُجدت."],
+          ["isRead", "bool", "هل تمت قراءة الإشعار (افتراضي false)."],
+          ["createdAt", "DateTime", "وقت إنشاء الإشعار (افتراضي الآن)."]
+        ]}
+      ]
+    },
+    {
+      "heading": "دالة toMap",
+      "items": [
+        {"type": "p", "text": "تحوّل النموذج إلى خريطة. النقطة المميزة: type يُحفظ عبر type.value (أي النص snake_case) وليس اسم التعداد. المرتبطات الاختيارية تُحفظ كما هي، وcreatedAt بـ ISO 8601."},
+        {"type": "code", "text": "Map<String, dynamic> toMap() {\n  return {'id': id, 'userId': userId, 'type': type.value, 'title': title,\n    'body': body, 'relatedUserId': relatedUserId,\n    'relatedRecipeId': relatedRecipeId, 'isRead': isRead,\n    'createdAt': createdAt.toIso8601String()};\n}"}
+      ]
+    },
+    {
+      "heading": "دالة fromMap",
+      "items": [
+        {"type": "num", "items": [
+          "id و userId و title و body تُقرأ بقيم افتراضية ''.",
+          "type يُستعاد عبر NotificationType.fromString(map['type'] ?? 'update') مع قيمة افتراضية 'update' عند غيابه.",
+          "relatedUserId و relatedRecipeId تُقرأ كما هي (قابلة للـ null).",
+          "isRead يُؤخذ افتراضيًا false، وcreatedAt يُحلل عبر DateTime.parse، وتجدر ملاحظة أن القيمة الافتراضية هنا هي DateTime.now() (بخلاف نماذج أخرى تعطي null)."
+        ]},
+        {"type": "code", "text": "type: NotificationType.fromString(map['type'] ?? 'update'),\ncreatedAt: map['createdAt'] != null ? DateTime.parse(map['createdAt']) : DateTime.now(),"}
+      ]
+    },
+    {
+      "heading": "copyWith ومُصنع empty والمقارنة",
+      "items": [
+        {"type": "p", "text": "CopyWith تُعدّل أي حقل بما فيها type و isRead. NotificationModel.empty() يُنشئ إشعارًا فارغًا بنوع update وعنوان ونص فارغين. يوفّر أيضًا == و hashCode على أساس id، وملاحظة أنه لا يتجاوز toString (على خلاف نماذج أخرى)."}
+      ]
+    },
+    {
+      "heading": "الاستخدام في التطبيق",
+      "items": [
+        {"type": "p", "text": "يُستخدم في supabase_service.dart عبر addNotification و getUserNotifications (مع تحويل النتائج عبر NotificationModel.fromMap). في الواجهة، شاشة notifications_screen.dart تعرض القائمة، وتُفلتر عبر _filteredNotifications، وتُنفّذ _markAsRead و _deleteNotification. كما يُرسل إشعار في chat_requests_screen.dart عند قبول أو رفض طلب محادثة."},
+        {"type": "note", "title": "ملاحظة", "text": "هناك مزامنة يدوية مضبوطة بين الثوابت النصية في fromString وقيم value؛ يجب إبقاؤهما متطابقتين عند إضافة أنواع جديدة حتى لا يُساء تفسير الإشعارات."}
+      ]
+    }
+  ],
+  "conclusion": "NotificationModel مع تعداد NotificationType يبنيان نظام إشعارات متكاملًا يدعم أحداث المنصة المتعددة مع بنية تحويل صريحة بين النص المخزَّن في Supabase وقيم التعداد. النمط موحّد مع بقية النماذج، والملف جاهز بالوصف التفصيلي الكامل."
+}

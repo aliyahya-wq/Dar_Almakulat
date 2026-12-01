@@ -1,0 +1,118 @@
+{
+  "file_path": "lib/providers/auth_provider.dart",
+  "title": "مزوّد المصادقة AuthProvider — إدارة تسجيل الدخول والمستخدم الحالي",
+  "lines": 203,
+  "summary": "في هذا الملف يتم تعريف AuthProvider وهو ChangeNotifier بمثابة الطبقة الوسيطة بين طبقة الواجهات (Screens/Widgets) وخدمة SupabaseService الخاصة بالمصادقة والبيانات، بحيث يحتفظ ببيانات المستخدم الحالي _currentUser ويُشغّل عمليات تسجيل الدخول والتسجيل والخروج وتحديث الملف الشخصي ومتابعة الطباخين، ويُخطر المشتركين عبر notifyListeners عند كل تغيير في الحالة مع تسجيل كل حدث في سجل النشاطات باستخدام ActivityLogModel.",
+  "sections": [
+    {
+      "heading": "مقدمة ودور المزوّد في نمط Provider",
+      "items": [
+        {"type": "p", "text": "يعتمد التطبيق على نمط ChangeNotifier + Provider، وAuthProvider هو المسؤول الوحيد عن حالة المصادقة داخل التطبيق. يتم إنشاؤه في main.dart عبر ChangeNotifierProvider(create: (_) => AuthProvider()..init()) ويُستخدم في عدد كبير من الشاشات والواجهات مثل splash_screen و login_screen و register_screen و admin_login_screen و home_screen و profile_screen و settings_screen و chat_list_screen وغيرها، ويُقرأ عادةً عبر context.read<AuthProvider>()."},
+        {"type": "p", "text": "يستورد الملف: dart:math من أجل توليد المعرّفات العشوائية، وdart:typed_data لتمثيل بيانات الصورة كـ Uint8List، وflutter/material، ونموذج UserModel ونموذج ActivityLogModel وخدمة SupabaseService التي تُرى كل الاتصالات الخلفية."},
+        {"type": "h", "text": "دالة توليد معرف السجل _logId"},
+        {"type": "code", "text": "String _logId() {\n  final now = DateTime.now().microsecondsSinceEpoch;\n  final rand = Random().nextInt(99999);\n  return '${now}_$rand';\n}"},
+        {"type": "p", "text": "دالة مستقلة (غير تابعة للصنف) تُولّد معرّفًا فريدًا لكل سجل نشاط من خلال دمج الطابع الزمني بالميكروثانية مع رقم عشوائي بين 0 و 99998، ويُستخدم هذا المعرّف في إنشاء ActivityLogModel عند كل عملية مهمة."}
+      ]
+    },
+    {
+      "heading": "حقول الحالة (State Fields) والملاحظات (Getters)",
+      "items": [
+        {"type": "table", "header": ["الحقل/الخاصية", "النوع", "الغرض"], "rows": [
+          ["_currentUser", "UserModel?", "المستخدم المسجّل حاليًا، وقيمته null تعني أن لا أحد مسجّل."],
+          ["currentUser", "UserModel?", "ملاحظ جاهز لإرجاع المستخدم الحالي."],
+          ["isLoggedIn", "bool", "يُعيد true إذا كان _currentUser غير فارغ أي أن هناك جلسة نشطة."],
+          ["isAdmin", "bool", "يُعيد _currentUser?.isAdmin ?? false لتحديد ما إذا كان المستخدم الحالي مديرًا."],
+          ["isChef", "bool", "يُعيد _currentUser?.isChef ?? false لتحديد ما إذا كان المستخدم طاهيًا."],
+          ["_isLoading", "bool", "علم يُشغَّل أثناء العمليات الطويلة (تسجيل الدخول/التسجيل)."],
+          ["isLoading", "bool", "ملاحظ لإرجاع حالة التحميل."],
+          ["_initialized", "bool", "يُسجّل ما إذا انتهت عملية الاستعادة الأولية للجلسة في init."],
+          ["initialized", "bool", "ملاحظ لإرجاع حالة التهيئة."]
+        ]}
+      ]
+    },
+    {
+      "heading": "تنفيذ الإخطار الداخلي",
+      "items": [
+        {"type": "code", "text": "void _setCurrentUser(UserModel? user) {\n  _currentUser = user;\n  notifyListeners();\n}"},
+        {"type": "p", "text": "طريقة داخلية خاصة تعمل كصانع تغيير مركزي: تعيّن المستخدم الجديد ثم تُستدعي notifyListeners ليعاد بناء كل الواجهات المرتبطة عبر Provider."}
+      ]
+    },
+    {
+      "heading": "التهيئة init واستعادة الجلسة",
+      "items": [
+        {"type": "p", "text": "تُستدعى init فور إنشاء المزوّد عبر ..init() في main.dart، وهي تستدعي SupabaseService.getCurrentUser() لاستعادة جلسة المستخدم المخزّنة في ذاكرة Supabase، وعند نجاحها تضع المستخدم في _currentUser، وأي خطأ يُبتلع بصمت (catch فارغ) حتى لا تتعطل شاشة البداية ثم تُعيَّن _initialized = true وتُستدعى notifyListeners ليتمكن splash_screen (الذي ينتظر initialized == true) من اتخاذ قرار التوجيه إلى صفحة الدخول أو الرئيسية."}
+      ]
+    },
+    {
+      "heading": "طريقة تسجيل الدخول login",
+      "items": [
+        {"type": "code", "text": "Future<UserModel?> login(String email, String password) async {\n  _isLoading = true; notifyListeners();\n  try {\n    final user = await SupabaseService.login(email: email, password: password);\n    _setCurrentUser(user);\n    SupabaseService.addLog(ActivityLogModel(id: _logId(), userId: user.id, action: 'login', createdAt: DateTime.now()));\n    _isLoading = false; notifyListeners();\n    return user;\n  } catch (e) {\n    _isLoading = false; notifyListeners();\n    rethrow;\n  }\n}"},
+        {"type": "num", "items": [
+          "تعيّن _isLoading = true وتُخطر المشتركين لعرض مؤشر تحميل في login_screen وadmin_login_screen.",
+          "تستدعي خدمة SupabaseService.login لإجراء المصادقة الفعلية.",
+          "عند النجاح تضع المستخدم عبر _setCurrentUser ثم تسجّل حدث login في سجل النشاطات.",
+          "تُعيد الحالة إلى غير تحميل وتُخطر وتُعيد المستخدم للشاشة.",
+          "عند الخطأ تعيد الحالة وتُعيد إلقاء الاستثناء (rethrow) لتتعامل الشاشة نفسها مع إظهار رسالة الخطأ."
+        ]}
+      ]
+    },
+    {
+      "heading": "طريقة التسجيل register",
+      "items": [
+        {"type": "p", "text": "طريقة register تُقبل الاسم والبريد وكلمة المرور والهاتف ودور المستخدم (role) والسيرة الذاتية الاختيارية وبيانات صورة الملف الشخصي (imageBytes من نوع Uint8List و imageFileName و defaultImagePath)."},
+        {"type": "num", "items": [
+          "تعيّن حالة التحميل وتُخطر.",
+          "تستدعي SupabaseService.register؛ وعند تمرير صور تمرر المشغّل defaultImagePath كصورة افتراضية عبر معامل profileImage.",
+          "إذا وُجدت بيانات صورة ترفعها عبر SupabaseService.uploadProfileImage(user.id, bytes, fileName) ثم تُحدّث المستخدم بـ copyWith(profileImage: url) وتعيّنه مستخدمًا حاليًا.",
+          "تسجّل حدث register في السجل.",
+          "تُعيد إغلاق التحميل وتُعيد _currentUser أو تعيد إلقاء الخطأ للشاشة (register_screen / manage_users_screen)."
+        ]}
+      ]
+    },
+    {
+      "heading": "طريقة تسجيل الخروج logout",
+      "items": [
+        {"type": "p", "text": "تسجّل حدث logout في سجل النشاطات إذا كان هناك مستخدم، ثم تُنفّذ SupabaseService.logout() لإبطال الجلسة، ثم تستدعي _setCurrentUser(null) لتُفرغ _currentUser وتُخطر كل الواجهات (حيث تختفي الواجهات المرتبطة بالدخول وتُعاد توجيه المستخدم لشاشة الدخول عبر routes.performLogout)."}
+      ]
+    },
+    {
+      "heading": "تحديث الملف الشخصي ورفع صورته",
+      "items": [
+        {"type": "p", "text": "طريقة updateProfile(UserModel user) تستدعي SupabaseService.updateProfile وتضع النتيجة كمستخدم حالي عبر _setCurrentUser وتسجّل حدث update_profile (بهدف 'تحديث الملف الشخصي') وتُعيد النتيجة، وأي خطأ يُعاد إلقاؤه ليتعامل معه edit_profile_screen."},
+        {"type": "p", "text": "طريقة uploadProfileImage(Uint8List bytes, String fileName) ترفع الصورة مقابل معرف المستخدم الحالي (إذ أنّها تُرجع null إذا لم يكن هناك مستخدم)، وعند النجاح تحدّث _currentUser بـ copyWith(profileImage: url) وتستدعي notifyListeners ثم تُعيد رابط الصورة."}
+      ]
+    },
+    {
+      "heading": "متابعة الطباخين",
+      "items": [
+        {"type": "num", "items": [
+          "followChef(chefId): تستدعي SupabaseService.followChef ثم تضيف المعرّف إلى قائمة followingChefIds في نسخة مستحدثة من _currentUser عبر copyWith وتُخطر وتسجّل حدث follow.",
+          "unfollowChef(chefId): تستدعي SupabaseService.unfollowChef وتُنشئ قائمة جديدة بدون المعرّف المحذوف وتُحدّث المستخدم وتُخطر.",
+          "isFollowingChef(chefId): استعلام مباشر للخدمة يُستخدم في chef_card و recipe_detail_screen.",
+          "getAllChefs(): يُعيد قائمة الطباخين من الخدمة ويُستخدم في home_screen و chefs_list_screen.",
+          "getUserById(id): يُعيد مستخدمًا واحدًا للعرض في ملفات المستخدمين والتعليقات.",
+          "sendPasswordResetEmail(email): تُمرّر البريد لخدمة إعادة تعيين كلمة المرور وتُستخدم في forgot_password_screen."
+        ]}
+      ]
+    },
+    {
+      "heading": "الشاشات المستهلكة للمزوّد",
+      "items": [
+        {"type": "bullet", "text": "شاشات المصادقة: splash_screen، login_screen، register_screen، forgot_password_screen، admin_login_screen."},
+        {"type": "bullet", "text": "شاشات العرض: home_screen، profile_screen، settings_screen، chef_detail_screen، chefs_list_screen، user_profile_screen، followers/following."},
+        {"type": "bullet", "text": "شاشات المحادثة والوصفات والتعليقات: chat_list، chat_detail، chat_requests، recipe_detail_screen، add/edit_recipe، my_recipes، favorite_recipes."},
+        {"type": "bullet", "text": "المكوّنات: recipe_card و chef_card تستهلكان currentUser ودوال المتابعة والإعجاب."},
+        {"type": "bullet", "text": "شاشات الإدارة: admin_dashboard_screen، manage_users_screen، manage_visits_screen تستخدم AuthProvider لجلب المستخدم الحالي والتأكد من صلاحية المدير وكذا تسجيل الدخول أو إنشاء مستخدمين جدد عبر register."}
+      ]
+    },
+    {
+      "heading": "ملاحظات أمنية وسلوكية",
+      "items": [
+        {"type": "note", "title": "ملاحظة", "text": "المزوّد يعيد إلقاء الاستثناءات (rethrow) في login و register و updateProfile عوضًا عن التقاطها، ممّا يجعل عرض رسائل الخطأ مسؤولية الشاشات وليس المزوّد نفسه، وهذا أسلوب مقصود لفصل الاهتمامات مع اتساق سلوكي في بقية المزوّدين."},
+        {"type": "note", "title": "ملاحظة سلوكية", "text": "تسجيل النشاطات (addLog) يتم لكل الأحداث المهمة (login, register, logout, update_profile, follow) باستخدام المدة الزمنية للمعرف _logId، وهو أسلوب بسيط لتوليد معرفات فريدة دون الاعتماد على قاعدة البيانات."},
+        {"type": "note", "title": "ملاحظة أمان", "text": "الاعتماد على isAdmin المُشتقّة من المستخدم الحالي في اتّخاذ قرارات واجهة الإدارة ليس حاجزًا أمنيًا؛ الأمان الفعلي يجب أن يكون في سياسات قاعدة بيانات Supabase (Row Level Security) وليس في واجهة التطبيق."}
+      ]
+    }
+  ],
+  "conclusion": "باختصار، يقدّم AuthProvider كل الحالات والعمليات المتعلقة بالمستخدم في التطبيق ويوحّد الوصول إليها عبر Provider، بما في ذلك استعادة الجلسة عند الإقلاع، وتنفيذ الدخول والتسجيل والخروج، وتحديث الملف الشخصي وصورته، وإدارة متابعة الطباخين، مع تسجيل كل نشاط في سجل النشاطات، ويُعدّ العمود الفقري الذي تعتمد عليه معظم شاشات التطبيق لتحديد هوية المستخدم وصلاحياته."
+}

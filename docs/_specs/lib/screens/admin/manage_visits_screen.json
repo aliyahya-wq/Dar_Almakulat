@@ -1,0 +1,72 @@
+{
+  "file_path": "lib/screens/admin/manage_visits_screen.dart",
+  "title": "شاشة إحصائيات الزيارات (تحليلات الزيارات والوصفات الأكثر زيارة)",
+  "lines": 491,
+  "summary": "شاشة إدارية تعرض إحصاءات زيارات المنصة: إجمالي الزيارات، المتوسط اليومي، اتجاه الزيارات مقارنة بالفترة السابقة، مخطط أعمدة للزيارات اليومية، وقائمة بأكثر الوصفات زيارة مع اسم الشيف وعدد الزيارات. تعتمد على AdminProvider وSupabaseService لجمع البيانات وAuthProvider لاسترجاع أسماء الشيفات.",
+  "sections": [
+    {
+      "heading": "نظرة عامة ومصادر البيانات",
+      "items": [
+        {"type": "p", "text": "الشاشة عبارة عن ManageVisitsScreen من نوع StatefulWidget مع حالة _ManageVisitsScreenState، وتُحمّل البيانات في initState عبر الدالة _loadData."},
+        {"type": "code", "text": "_dailyVisits = await adminProvider.getVisitsStats();\n_totalVisits = await SupabaseService.getTotalVisits();\n_allRecipes = await adminProvider.getAllRecipes();"},
+        {"type": "table", "header": ["مصدر البيانات", "الدور"], "rows": [["AdminProvider.getVisitsStats", "يُرجع قائمة الخرائط اليومية للزيارات (date, count)"], ["SupabaseService.getTotalVisits", "يُرجع العدد الإجمالي للزيارات الكلي"], ["AdminProvider.getAllRecipes", "يُرجع قائمة الوصفات كاملة لحساب أكثرها زيارة"], ["AuthProvider.getUserById", "يُخزّن أسماء الشيفات في _userCache لتجنب التكرار"]]}
+      ]
+    },
+    {
+      "heading": "حالة الشاشة",
+      "items": [
+        {"type": "table", "header": ["المتغير", "الدور"], "rows": [["_dailyVisits", "قائمة بالزيارات اليومية كخرائط <String, dynamic>"], ["_allRecipes", "قائمة الوصفات المسترجعة من مزود الإدارة"], ["_totalVisits", "إجمالي عدد الزيارات الكلي"], ["_isLoading", "مؤشر حالة التحميل لعرض CircularProgressIndicator"], ["_userCache", "خريطة تخزين مؤقت للمستخدمين بمفتاح chefId"]]}
+      ]
+    },
+    {
+      "heading": "تحميل البيانات ومعالجة الأخطاء",
+      "items": [
+        {"type": "num", "items": ["تعيين _isLoading إلى true لعرض مؤشر التحميل.", "استرجاع إحصاءات الزيارات اليومية والإجمال الكلي وكل الوصفات.", "التكرار على الوصفات وتعبئة _userCache ببيانات الشيف عبر AuthProvider لكل chefId جديد.", "التقاط أي خطأ عبر catch مع طباعة «خطأ في تحميل إحصائيات الزيارات» عبر debugPrint.", "إعادة تعيين _isLoading إلى false بعد الانتهاء مع التحقق من mounted."]}
+      ]
+    },
+    {
+      "heading": "هيكل واجهة المستخدم",
+      "items": [
+        {"type": "p", "text": "الشاشة ملفوفة بـ Directionality بنمط RTL، مع Scaffold بخلفية AppTheme.backgroundLight وAppBar بعنوان «إحصائيات الزيارات» بلون أخضر وزر تحديث refresh يستدعي _loadData."},
+        {"type": "p", "text": "الجسم يعرض مؤشر تحميل أثناء _isLoading، وإلا يظهر RefreshIndicator مع ListView يحتوي بالترتيب: بطاقة إجمالي الزيارات _buildTotalVisitsCard، بطاقة الاتجاه _buildTrendCard، قسم المخطط _buildChartSection، وقسم الوصفات الأكثر زيارة _buildTopRecipesSection."}
+      ]
+    },
+    {
+      "heading": "بطاقة إجمالي الزيارات",
+      "items": [
+        {"type": "p", "text": "تحسب المتوسط اليومي بقسمة مجموع counts الزيادات على عدد الأيام المُرجعّة، ثم تعرضه داخل حاوية زرقاء متدرجة اللون (primaryGreen نحو Color(0xFF4A7C20)) مع أيقونة تقويم ونص «متوسط N زيارة/يوم»."},
+        {"type": "code", "text": "final avgDaily = (_dailyVisits.fold<int>(0, (sum, v) => sum + (v['count'] as int)) /\n    _dailyVisits.length).toStringAsFixed(1);"}
+      ]
+    },
+    {
+      "heading": "بطاقة اتجاه الزيارات",
+      "items": [
+        {"type": "p", "text": "تُقارن إجمالي آخر 3 أيام (takeLast(3)) مع إجمالي الأيام السابقة، وتُحسب نسبة التغير percentage وتحسب الاتجاه كالآتي: positive أو negative وفق علامة النتيجة."},
+        {"type": "code", "text": "final trend = olderTotal > 0\n    ? ((recentTotal - olderTotal) / olderTotal * 100)\n    : 100.0;\nfinal isPositive = trend >= 0;"},
+        {"type": "p", "text": "تُعرض أيقونة trending_up/trending_down مع نص «زيادة X%» أو «انخفاض X% مقارنة بالفترة السابقة»، وتُختفي البطاقة إذا كان عدد الأيام أقل من يومين."}
+      ]
+    },
+    {
+      "heading": "مخطط الأعمدة اليومي",
+      "items": [
+        {"type": "p", "text": "قسم «الزيارات اليومية» يبني مخطط أعمدة مرسومًا يدويًا في _buildBarChart دون مكتبات خارجية: يحسب الحد الأقصى maxCount، ثم يولّد عمودًا لكل يوم بارتفاع نسبي clamp(4.0, 150.0) مع تدرج أخضر وعنوان رقمي فوق كل عمود وتاريخ مختصر (يوم/شهر) تحته بشكل عمودي عبر RotatedBox."},
+        {"type": "code", "text": "final height = maxCount > 0 ? (count / maxCount * 150) : 0.0;\nContainer(height: height.clamp(4.0, 150.0), ...)"},
+        {"type": "p", "text": "عند غياب البيانات يعرض المخطط داخل الحاوية نص «لا توجد بيانات» فقط."}
+      ]
+    },
+    {
+      "heading": "قسم الوصفات الأكثر زيارة",
+      "items": [
+        {"type": "num", "items": ["ترتيب الوصفات تنازليًا وفق recipe.visitCount باستخدام List.of ثم sort.", "حالة فارغة بعنوان «لا توجد وصفات» عند غياب الوصفات.", "عرض كل وصفة في بطاقة تعرض المرتبة (رقم في دائرة، وتلوين خاص للمراتب الثلاث الأولى)، واسم الوصفة، واسم الشيف من _userCache أو «غير معروف».", "بطاقة زيارات خضراء بأيقونة visibility تعرض recipe.visitCount."]}
+      ]
+    },
+    {
+      "heading": "ملحقات إضافية",
+      "items": [
+        {"type": "code", "text": "extension _ListTakeLast<T> on List<T> {\n  List<T> takeLast(int count) {\n    if (count >= length) return toList();\n    return sublist(length - count);\n  }\n}"},
+        {"type": "p", "text": "ملحق خاص بالملف يوفّر دالة takeLast لإرجاع آخر count من عناصر القائمة، مستخدم لحساب أعمدة الاتجاه."}
+      ]
+    }
+  ],
+  "conclusion": "تُتيح ManageVisitsScreen للمدير نافذة تحليلية شاملة لحركة الزيارات في المنصة عبر بطاقات إجمالية، ومؤشر اتجاه زمني، ومخطط أعمدة يومي مبني يدويًا، وترتيب لأكثر الوصفات زيارة مع تفاصيل شيفاتها؛ وتستمد بياناتها من AdminProvider وSupabaseService مع تخزين مؤقت لبيانات المستخدمين لتحسين الأداء."
+}

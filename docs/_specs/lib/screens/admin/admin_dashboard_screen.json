@@ -1,0 +1,199 @@
+{
+  "file_path": "lib/screens/admin/admin_dashboard_screen.dart",
+  "title": "شاشة لوحة التحكم الرئيسية للمدير",
+  "lines": 630,
+  "summary": "شاشة AdminDashboardScreen هي الواجهة الرئيسية التي يراها المدير بعد تسجيل الدخول. تعرض إحصائيات شاملة عن المنصة (إجمالي المستخدمين، الوصفات، التعليقات، الزيارات)، وبطاقات إدارة سريعة للتنقل إلى الشاشات الفرعية، وقسماً لأحدث النشاطات المسجلة. تعتمد على AdminProvider لجلب البيانات الإحصائية وسجل النشاطات وعلى AuthProvider للحصول على بيانات المستخدم المسجل الدخول. الشاشة تعمل بوضع RTL (من اليمين لليسار) وتدعم التحديث اليدوي عبر زر التحديث أو السحب لأسفل.",
+  "sections": [
+    {
+      "heading": "نظرة عامة على الشاشة",
+      "items": [
+        {
+          "type": "p",
+          "text": "تمثل هذه الشاشة الصفحة الرئيسية للوحة تحكم المدير في تطبيق منصة مشاركة الوصفات المنزلية. تحتوي على شريط تطبيق (AppBar) بعنوان «لوحة التحكم» مع خلفية خضراء حسب AppTheme.primaryGreen، وزر تحديث (refresh) في الزاوية، وقائمة جانبية (Drawer) للتنقل بين جميع أقسام الإدارة. جسم الشاشة مبني على قائمة ListView قابلة للانزلاق لأسفل للتحديث (RefreshIndicator)."
+        },
+        {
+          "type": "code",
+          "text": "class AdminDashboardScreen extends StatefulWidget { ... }\nclass _AdminDashboardScreenState extends State<AdminDashboardScreen> { ... }"
+        }
+      ]
+    },
+    {
+      "heading": "الاستيرادات والاعتماديات",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعتمد الشاشة على مكتبة Flutter ومكتبة Provider لإدارة الحالة، وتستورد المكوّنات التالية: AppTheme من config/theme.dart لاستخدام الألوان الموحدة، وAdminProvider من providers/admin_provider.dart لإحصائيات وسجل النشاطات، وAuthProvider من providers/auth_provider.dart للحصول على المستخدم الحالي وبياناته، ونماذج ActivityLogModel وUserModel من مجلد models، وأداة Responsive من utils/responsive.dart لتكييف الواجهة مع مقاسات الشاشة المختلفة. كما تستورد جميع شاشات الإدارة الفرعية (المستخدمين، الوصفات، التعليقات، التصنيفات، سلة المحذوفات، سجل النشاطات، التقارير، إحصائيات الزيارات)."
+        }
+      ]
+    },
+    {
+      "heading": "حالة الشاشة (State Variables)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["المتغير", "النوع", "الغرض"],
+          "rows": [
+            ["_stats", "Map<String, dynamic>", "يخزن الإحصائيات الإجمالية (المستخدمين/الوصفات/الزيارات)"],
+            ["_recentLogs", "List<ActivityLogModel>", "يخزن آخر 5 سجلات نشاط"],
+            ["_totalComments", "int", "إجمالي عدد التعليقات في المنصة"],
+            ["_userCache", "Map<String, UserModel?>", "ذاكرة تخزين مؤقت لبيانات المستخدمين حسب userId لتجنب الطلبات المتكررة"],
+            ["_isLoading", "bool", "علم يشير إلى حالة تحميل البيانات"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "عملية تحميل البيانات (_loadData)",
+      "items": [
+        {
+          "type": "num",
+          "items": [
+            "ضبط _isLoading إلى true وإظهار مؤشر التحميل",
+            "استدعاء adminProvider.loadDashboard() لتحميل الإحصائيات وقراءتها من adminProvider.stats",
+            "جلب قائمة النشاطات عبر adminProvider.getActivityLogs() وأخذ أول 5 عناصر فقط (take(5))",
+            "جلب جميع التعليقات عبر adminProvider.getAllComments() وحساب طول القائمة كإجمالي تعليقات",
+            "ملء _userCache لكل سجل نشاط عبر authProvider.getUserById(log.userId) لتحميل اسم المستخدم المرتبط",
+            "معالجة الأخطاء عبر debugPrint وضبط _isLoading إلى false عند الانتهاء"
+          ]
+        },
+        {
+          "type": "code",
+          "text": "await adminProvider.loadDashboard();\n_stats = adminProvider.stats;\nfinal allLogs = await adminProvider.getActivityLogs();\n_recentLogs = allLogs.take(5).toList();"
+        }
+      ]
+    },
+    {
+      "heading": "واجهة البناء الرئيسية (build)",
+      "items": [
+        {
+          "type": "bullet",
+          "text": "تغليف كامل الواجهة داخل Directionality مع textDirection: TextDirection.rtl لتوجيه المحتوى من اليمين لليسار"
+        },
+        {
+          "type": "bullet",
+          "text": "Scaffold بخلفية رمادية فاتحة (0xFFF5F5F5) وشريط تطبيق أخضر بعنوان «لوحة التحكم»"
+        },
+        {
+          "type": "bullet",
+          "text": "عند التحميل يعرض CircularProgressIndicator أخضر في المنتصف"
+        },
+        {
+          "type": "bullet",
+          "text": "بعد التحميل يعرض RefreshIndicator مع ListView مكوّن من: بطاقة الترحيب، شبكة الإحصائيات، الأزرار السريعة، قسم آخر النشاطات"
+        }
+      ]
+    },
+    {
+      "heading": "بطاقة الترحيب (_buildWelcomeCard)",
+      "items": [
+        {
+          "type": "p",
+          "text": "بطاقة بتدرج لوني أخضر (من primaryGreen إلى #1B5E20) مع ظل خفيف، تعرض صورة رمزية (Avatar) بأيقونة admin_panel_settings، ورسالة ترحيب «مرحباً {اسم المدير}» مع وصف «إدارة تطبيق دار المأكولات». اسم المدير يجلب من AuthProvider.currentUser عبر context.read."
+        },
+        {
+          "type": "code",
+          "text": "final admin = context.read<AuthProvider>().currentUser;\nText('مرحباً ${admin?.name ?? 'المدير'}')"
+        }
+      ]
+    },
+    {
+      "heading": "شبكة الإحصائيات (_buildStatsGrid)",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعرض أربع بطاقات إحصائية في شبكة GridView.count بعدد أعمدة يتكيف حسب المقاس (عمودان على المحمول عبر Responsive.gridCrossAxisCount). كل بطاقة تحمل عنواناً ورقماً ولوناً وأيقونة مميزة. الإحصائيات الثلاث (المستخدمين، الوصفات، الزيارات) تُقرأ من خريطة _stats عبر المفاتيح totalUsers وtotalRecipes وtotalVisits، بينما عدد التعليقات يُقرأ من المتغير المحلي _totalComments."
+        },
+        {
+          "type": "table",
+          "header": ["البطاقة", "القيمة", "الأيقونة", "اللون"],
+          "rows": [
+            ["إجمالي المستخدمين", "_stats['totalUsers']", "Icons.people", "primaryGreen"],
+            ["إجمالي الوصفات", "_stats['totalRecipes']", "Icons.restaurant_menu", "#FF8F00"],
+            ["إجمالي التعليقات", "_totalComments", "Icons.comment", "#1565C0"],
+            ["إجمالي الزيارات", "_stats['totalVisits']", "Icons.visibility", "#6A1B9A"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "الأزرار السريعة (_buildQuickActions)",
+      "items": [
+        {
+          "type": "p",
+          "text": "قسم بعنوان «إدارة سريعة» يعرض ثماني بطاقات شبكية (GridView.builder بثلاثة أعمدة) تمثل الأقسام الإدارية. كل بطاقة تحتوي على أيقونة داخل دائرة ملونة ونص قصير، وعند النقر عليها يتم استدعاء _navigateToSection مع فهرس القسم. القائمة معرّفة كنماذج من كلاس _ActionItem الذي يحمل العنوان والأيقونة واللون."
+        },
+        {
+          "type": "table",
+          "header": ["الفهرس", "العنوان", "الشاشة الوجهة"],
+          "rows": [
+            ["0", "إدارة المستخدمين", "ManageUsersScreen"],
+            ["1", "إدارة الوصفات", "ManageRecipesScreen"],
+            ["2", "إدارة التعليقات", "ManageCommentsScreen"],
+            ["3", "إدارة التصنيفات", "ManageCategoriesScreen"],
+            ["4", "سلة المحذوفات", "ManageTrashScreen"],
+            ["5", "سجل النشاطات", "ManageActivityLogScreen"],
+            ["6", "التقارير", "ManageReportsScreen"],
+            ["7", "إحصائيات الزيارات", "ManageVisitsScreen"]
+          ]
+        },
+        {
+          "type": "code",
+          "text": "void _navigateToSection(int index) {\n  final screens = [const ManageUsersScreen(), ...];\n  Navigator.push(context, MaterialPageRoute(builder: (_) => screens[index]));\n}"
+        }
+      ]
+    },
+    {
+      "heading": "قسم آخر النشاطات (_buildRecentActivitySection)",
+      "items": [
+        {
+          "type": "p",
+          "text": "قسم بعنوان «آخر النشاطات» مع زر «عرض الكل» يتنقل إلى ManageActivityLogScreen. يعرض آخر 5 سجلات نشاط. في حال عدم وجود نشاطات يعرض بطاقة بيضاء بنص «لا توجد نشاطات». خلاف ذلك يعرض قائمة ببطاقات النشاطات."
+        },
+        {
+          "type": "p",
+          "text": "بطاقة النشاط (_buildActivityItem) تُبنى من بيانات ActivityLogModel: تعرض أيقونة ولوناً محددين بناءً على نوع الإجراء عبر الدالتين _getActionColor و _getActionIcon، ونص التوضيح (log.details أو log.actionLabel)، واسم المستخدم المرتبط من _userCache مع التاريخ بصيغة يوم/شهر/سنة."
+        },
+        {
+          "type": "code",
+          "text": "final color = _getActionColor(log.action);\nfinal icon = _getActionIcon(log.action);"
+        }
+      ]
+    },
+    {
+      "heading": "خرائط الألوان والأيقونات للإجراءات",
+      "items": [
+        {
+          "type": "p",
+          "text": "الدالة _getActionColor ترجع لوناً مناسباً لكل نوع إجراء (مثل login بالأخضر، delete_recipe بالأحمر، like_recipe بالأحمر الفاتح، and follow بالبنفسجي)، بينما _getActionIcon ترجع الأيقونة المناسبة لكل إجراء (مثل Icons.login، Icons.favorite، Icons.flag وغيرها). هذه الحزم تُستخدم لتمييز بطاقات النشاطات بصرياً."
+        },
+        {
+          "type": "code",
+          "text": "case 'delete_recipe':\n  return AppTheme.error;\ncase 'like_recipe':\n  return Colors.red;"
+        }
+      ]
+    },
+    {
+      "heading": "القائمة الجانبية (Drawer)",
+      "items": [
+        {
+          "type": "p",
+          "text": "قائمة Drawer موجهة RTL تحتوي على رأس بتدرج أخضر مع أيقونة admin_panel_settings واسم لوحة التحكم واسم المدير، تليها عناصر التنقل عبر _buildDrawerItem: إدارة المستخدمين، الوصفات، التعليقات، التصنيفات (مفصولة بخط Divider)، ثم سلة المحذوفات، سجل النشاطات، التقارير، إحصائيات الزيارات (مفصولة بخط Divider)، وأخيراً عنصر «تسجيل الخروج» الذي يستدعي authProvider.logout() ثم يعيد التنقل إلى أول مسار في Navigator."
+        },
+        {
+          "type": "code",
+          "text": "await context.read<AuthProvider>().logout();\nNavigator.of(context).popUntil((route) => route.isFirst);"
+        }
+      ]
+    },
+    {
+      "heading": "كلاس _ActionItem المساعد",
+      "items": [
+        {
+          "type": "p",
+          "text": "كلاس خاص بالملف (private) يُستخدم لتمثيل عنصر إجراء سريع، يحمل ثلاثة حقول: العنوان (title) للنص، والأيقونة (icon) من IconData، واللون (color) من Color. يتم إنشاؤه عبر مُنشئ بسيط يأخذ المعاملات الثلاثة بالترتيب."
+        }
+      ]
+    }
+  ],
+  "conclusion": "تلخص الشاشة جميع بيانات المنصة في واجهة واحدة سهلة الاستخدام، وتجمع بين عرض الإحصائيات الكمية (المستخدمين، الوصفات، التعليقات، الزيارات) وتقديم وسائل تنقل سريعة (بطاقات وأدراج جانبية) إلى جميع أقسام الإدارة، مع عرض محدّث لآخر النشاطات. تعتمد بشكل أساسي على AdminProvider لجلب الإحصائيات وسجل النشاطات، وعلى AuthProvider لبيانات المدير والمستخدمين المرتبطين بالنشاطات. تدعم الشاشة التحديث اليدوي وسحب الشاشة للأسفل، وهي مصممة بالتوجيه العربي RTL مع ألوان منسجمة عبر AppTheme."
+}

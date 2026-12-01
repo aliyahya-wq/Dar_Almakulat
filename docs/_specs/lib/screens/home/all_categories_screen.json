@@ -1,0 +1,126 @@
+{
+  "file_path": "lib/screens/home/all_categories_screen.dart",
+  "title": "شاشة كل التصنيفات (AllCategoriesScreen) - منصة مشاركة الوصفات المنزلية",
+  "lines": 178,
+  "summary": "شاشة تعرض كل تصنيفات الوصفات في شبكة من البطاقات الملونة بثنائيات أعمدة، لكل بطاقة أيقونة مميزة وعدد الوصفات فيها، مع حالة فراغ عند عدم وجود أي تصنيف، وتنقل عند النقر إلى شاشة التصنيف المفرد (CategoryScreen) مع تمرير معرّف التصنيف.",
+  "sections": [
+    {
+      "heading": "نظرة عامة على الملف",
+      "items": [
+        {
+          "type": "p",
+          "text": "يعرّف AllCategoriesScreen وهي StatefulWidget وحالة _AllCategoriesScreenState خفيفة لا تحتفظ بحقول قابلة للكتابة؛ الحالة الوحيدة القابلة للقراءة هي getter _categories الذي يقرأ قائمة التصنيفات مباشرة من RecipeProvider. تتضمن كثافة معالجة في دوالتين مساعدتين: _getCategoryIcon لترجمة أسماء أيقونات التصنيف إلى IconData، و _getCategoryColor لتدوير ألوان محددة مسبقاً لكل بطاقة."
+        },
+        {
+          "type": "table",
+          "header": ["التصنيف", "التفاصيل"],
+          "rows": [
+            ["المكوّنات", "AllCategoriesScreen (StatefulWidget), _AllCategoriesScreenState (State)"],
+            ["عدد الأسطر", "178 سطراً"],
+            ["بيانات الشبكة", "categories من RecipeProvider + عدد الوصفات المفلترة محلياً"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "الاستيرادات (Imports)",
+      "items": [
+        {
+          "type": "code",
+          "text": "import 'package:flutter/material.dart';\nimport 'package:provider/provider.dart';\nimport '../../config/routes.dart';\nimport '../../config/theme.dart';\nimport '../../models/category.dart';\nimport '../../providers/recipe_provider.dart';"
+        },
+        {
+          "type": "p",
+          "text": "الاستيرادات هنا أخف من شاشات الواجهة الأخرى: لا تحتاج recipe_card ولا empty_state_widget ولا responsive، لأنها تعتمد على شبكة مصممة يدوياً بثنائيات أعمدة ثابتة."
+        }
+      ]
+    },
+    {
+      "heading": "الحالة وقراءة التصنيفات",
+      "items": [
+        {
+          "type": "code",
+          "text": "List<CategoryModel> get _categories => context.read<RecipeProvider>().categories;"
+        },
+        {
+          "type": "p",
+          "text": "يقرأ الـ getter القائمة الحية من Provider مع كل إعادة بناء، ولهذا أي تحديث خارجي يصل للـ Provider يظهر تلقائياً عند إعادة بناء الشاشة."
+        }
+      ]
+    },
+    {
+      "heading": "ترجمة الأيقونات (_getCategoryIcon)",
+      "items": [
+        {
+          "type": "p",
+          "text": "دالة تحويل من اسم أيقونة نصي (iconName) لقيمة IconData عبر switch: main_dish → Icons.restaurant، dessert → Icons.cake، appetizer → Icons.tapas، soup → Icons.soup_kitchen، drink → Icons.local_cafe، salad → Icons.eco، مع أيقونة احتياطية عامة Icons.restaurant_menu لأي اسم آخر."
+        },
+        {
+          "type": "code",
+          "text": "case 'main_dish': return Icons.restaurant;\ncase 'dessert': return Icons.cake;\ncase 'appetizer': return Icons.tapas;\ncase 'soup': return Icons.soup_kitchen;\ncase 'drink': return Icons.local_cafe;\ncase 'salad': return Icons.eco;\ndefault: return Icons.restaurant_menu;"
+        }
+      ]
+    },
+    {
+      "heading": "توليد الألوان (_getCategoryColor)",
+      "items": [
+        {
+          "type": "p",
+          "text": "دالة تأخذ فهرس البطاقة وتعيد لوناً من مصفوفة ثابتة من 8 ألوان (الأخضر الأساسي، البرتقالي الثانوي، و6 ألوان مخصصة Indigo, Red, Teal, Purple, Blue, Green) عبر المعامل الحسابي index % colors.length لتدوير الألوان عند تجاوز عدد التصنيفات الثمانية."
+        },
+        {
+          "type": "code",
+          "text": "const colors = [\n  AppTheme.primaryGreen, AppTheme.secondaryOrange,\n  Color(0xFF5C6BC0), Color(0xFFEF5350),\n  Color(0xFF26A69A), Color(0xFFAB47BC),\n  Color(0xFF42A5F5), Color(0xFF66BB6A),\n];\nreturn colors[index % colors.length];"
+        }
+      ]
+    },
+    {
+      "heading": "الهيكل العام (build)",
+      "items": [
+        {
+          "type": "p",
+          "text": "بنية مشابهة للشاشات الأخرى: Directionality RTL يحوي Scaffold بشريط تطبيق أخضر AppTheme.primaryGreen وعنوان «التصنيفات» بخط Cairo والوزن w700، مع زر رجوع Icons.arrow_forward_ios ينفذ Navigator.pop. أما body فيتفرع: إن كانت _categories فارغة تُعرض حالة الفراغ المخصصة أعلى الوسط (أيقونة category_outlined حمراء رمادية 80 بكسل، وعنوان «لا توجد تصنيفات»، وسطر «لم يتم إضافة أي تصنيفات بعد»)، وإلا تُعرض _buildCategoriesGrid."
+        },
+        {
+          "type": "code",
+          "text": "body: _categories.isEmpty\n    ? Center(child: Column(... 'لا توجد تصنيفات' ...))\n    : _buildCategoriesGrid()"
+        }
+      ]
+    },
+    {
+      "heading": "شبكة التصنيفات (_buildCategoriesGrid)",
+      "items": [
+        {
+          "type": "p",
+          "text": "GridView.builder داخل حشوة 12 بكسل، بشبكة ثنائية الأعمدة (crossAxisCount: 2) ونسبة أبعاد 1.1 وتباعد 12 بكسل بين الخلايا. كل بطاقة: GestureDetector عند النقر يدفع المسار AppRoutes.category مع arguments {'categoryId': cat.id} إلى شاشة CategoryScreen؛ وعندئذٍ Container أبيض بحواف نصف قطر 16 وظل ملون لون البطاقة بشفافية 0.15، وتحوي: دائرة صغيرة 56 بكسل بلون البطاقة بشفافية 0.1 تحتضن أيقونة التصنيف بلونها الكامل، ثم اسم التصنيف بخط Cairo ووزن w700، ثم نص «'$recipeCount وصفة'» باللون الثانوي."
+        },
+        {
+          "type": "code",
+          "text": "final recipeCount =\n    context.read<RecipeProvider>().recipes.where((r) => r.categoryId == cat.id).length;"
+        }
+      ]
+    },
+    {
+      "heading": "ملاحظات السلوك",
+      "items": [
+        {
+          "type": "bullet",
+          "text": "لا يوجد تحميل غير متزامن ولا Shimmer ولا RefreshIndicator؛ كل شيء قراءة متزامنة من Provider."
+        },
+        {
+          "type": "bullet",
+          "text": "عدد الوصفات يُحسب على كل بطاقة بالفحص الخطي لقائمة الوصفات حسب categoryId، وهو مقبول لوجود البيانات في الذاكرة لكنه غير مثالي عند كبر الحجم."
+        },
+        {
+          "type": "bullet",
+          "text": "لا معالجة أخطاء صريحة؛ غياب البيانات يُعرض كحالة فراغ وسط الشاشة."
+        },
+        {
+          "type": "bullet",
+          "text": "تُرسل معرّف التصنيف cat.id عبر arguments وليس كائن التصنيف كاملاً، بما يحقق عزل الحالة بين الشاشتين."
+        }
+      ]
+    }
+  ],
+  "conclusion": "محطة عرض شاملة لكل أصناف المنصة: شبكة ملونة ثنائية الأعمدة تُجمّل كل تصنيف بأيقونة دلالية ولون دوراني وعدد وصفات محسوب لحظياً، وتوفر تنقلاً مباشراً لشاشة التصنيف المفرد، مع حالة فراغ تعليمية أولية، وقيمة مضافة بسيطة على مستوى كل قائمة موضوعية من مخزن الوصفات المشترك."
+}

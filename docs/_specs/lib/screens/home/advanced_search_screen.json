@@ -1,0 +1,220 @@
+{
+  "file_path": "lib/screens/home/advanced_search_screen.dart",
+  "title": "شاشة البحث المتقدم (AdvancedSearchScreen)",
+  "lines": 1283,
+  "summary": "هذه الشاشة هي صفحة البحث المتقدم في منصة مشاركة الوصفات المنزلية، وتمكّن المستخدم من البحث النصي في عناوين الوصفات وأوصافها ومكوناتها مع مجموعة فلاتر تفصيلية: نطاق زمن الطبخ، عدد الأشخاص، مستوى الصعوبة، البلد، نوع الطبق، والتصنيف، بالإضافة إلى خيارات فرز للأحدث والأعلى تقييماً والأكثر زيارة والأقصر وقتاً. تُحسب النتائج في الذاكرة من قائمة RecipeProvider.recipes، وتُعرض النتائج في شبكة GridView من بطاقات RecipeCard، مع حالة افتراضية قبل البحث تعرض اقتراحات كلمات بحث ووصفات الأكثر زيارة، وحالة فارغة عند عدم وجود نتائج، ويتنقل النقر على أي نتيجة إلى شاشة تفاصيل الوصفة.",
+  "sections": [
+    {
+      "heading": "الاستيرادات والتمهيد",
+      "items": [
+        {
+          "type": "p",
+          "text": "الملف يستورد flutter/material و package:provider/provider لتغذية المزوّدات، وtheme.dart للثيم، وroutes.dart للمسارات (recipeDetail وuserProfile وغيرها)، وrecipe.dart وcategory.dart للنماذج، وrecipe_provider.dart للحصول على recipes وcategories، وresponsive.dart لعدد أعمدة الشبكة، وrecipe_card.dart لعرض بطاقات النتائج."
+        },
+        {
+          "type": "code",
+          "text": "enum SortOption { newest, highestRated, mostVisited, shortestTime }"
+        },
+        {
+          "type": "p",
+          "text": "يُعرَّف تعداد SortOption بقيم أربع: الأحدث، الأعلى تقييماً، الأكثر زيارة، والأقصر وقتاً. ثم صف AdvancedSearchScreen هو StatefulWidget يستقبل وسيطاً اختيارياً initialQuery يملأ حقل البحث ويشغّل بحثاً تلقائياً عند فتح الشاشة من مسار الوصفات الرئيسي أو من روابط الوصول السريع."
+        }
+      ]
+    },
+    {
+      "heading": "حالة البحث والفلاتر الكاملة",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الحقل", "النوع", "الوصف"],
+          "rows": [
+            ["_searchController", "TextEditingController", "حقل نص البحث الرئيسي"],
+            ["_focusNode", "FocusNode", "التحكم بتركيز حقل البحث"],
+            ["_results", "List<RecipeModel>", "قائمة نتائج البحث المحسوبة"],
+            ["_hasSearched", "bool", "هل تم تنفيذ بحث بعد أم نعرض الاقتراحات الابتدائية"],
+            ["_filtersExpanded", "bool", "هل لوحة الفلاتر المتقدمة مفتوحة"],
+            ["_cookingTimeRange", "RangeValues", "نطاق زمن الطبخ بين 0 و 240 دقيقة"],
+            ["_selectedServings", "int?", "عدد الأشخاص المختار (null للكل)"],
+            ["_selectedDifficulty", "String?", "مستوى الصعوبة (سهل/متوسط/صعب)"],
+            ["_selectedCountry", "String?", "البلد من قائمة 16 دولة عربية"],
+            ["_selectedDishType", "String?", "نوع الطبق من 7 أنواع"],
+            ["_selectedCategoryId", "String?", "معرّف التصنيف من RecipeProvider.categories"],
+            ["_sortOption", "SortOption", "خيار الفرز الافتراضي newest"],
+            ["_countries", "List<String>", "البلدان: السعودية، مصر، الأردن، المغرب، لبنان، العراق، الكويت، الإمارات، فلسطين، سوريا، تونس، الجزائر، اليمن، البحرين، عمان، قطر"],
+            ["_difficulties", "List<String>", "سهل، متوسط، صعب"],
+            ["_dishTypes", "List<String>", "رئيسي، مقبلات، حلويات، سلط، شوربات، مشروبات، وجبات خفيفة"],
+            ["_categories", "List<CategoryModel>", "قائمة التصنيفات من المزوّد"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "في initState تُنقل تصنيفات RecipeProvider.categories إلى الحقل _categories، وإن وُجد initialQuery غير فارغ يُسند إلى حقل البحث وتُنفَّذ _performSearch بعد انتهاء الإطار عبر addPostFrameCallback. dispose يحرر حقل النص وFocusNode."
+        }
+      ]
+    },
+    {
+      "heading": "الحسابات المساعدة للفلاتر",
+      "items": [
+        {
+          "type": "p",
+          "text": "الخاصية _hasActiveFilters ترجع true إذا كان أي فلاتر مفعّلة: بداية نطاق الوقت أكبر من 0 أو نهايته أقل من 240، أو اختيار عدد أشخاص، أو صعوبة، أو بلد، أو نوع طبق، أو تصنيف. أما _activeFilterCount فيحسب عدد هذه الفلاتر النشطة ليُعرض داخل شارة رقمية برتقالية في زر الفلاتر، ويتجاهل _sortOption لكونه ترتيباً لا فلتراً."
+        }
+      ]
+    },
+    {
+      "heading": "منطق الحساب _performSearch",
+      "items": [
+        {
+          "type": "p",
+          "text": "الطريقة تعمل على النسخة الكاملة من RecipeProvider.recipes وتطبق الفلاتر بالتتابع على نفس القائمة. تبدء بتحويل النص إلى أحرف صغيرة trim+toLowerCase، وإن لم يكن فارغاً تصفّي الوصفات التي يظهر فيها النص في العنوان أو الوصف أو أي عنصر من قائمة المكونات. ثم يلي ذلك تصفية نطاق وقت الطبخ، ثم عدد الأشخاص، ثم الصعوبة، ثم البلد، ثم نوع الطبق، ثم التصنيف."
+        },
+        {
+          "type": "code",
+          "text": "final query = _searchController.text.trim().toLowerCase();\nallRecipes = allRecipes.where((r) {\n  final matchTitle = r.title.toLowerCase().contains(query);\n  final matchDesc = r.description.toLowerCase().contains(query);\n  final matchIngredients =\n      r.ingredients.any((i) => i.toLowerCase().contains(query));\n  return matchTitle || matchDesc || matchIngredients;\n}).toList();"
+        },
+        {
+          "type": "table",
+          "header": ["الفيلتر", "الشرط المطبَّق على RecipeModel"],
+          "rows": [
+            ["النص", "title/description/ingredients تحتوي على الاستعلام"],
+            ["وقت الطبخ", "cookingTime بين start و end (تقريب للأعداد الصحيحة)"],
+            ["عدد الأشخاص", "servings == _selectedServings"],
+            ["الصعوبة", "difficulty == _selectedDifficulty"],
+            ["البلد", "country == _selectedCountry"],
+            ["نوع الطبق", "dishType == _selectedDishType"],
+            ["التصنيف", "categoryId == _selectedCategoryId"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "بعد التصفية يُطبَّق الفرز عبر switch على _sortOption: newest يرتب تنازلياً حسب createdAt، وhighestRated حسب averageRating، وmostVisited حسب visitCount، وshortestTime تصاعدياً حسب cookingTime. أخيراً تُسند النتائج في setState وتُرفع _hasSearched إلى true. كل تغيير في الفلاتر يعيد استدعاء _performSearch فوراً مما يجعل النتائج تتفاعل لحظياً."
+        },
+        {
+          "type": "code",
+          "text": "switch (_sortOption) {\n  case SortOption.newest:\n    allRecipes.sort((a, b) => b.createdAt.compareTo(a.createdAt));\n  case SortOption.highestRated:\n    allRecipes.sort((a, b) => b.averageRating.compareTo(a.averageRating));\n  case SortOption.mostVisited:\n    allRecipes.sort((a, b) => b.visitCount.compareTo(a.visitCount));\n  case SortOption.shortestTime:\n    allRecipes.sort((a, b) => a.cookingTime.compareTo(b.cookingTime));\n}"
+        }
+      ]
+    },
+    {
+      "heading": "إعادة الضبط _clearAllFilters",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعيد كل الفلاتر إلى القيم الافتراضية: نطاق وقت (0، 240)، عدد الأشخاص null، الصعوبة null، البلد null، نوع الطبق null، التصنيف null، والفرز newest، ثم تستدعي _performSearch لإنعاش النتائج. تُستدعى من زر مسح الفلاتر في شريط التطبيق ومن زر مسح جميع الفلاتر في الحالة الفارغة، كما تظهر في الحالة الفارغة فقط عندما يوجد فلاتر نشطة."
+        }
+      ]
+    },
+    {
+      "heading": "دوال تسمية الأيقونات",
+      "items": [
+        {
+          "type": "p",
+          "text": "_sortOptionLabel يترجم كل قيمة من SortOption إلى نص عربي (الأحدث، الأعلى تقييماً، الأكثر زيارة، الأقصر وقتاً) و_sortOptionIcon يوفر الأيقونة المصاحبة: access_time_rounded للأحدث، star_rounded للأعلى تقييماً، visibility_rounded للأكثر زيارة، وtimer_rounded للأقصر وقتاً."
+        }
+      ]
+    },
+    {
+      "heading": "هيكل الواجهة في build",
+      "items": [
+        {
+          "type": "p",
+          "text": "الشاشة ملفوفة بـ Directionality باتجاه RTL داخل Scaffold بخلفية AppTheme.backgroundLight، وتتكون من AppBar لون بني 0xFF4A3B2A بعنوان البحث المتقدم وزر رجوع بأيقونة arrow_forward_ios (لأن الاتجاه RTL والسهم يشير للخلف)، وزر مسح الفلاتر في الأفعال إن وُجدت فلاتر نشطة. ثم عمود Body من: شريط البحث، شريط الفرز، ومحتوى موسّع يختار بين النتائج أو الحالة الفارغة أو الاقتراحات الابتدائية حسب _hasSearched."
+        }
+      ]
+    },
+    {
+      "heading": "شريط البحث",
+      "items": [
+        {
+          "type": "p",
+          "text": "_buildSearchBar يعرض TextField بحافز ابحث بالاسم أو المكونات... وأيقونة بحث برتقالية في البداية وزر مسح (clear) يظهر فقط عندما يوجد نص، مع حد دانة بيضاء وحدود برتقالية دائرية 16 تزداد سماكة عند التركيز. الخاصية onChanged تستدعي _performSearch عند كل حرف، وتحته مباشرة يوجد زر الفلاتر المتقدمة."
+        }
+      ]
+    },
+    {
+      "heading": "زر الفلاتر المتقدمة",
+      "items": [
+        {
+          "type": "p",
+          "text": "_buildFilterToggle زر عبر GestureDetector يقلب _filtersExpanded بين الفتح والإغلاق، ويستخدم AnimatedContainer بانتقال 300ms يغيّر الخلفية والحدود حسب وجود فلاتر نشطة (برتقالي شفاف مع حد برتقالي عند النشاط، أبيض عند الخمول)، ويعرض أيقونة tune ورقم _activeFilterCount في شارة برتقالية دائرية، وسهم AnimatedRotation يدور 0.5 لفة عند الفتح."
+        },
+        {
+          "type": "p",
+          "text": "لوحة الفلاتر نفسها تُحزَّم بـ AnimatedCrossFade بين SizedBox فارغ والمحتوى الكامل _buildFiltersContent، بحيث تظهر بسلاسة 300ms ولا تستهلك مساحة عند الإغلاق."
+        }
+      ]
+    },
+    {
+      "heading": "مكوّنات شاشة الفلاتر (Filter UI)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الفيلتر", "العنوان", "نوع التحكم", "سلوك التفاعل"],
+          "rows": [
+            ["وقت الطبخ", "وقت الطبخ (دقيقة)", "RangeSlider", "نطاق منزلق 0 إلى 240 بقسمة 24 وعرض التسميات، يعيد البحث فور كل حركة مع نصي البداية والنهاية بالدقائق"],
+            ["عدد الأشخاص", "عدد الأشخاص", "DropdownButton", "قائمة منحدرة تعرض الكل ثم 1 إلى 12 شخصاً مع صياغة عربية صحيحة (شخص/أشخاص)، تعيد البحث فوراً"],
+            ["مستوى الصعوبة", "مستوى الصعوبة", "Chips أنماط GestureDetector", "ثلاث رقائق صغيرة بأيقونة ولون من AppTheme.getDifficultyColor، النقر يختارها أو يلغيها (null) ويعيد البحث فوراً"],
+            ["البلد", "البلد", "DropdownButton", "قائمة بالكل ثم 16 دولة عربية، تعيد البحث فوراً"],
+            ["نوع الطبق", "نوع الطبق", "Chips أنماط GestureDetector", "7 أنواع طبق بأيقونة restaurant، الاختيار بلون زيتوني أو الإلغاء، يعيد البحث فوراً"],
+            ["التصنيف", "التصنيف", "DropdownButton", "قائمة بالكل ثم تصنيفات RecipeProvider.categories بمعرّفها، تعيد البحث فوراً"],
+            ["زر التطبيق", "تطبيق الفلاتر", "ElevatedButton", "يعيد تنفيذ البحث ويطوي لوحة الفلاتر عبر _filtersExpanded=false"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "كل فيلتر يبدأ بعنوان عبر _buildSectionTitle الذي يجمع أيقونة بلون الزيتون ونصاً عريضاً 14. الفلاتر النصية الاختيارية (العدد، البلاد، التصنيف) تلبس إطاراً يتلون حدوده البرتقالي عند وجود اختيار فعلي. بينما الفلاتر اليُفضَّل فيها الرقائق (الصعوبة ونوع الطبق) تستخدم AnimatedContainer بانتقال 200ms مع لون الخلفية والحد المتغيّر حسب الحالة المختارة."
+        }
+      ]
+    },
+    {
+      "heading": "شريط الفرز",
+      "items": [
+        {
+          "type": "p",
+          "text": "_buildSortBar يعرض عنوان ترتيب حسب: متبوعاً بشريط أفقي قابل للتمرير (SingleChildScrollView) مع reverse لهندسة RTL، وفيه رقائق خيارات الفرز الأربعة عبر AnimatedContainer، كل رقاقة تجمع الأيقونة والنص الناتج عن الدالةين المساعدتين، وبالنقر تختار الخيار وتبعث _performSearch فوراً. الخيار المحدد يظهر بخلفية برتقالية ونص أبيض."
+        }
+      ]
+    },
+    {
+      "heading": "شبكة النتائج _buildResults",
+      "items": [
+        {
+          "type": "p",
+          "text": "أعلى الشبكة صف يعرض العداد الناتج _results.length مع وسم نتيجة داخل شارة زيتونية، ثم _buildFiltersSection ضمن نفس الصف. وأسفله GridView.builder بمساحات padding (12، 8، 12، 24)، وعدد الأعمدة ونسبة الأبعاد من Responsive.gridCrossAxisCount وResponsive.gridChildAspectRatio (متنقّل 0.68 على الجوال)، وكل عنصر عبارة عن RecipeCard(recipe) والتي عند النقر عليها تفتح AppRoutes.recipeDetail مع recipeId داخل بطاقة الوصفة نفسها."
+        }
+      ]
+    },
+    {
+      "heading": "الحالة الابتدائية _buildInitialSuggestions",
+      "items": [
+        {
+          "type": "p",
+          "text": "قبل أول بحث يعرض ListView يحتوي: لوحة الفلاتر المتقدمة، ثم عنوان اقتراحات البحث مع رقائق كلمات مبددة (كبسة، كنافة، فلافل، سلط، شوربة، حلويات، معكرونة، فتوش)، نقر أي رقاقة يضع الكلمة في حقل البحث وينفذ _performSearch. ثم عنوان الأكثر زيارة يليه _buildPopularRecipes."
+        },
+        {
+          "type": "p",
+          "text": "_buildPopularRecipes يفرز نسخة من RecipeProvider.recipes تنازلياً حسب visitCount ويأخذ أول 4، ويعرضها كـ ListTile ببطاقات بيضاء وظلال، كل بطاقة فيها أيقونة trend بالبرتقالي، العنوان بسطر واحد مع وجهة مفقودة، والفرع الزمن بالدقائق والتقييم بنجمة، وأيقونة arrow_forward_ios في نهاية الصف، والنقر عليها ينتقل إلى تفاصيل الوصفة."
+        }
+      ]
+    },
+    {
+      "heading": "الحالة الفارغة _buildEmptyState",
+      "items": [
+        {
+          "type": "p",
+          "text": "عندما يكون البحث منفذاً لكن لا توجد نتائج تُعرض دائرة خلفية برتقالية شفافة تحوي أيقونة search_off كبيرة 64 مبعثرة اللون، مع عنوان لا توجد نتائج ورسالة جرّب تغيير الفلاتر أو كلمات البحث، وزر مسح جميع الفلاتر (OutlinedButton برتقالي) يظهر فقط عند وجود فلاتر نشطة ويستدعي _clearAllFilters."
+        }
+      ]
+    },
+    {
+      "heading": "القراءة من RecipeProvider",
+      "items": [
+        {
+          "type": "p",
+          "text": "الشاشة تستهلك بياناتها حصرياً عبر القراءة من RecipeProvider: recipes (قائمة البحث والتقديم والاقتراحات الشعبية والفرز) وcategories (قائمة تصنيفات القائمة المنحدرة)، دون أي عمليات كتابة. كل محتوى المصدر هو أحدث حالة المخزون محلياً أو المُحاكاة من Supabase حسب تنفيذ المزوّد، لأن الحساب يستقر في الذاكرة داخل _performSearch دون استدعاء أي خدمة شبكة إن لم يكن المزوّد قد جلبها مسبقاً."
+        }
+      ]
+    }
+  ],
+  "conclusion": "شاشة AdvancedSearchScreen تقدّم واجهة بحث شاملة قائمة على فلاتر مركبة تُطبق في الذاكرة فورياً على قائمة RecipeProvider.recipes: بحث نصي ثلاثي الحقول (عنوان/وصف/مكونات) مصحوباً بنطاق وقت زمني منزلق، وعدد أشخاص، ومستوى صعوبة، وبلد، ونوع طبق، وتصنيف، مع أربعة خيارات فرز. تنتظم الواجهة في طبقات متدرجة: شريط بحث دائم، زر فلاتر قابل للطي مع عدّاد للفلاتر النشطة، شريط فرز أفقي، وشبكة نتائج متجاوبة، مع حالات عرض ذكية (اقتراحات ابتدائية بالأكثر زيارة عند عدم البحث، وحالة فارغة قابلة للتنظيف عند صفر نتائج)، وتنتهي بانتقال القراءة إلى شاشة تفاصيل الوصفة عند النقر على أي بطاقة."
+}

@@ -1,0 +1,132 @@
+{
+  "file_path": "lib/providers/recipe_provider.dart",
+  "title": "مزوّد الوصفات RecipeProvider — إدارة الوصفات والتصنيفات والبحث والتعليقات",
+  "lines": 268,
+  "summary": "يُعرّف هذا الملف RecipeProvider وهو ChangeNotifier يتولّى تخزين قوائم الوصفات _recipes وقوائم التصنيفات _categories في الذاكرة، وإدارة حالة البحث والفلترة عبر _searchQuery و _selectedCategoryId، وتنفيذ عمليات الإضافة والحذف والتحديث والإعجاب والتعليقات والردود والتقييم ورفع الصور وعدّاد الزيارات، مع تمييز حالات التحميل والخطأ، وكل ذلك عبر استدعاءات غير متزامنة لخدمة SupabaseService ثم إعلام الشاشات المستهلكة بواسطة notifyListeners.",
+  "sections": [
+    {
+      "heading": "مقدمة ودور المزوّد في نمط Provider",
+      "items": [
+        {"type": "p", "text": "RecipeProvider يُنشأ في main.dart عبر ChangeNotifierProvider(create: (_) => RecipeProvider()..init())، أي أنه يُحمّل البيانات فورًا عند إقلاع التطبيق، وتستهلكه شاشات عديدة مثل home_screen، وrecipe_detail_screen، وsearch_screen، وcategory_screen، وall_categories_screen، وadd_recipe_screen، وedit_recipe_screen، وmy_recipes_screen، وprofile_screen، وmeal_planner_screen، وadvanced_search_screen، وrecipe_collections_screen، إضافة إلى المكوّنين recipe_card وchef_card."},
+        {"type": "h", "text": "المساعد _logId"},
+        {"type": "code", "text": "String _logId() {\n  final now = DateTime.now().microsecondsSinceEpoch;\n  final rand = Random().nextInt(99999);\n  return '${now}_$rand';\n}"},
+        {"type": "p", "text": "دالة مستقلة لتوليد معرف فريد للسجلات، تعتمد على الطابع الزمني بالميكروثانية زائد رقم عشوائي، وتُستخدم عند إنشاء ActivityLogModel لكل عملية (إضافة/تعديل/إعجاب/تعليق)."}
+      ]
+    },
+    {
+      "heading": "حقول الحالة (State Fields) والملاحظات (Getters)",
+      "items": [
+        {"type": "table", "header": ["الحقل/الخاصية", "النوع", "الغرض"], "rows": [
+          ["_recipes", "List<RecipeModel>", "قائمة الوصفات المحمّلة في الذاكرة (النسخة الموثوقة للتطبيق)."],
+          ["recipes", "List<RecipeModel>", "ملاحظ لإرجاع القائمة كاملة."],
+          ["_categories", "List<CategoryModel>", "قائمة التصنيفات المتاحة."],
+          ["categories", "List<CategoryModel>", "ملاحظ لإرجاع التصنيفات."],
+          ["_searchQuery", "String", "نص البحث النشط حاليًا."],
+          ["searchQuery", "String", "ملاحظ لإرجاع نص البحث."],
+          ["_selectedCategoryId", "String?", "معرّف التصنيف المحدد للفلترة."],
+          ["selectedCategoryId", "String?", "ملاحظ لإرجاع معرّف التصنيف المحدد."],
+          ["_isLoading", "bool", "علم حالة التحميل أثناء جلب البيانات."],
+          ["isLoading", "bool", "ملاحظ حالة التحميل."],
+          ["_errorMessage", "String?", "نص الخطأ الأخير بعد تنظيفه من بادئة 'Exception: '."],
+          ["errorMessage", "String?", "ملاحظ لإرجاع رسالة الخطأ."]
+        ]}
+      ]
+    },
+    {
+      "heading": "خاصية الفلترة المحسوبة filteredRecipes",
+      "items": [
+        {"type": "code", "text": "List<RecipeModel> get filteredRecipes {\n  if (_searchQuery.isNotEmpty) {\n    return _recipes.where((r) {\n      final q = _searchQuery.toLowerCase();\n      return r.title.toLowerCase().contains(q) ||\n          r.description.toLowerCase().contains(q) ||\n          r.ingredients.any((i) => i.toLowerCase().contains(q));\n    }).toList();\n  } else if (_selectedCategoryId != null) {\n    return _recipes.where((r) => r.categoryId == _selectedCategoryId).toList();\n  }\n  return _recipes;\n}"},
+        {"type": "p", "text": "ملاحظ محسوب يُركّب الفلترة: إذا وُجد نص بحث يبحث في العنوان والوصف والمكوّنات (بمطابقة غير حساسة لحالة الأحرف)، وإلا إذا كان هناك تصنيف محدد يفلتر حسب categoryId، وإلا يُعيد كل الوصفات."},
+        {"type": "note", "title": "ملاحظة سلوكية", "text": "هذه الفلترة تتم محليًا في الذاكرة على نسخة القائمة، بينما searchRecipes() تُعتمد في بعض الشاشات للبحث عبر الخدمة في قاعدة البيانات."}
+      ]
+    },
+    {
+      "heading": "التهيئة init وclearError وتحديث الحالة",
+      "items": [
+        {"type": "num", "items": [
+          "clearError(): تُصفّر _errorMessage وتُخطر، وتُستخدم قبل كل عملية تحميل لمسح الأخطاء السابقة.",
+          "init(): تضبط _isLoading = true وتُخطر، ثم تجلب _recipes عبر SupabaseService.getRecipes() و_categories عبر getAllCategories() بالتوازي، وعند الفشل تخزّن الخطأ بعد استبدال بادئة 'Exception: ' وتطبعه عبر debugPrint برسالة 'خطأ في تحميل البيانات'، ثم تنهي التحميل وتُخطر.",
+          "refresh(): مجرّد إعادة استدعاء init() لتحديث كل البيانات من جديد (تُستخدم مثلاً في شاشة شريط التبويب عند السحب للتحديث)."
+        ]}
+      ]
+    },
+    {
+      "heading": "أدوات البحث والفلترة التفاعلية",
+      "items": [
+        {"type": "bullet", "text": "setSearchQuery(String query): تعيّن _searchQuery وتُخطر فورًا؛ تُستخدم في شريط البحث لإعادة تصفية القائمة لحظيًا."},
+        {"type": "bullet", "text": "setSelectedCategory(String? categoryId): تعيّن التصنيف المحدد وتُخطر؛ تُستخدم في home_screen وcategory_screen."},
+        {"type": "bullet", "text": "clearFilters(): تُفرّغ نص البحث والتصنيف وتُخطر."},
+        {"type": "bullet", "text": "getRecipeById(id): طلب مباشر من الخدمة لجلب وصفة واحدة (يُستخدم في recipe_detail_screen)."},
+        {"type": "bullet", "text": "getRecipesByChef(chefId, {onlyApproved = true}): يجلب وصفات طاهٍ معين مع إمكانية تضمين غير المعتمَدة عند الحاجة (يُستخدم في profile_screen وmy_recipes_screen وuser_profile_screen)."},
+        {"type": "bullet", "text": "searchRecipes(query): يُفوّض البحث للخدمة ويُعيد النتائج (يُستخدم في home_screen وsearch_screen)."}
+      ]
+    },
+    {
+      "heading": "عمليات الوصفات (إضافة/تحديث/حذف)",
+      "items": [
+        {"type": "p", "text": "addRecipe(RecipeModel recipe): تستدعي SupabaseService.addRecipe ثم تُدرج النتيجة في بداية _recipes (index 0) لعرض الوصفة الأحدث أولاً، وتُسجّل حدث add_recipe مع وصف 'إضافة وصفة: title'، ثم تُخطر وتُعيد الوصفة المخزّنة في القاعدة."},
+        {"type": "p", "text": "updateRecipe(RecipeModel recipe): تستدعي الخدمة ثم تستبدل الوصفة في موضعها الصحيح عبر indexWhere، وتُسجّل حدث edit_recipe، وتُخطر."},
+        {"type": "p", "text": "deleteRecipe(String id): تستدعي الخدمة، وإذا نجح الحذف تزيل الوصفة من _recipes بـ removeWhere ثم تُخطر وتُعيد النتيجة boolean."},
+        {"type": "note", "title": "ملاحظة", "text": "الإدراج والتحديث والحذف تُطبَّق على النسخة المحلية فور نجاح استدعاء الخدمة، ممّا يضمن اتساق الذاكرة مع قاعدة البيانات."}
+      ]
+    },
+    {
+      "heading": "الإعجابات والتقييم وعدّاد الزيارات",
+      "items": [
+        {"type": "num", "items": [
+          "likeRecipe(recipeId, userId): تستدعي SupabaseService.likeRecipe، ثم تضيف userId إلى likedByUserIds الخاص بالوصفة محليًا إذا لم يكن موجودًا، وتُسجّل حدث like_recipe وتُخطر.",
+          "unlikeRecipe(recipeId, userId): تستدعي الخدمة ثم تزيل userId من likedByUserIds وتُخطر فقط إذا كانت الوصفة موجودة.",
+          "rateRecipe(recipeId, userId, rating): تستدعي SupabaseService.rateRecipe ثم تحدّث averageRating للوصفة محليًا وتُخطر.",
+          "incrementVisits(recipeId): تستدعي الخدمة لزيادة عدّاد الزيارات ثم تزيد visitCount محليًا وتُخطر؛ يُستدعى عند فتح recipe_detail_screen."
+        ]}
+      ]
+    },
+    {
+      "heading": "التعليقات والردود",
+      "items": [
+        {"type": "num", "items": [
+          "addComment(CommentModel comment): تستدعي الخدمة وتُسجّل حدث comment وتُخطر وتُعيد التعليق المُنشأ.",
+          "deleteComment(id): تستدعي الخدمة وتُخطر وتُعيد النتيجة.",
+          "getCommentsByRecipe(recipeId): تجلب تعليقات وصفة من الخدمة (يُستخدم في recipe_detail_screen).",
+          "addReply(commentId, ReplyModel reply): تُفوّض للخدمة وتُخطر.",
+          "deleteReply(commentId, replyId): تُفوّض للخدمة وتُخطر وتُعيد النتيجة."
+        ]}
+      ]
+    },
+    {
+      "heading": "التصنيفات ورفع الصور",
+      "items": [
+        {"type": "num", "items": [
+          "addCategory(CategoryModel category): تُنشئ تصنيفًا عبر الخدمة وتُضيفه لنهاية _categories وتُخطر.",
+          "updateCategory(category): تُحدّث التصنيف وتستبدله في موضعه وتُخطر.",
+          "deleteCategory(id): تحذف التصنيف وتزيله من القائمة المحلية عند النجاح وتُخطر.",
+          "uploadImage(Uint8List bytes, String path): تُفوّض رفع الصورة إلى الخدمة وتُعيد رابطها (تُستخدم في add_recipe_screen وedit_recipe_screen)."
+        ]}
+      ]
+    },
+    {
+      "heading": "دوال سلة المحذوفات (Trash)",
+      "items": [
+        {"type": "p", "text": "يوفّر المزوّد أيضًا: getTrashRecipes() لجلب الوصفات المحذوفة، وrestoreRecipe(id) لاستعادتها، وpermanentDeleteRecipe(id) لحذفها نهائيًا، وكلها تُفوّض إلى الخدمة وتُخطر عند الحاجة، وتُستهلك في إدارة الملفات النهائية مثل شاشة سلة المحذوفات."}
+      ]
+    },
+    {
+      "heading": "الشاشات المستهلكة للمزوّد",
+      "items": [
+        {"type": "bullet", "text": "شاشات العرض: home_screen (البحث/التصنيف/الشيفات)، recipe_detail_screen، search_screen، advanced_search_screen، category_screen، all_categories_screen، meal_planner_screen."},
+        {"type": "bullet", "text": "شاشات الكتابة: add_recipe_screen، edit_recipe_screen (جلب التصنيفات ورفع الصور)، my_recipes_screen، recipe_collections_screen."},
+        {"type": "bullet", "text": "شاشات التفاعل: favorite_recipes_screen (تبديل الإعجابات)، following_feed_screen، profile_screen، user_profile_screen."},
+        {"type": "bullet", "text": "المكوّنات: recipe_card (الإعجابات والتصنيفات)، chef_card (عدّاد وصفات الطاهي)."},
+        {"type": "bullet", "text": "شاشات الإدارة: manage_categories_screen (إدارة التصنيفات) وmanage_comments_screen (قراءة التعليقات)."}
+      ]
+    },
+    {
+      "heading": "ملاحظات على التصميم",
+      "items": [
+        {"type": "note", "title": "ملاحظة أداء", "text": "استخدام نسخة محلية من الوصفات في الذاكرة يسرّع التصفح والفلترة، غير أن البيانات قد تتقادم بين شاشة وأخرى، لذا توجد refresh() وinit() القابلة لإعادة الاتصال لتحديث الحالة."},
+        {"type": "note", "title": "ملاحظة اتساق", "text": "بعض الطرق تُحدّث القائمة المحلية فقط عند توفر الوصفة في القائمة (index != -1) حتى لا تكسر حالة الذاكرة عند التعامل مع وصفات غير محمّلة محليًا."}
+      ]
+    }
+  ],
+  "conclusion": "RecipeProvider هو مركز البيانات الغذائية للوصفات في التطبيق؛ يحفظ القوائم في الذاكرة ويوفّر فلترة بحث وتصنيف فورية، وينفّذ كل العمليات التفاعلية (إضافة، تعديل، حذف، إعجاب، تعليق، تقييم، زيارة) عبر SupabaseService مع تحديث متزامن للنسخة المحلية وإخطار الواجهات في كل مرة، إضافة إلى توليد سجلات نشاط لكل حدث، ليُستخدم على نطاق واسع في أغلب شاشات التصفح والكتابة والملف الشخصي ولوحة الإدارة."
+}

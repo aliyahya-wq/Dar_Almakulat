@@ -1,0 +1,134 @@
+{
+  "file_path": "lib/config/theme.dart",
+  "title": "الثيم المركزي AppTheme — الألوان والخطوط والثيم الفاتح/الداكن ودوال المساعدة",
+  "lines": 668,
+  "summary": "يُعرّف هذا الملف الصنف AppTheme مركز الهوية البصرية الكامل للتطبيق: لوحة ألوان شاملة (برتقالي دافئ + أخضر زيتوني) عبر ثوابت Color، وظلال وتدرجات لونية، ونمط خط Cairo الموحّد من google_fonts، وثيم كامل فاتح lightTheme وآخر داكن darkTheme يتضمنان ColorScheme ونصوصًا وأسماء مكوّنات (AppBar، بطاقات، أزرار، حقول إدخال، شريط سفلي، شرائح، FAB، فواصل، SnackBar، Checkbox)، إضافة إلى دوال مساعدة لدرجات الصعوبة (لون/اسم عربي/أيقونة) تُستخدم في عرض بطاقات الوصفات.",
+  "sections": [
+    {
+      "heading": "مقدمة ودور الصنف",
+      "items": [
+        {"type": "p", "text": "AppTheme مُنشئه خاص AppTheme._() لمنع الإنشاء، ويُستدعى استاتيكيًا. يستورد flutter/material وgoogle_fonts/google_fonts، ويعتمد على عائلة خط Cairo لضمان دعم العربية بشكل جميل في كل النصوص والأزرار والحقول."},
+        {"type": "p", "text": "يُستهلك الثيم في main.dart عبر MaterialApp(theme: AppTheme.lightTheme, darkTheme: AppTheme.darkTheme, themeMode: ThemeMode.light)، وتستخدم بقية الملفات الثوابت كـ AppTheme.primaryOrange وAppTheme.cairo(...) وAppTheme.getDifficultyColor(...) وAppTheme.backgroundGradient مباشرة."}
+      ]
+    },
+    {
+      "heading": "لوحة الألوان الثابتة",
+      "items": [
+        {"type": "table", "header": ["المجموعة", "الثوابت", "الوصف"], "rows": [
+          ["البرتقالي (الرئيسي)", "primaryOrange (0xFFF97316)، primaryOrangeLight (0xFFFB923C)، primaryOrangeDark (0xFFEA6A00)", "اللون الدافئ لأزرار الإجراء الرئيسية والعناصر التفاعلية."],
+          ["الأخضر الزيتوني", "oliveGreen (0xFF6B8E23)، oliveGreenLight (0xFF8AAD3A)، oliveGreenDark (0xFF4F6A1A)", "مرتبط بالمكوّنات والنجاح."],
+          ["الخلفيات", "backgroundLight (0xFFFFF8F0 كريمي)، backgroundDark (0xFF1A1210)، surfaceLight (أبيض)، surfaceDark (0xFF2A1F16)", "خلفيات الشاشات وأسطح البطاقات."],
+          ["النصوص", "textPrimaryLight (0xFF4A3B2A بني داكن)، textSecondaryLight (0xFF8B7355)، وبنظيريهما الداكنين", "ألوان النص الرئيسية والثانوية."],
+          ["الحالة", "success (أخضر زيتوني)، error (0xFFDC4A26)، warning (برتقالي)، info", "ألوان الرسائل والحالات."],
+          ["درجات الصعوبة", "easyGreen، mediumOrange، hardRed (0xFFDC2626)", "الأخضر سهل / البرتقالي متوسط / الأحمر صعب."],
+          ["النجوم", "starFilled (0xFFF59E0B)، starEmpty (0xFFE5D5C0)", "لتقييم الوصفات."]
+        ]}
+      ]
+    },
+    {
+      "heading": "الألوان القديمة للتوافق",
+      "items": [
+        {"type": "code", "text": "static const Color primaryGreen = oliveGreen;\nstatic const Color primaryGreenLight = oliveGreenLight;\nstatic const Color primaryGreenDark = oliveGreenDark;\nstatic const Color secondaryOrange = primaryOrange;"},
+        {"type": "p", "text": "تحتفظ الملفات التاريخية بأسماء primaryGreen و secondaryOrange كـ aliases تُحوَّل إلى اللوحة الجديدة، فتواصل المكوّنات والشاشات القديمة العمل دون تعديل (مثل routes.showSuccess التي تستخدم AppTheme.primaryGreen)."}
+      ]
+    },
+    {
+      "heading": "الظلال والتدرجات",
+      "items": [
+        {"type": "num", "items": [
+          "cardShadow: ظلان ناعمان بنية اللون بشفافية 8٪ و4٪ للبطاقات عند الحاجة للتظليل اليدوي,",
+          "buttonShadow: ظل برتقالي بشفافية 35٪ تحت الأزرار الأساسية لإبرازها.",
+          "greenButtonShadow: ظل أخضر زيتوني بشفافية 30٪ مرافق للأزرار الخضراء.",
+          "backgroundGradient: تدرج رأسي فاتح من كريمي إلى برتقالي فاتح (0xFFFFF0DC) للخلفيات الرئيسية.",
+          "orangeGradient: تدرج قطري للأزرار البرتقالية.",
+          "oliveGradient: تدرج قطري للعناصر الخضراء."
+        ]},
+        {"type": "code", "text": "static const LinearGradient backgroundGradient = LinearGradient(\n  begin: Alignment.topCenter,\n  end: Alignment.bottomCenter,\n  colors: [Color(0xFFFFF8F0), Color(0xFFFFF0DC)],\n);"}
+      ]
+    },
+    {
+      "heading": "نمط خط Cairo عبر الدالة cairo",
+      "items": [
+        {"type": "code", "text": "static TextStyle cairo({double? fontSize, FontWeight? fontWeight, Color? color,\n  double? height, TextDecoration? decoration, TextDecorationStyle? decorationStyle, double? letterSpacing}) {\n  return GoogleFonts.cairo(fontSize: fontSize, fontWeight: fontWeight, color: color, ...);\n}"},
+        {"type": "p", "text": "دالة مرنة لتوليد أي TextStyle بخط Cairo مع خيارات الحجم والوزن واللون والارتفاع والزخرفة والتباعد، وهي الشكل المفضل لتطبيق الأنماط المخصصة في المكوّنات خارج الثيم."}
+      ]
+    },
+    {
+      "heading": "الثيم الفاتح lightTheme — طبقات النصوص",
+      "items": [
+        {"type": "p", "text": "يُبنى textTheme من GoogleFonts.cairoTextTheme().copyWith(...) مع طبقات أساسية جميعها بخط Cairo وألوان فاتحة: displayLarge 32 عريض حتى labelSmall 10، والعناوين head وtitle بوزن w600–w700 مع bodyLarge 16 وbodyMedium 14 وbodySmall 12 (بثانوية اللون) وlabels بيضاء أو حرفية."},
+        {"type": "code", "text": "titleLarge: GoogleFonts.cairo(fontSize: 18, fontWeight: FontWeight.w600, color: textPrimaryLight),\nlabelLarge: GoogleFonts.cairo(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white),"}
+
+      ]
+    },
+    {
+      "heading": "الثيم الفاتح — ColorScheme والمظهر العام",
+      "items": [
+        {"type": "p", "text": "الخصائص العامة للثيم الفاتح:"},
+        {"type": "num", "items": [
+          "useMaterial3: true مع brightness.light وfontFamily من Cairo.",
+          "colorScheme.light: primary برتقالي، primaryContainer (0xFFFFE4CC)، secondary أخضر زيتوني، secondaryContainer (0xFFD9E8B0)، surface أبيض، onSurface بني، error برتقالي محروق، outline (0xFFD4C4A8).",
+          "scaffoldBackgroundColor: كريمي backgroundLight."
+        ]}
+      ]
+    },
+    {
+      "heading": "الثيم الفاتح — سمات المكوّنات",
+      "items": [
+        {"type": "bullet", "text": "AppBarTheme: خلفية بنية داكنة (0xFF4A3B2A)، نص أبيض بوزن w700 وحجم 20، عناوين مركزية، بلا ظل، وأيقونات بيضاء."},
+        {"type": "bullet", "text": "cardTheme: سطح أبيض، بلا ارتفاع، حواف دائرية 20."},
+        {"type": "bullet", "text": "elevatedButtonTheme: خلفية برتقالية، نص أبيض عريض، حواف دائرة 14، حشوة (28,16)."},
+        {"type": "bullet", "text": "outlinedButtonTheme: نص برتقالي مع إطار برتقالي 1.5 وحواف 14."},
+        {"type": "bullet", "text": "textButtonTheme: نص برتقالي بحواف 10."},
+        {"type": "bullet", "text": "inputDecorationTheme: حقول معبأة بخلفية كريمية، حدود دائرية 14 بـ (0xFFE8D5BE)، حدود التركيز برتقالية بعرض 2، حدود الخطأ حمراء، أيقونات بادئة خضراء."},
+        {"type": "bullet", "text": "bottomNavigationBarTheme: خلفية بيضاء، مادة محددة برتقالية وغير محددة بنية، نوع fixed بارتفاع 12، تسميات w600."},
+        {"type": "bullet", "text": "chipTheme: خلفية (0xFFFFF0DC)، محددة برتقالية، حواف 20."},
+        {"type": "bullet", "text": "floatingActionButtonTheme: FAB دائري برتقالي بارتفاع 6."},
+        {"type": "bullet", "text": "dividerTheme: فاصل (0xFFEBDDD0) سمك 1."},
+        {"type": "bullet", "text": "snackBarTheme: عائم بخلفية بنية داكنة ونص أبيض وحواف 12."},
+        {"type": "bullet", "text": "checkboxTheme: لون تعبئة برتقالي عند التحديد عبر WidgetStateProperty، مربعات بحواف 4 وإطار (0xFFD4C4A8)."}
+      ]
+    },
+    {
+      "heading": "الثيم الداكن darkTheme",
+      "items": [
+        {"type": "p", "text": "نسخة مظلمة كاملة تُنشأ من GoogleFonts.cairoTextTheme(ThemeData.dark().textTheme) مع كل الطبقات بألوان textPrimaryDark وtextSecondaryDark، ومواصفاته:"},
+        {"type": "num", "items": [
+          "useMaterial3 مع brightness.dark وcolorScheme.dark: primary برتقالي فاتح، primaryContainer برتقالي داكن، secondary أخضر فاتح، surface (0xFF2A1F16)، outline (0xFF614E3A).",
+          "scaffoldBackgroundColor داكن (0xFF1A1210)، AppBar بخلفية (0xFF2A1F16) وأيقونات فاتحة.",
+          "بطاقات بسطح داكن وارتفاع 2 مع ظل أسود، أزرار بارزة برتقالية فاتحة، حقول معبأة داكنة بحدود (0xFF614E3A).",
+          "شريط سفلي داكن بمادة محددة برتقالية فاتحة، شرائح بخلفية (0xFF3A2A1C)، FAB برتقالي، SnackBar بنص أسود على خلفية فاتحة."
+        ]}
+      ]
+    },
+    {
+      "heading": "دوال المساعدة لدرجات الصعوبة",
+      "items": [
+        {"type": "code", "text": "static Color getDifficultyColor(String difficulty) {\n  switch (difficulty) {\n    case 'سهل': case 'easy': return easyGreen;\n    case 'متوسط': case 'medium': return mediumOrange;\n    case 'صعب': case 'hard': return hardRed;\n    default: return mediumOrange;\n  }\n}"},
+        {"type": "table", "header": ["الدالة", "السلوك", "الاستخدام"], "rows": [
+          ["getDifficultyColor", "تُعيد لون الدرجة (أخضر/برتقالي/أحمر) وتقبل الاسمين العربي والإنجليزي، والافتراضي متوسط.", "تمييز شارة صعوبة الوصفة في البطاقات والتفاصيل."],
+          ["getDifficultyArabic", "تُحوّل easy/medium/hard إلى سهل/متوسط/صعب وتحافظ على النص الآخر كما هو حال عدم التطابق.", "توحيد عرض النص العربي عبر التطبيق."],
+          ["getDifficultyIcon", "أيقونات تعبيرية: راضٍ للسهل، محايد للمتوسط، مستاء للصعب، وhelp_outline للافتراضي.", "أيقونة بجانب شارة الدرجة."]
+        ]}
+      ]
+    },
+    {
+      "heading": "الاستخدام العام من قبل المكوّنات",
+      "items": [
+        {"type": "bullet", "text": "custom_button وcustom_text_field والخانات استخدام الثيم الافتراضي (styles من ThemeData) للأنماط الموروثة."},
+        {"type": "bullet", "text": "recipe_card وchef_card وcategory_chip تستدعي AppTheme.cairo وألوان difficulty والنجوم بشكل مباشر لتنسيقات مخصصة."},
+        {"type": "bullet", "text": "shimmer وplaceholder_image وoffline_banner تعتمد ألوان الثيم للخلفيات والحالات."},
+        {"type": "bullet", "text": "routes.dart يستخدم AppTheme.primaryGreen وAppTheme.cairo في رسائل SnackBar."}
+      ]
+    },
+    {
+      "heading": "ملاحظات",
+      "items": [
+        {"type": "note", "title": "ملاحظة الوضع الداكن", "text": "darkTheme معرّف بالكامل لكن themeMode في main مضبوط على ThemeMode.light، أي أن الوضع الداكن غير مفعّل من الواجهة حاليًا رغم جاهزية الكود."},
+        {"type": "note", "title": "ملاحظة الفصل", "text": "استخدام aliases قديمة (primaryGreen) يقلل الاضطرار لتعديل الشاشات، لكنه يجعل نظامي الألوان متوازيين؛ يُنصح لاحقًا بنقل المتبقي إلى الأسماء الجديدة."},
+        {"type": "note", "title": "ملاحظة الاتساق", "text": "الخط الموحّد Cairo مضمّن عبر google_fonts، وينسحب على كل الطبقات عبر fontFamily وtextTheme، فيبقى النص العربي متجانسًا في كامل التطبيق."}
+      ]
+    }
+  ],
+  "conclusion": "AppTheme هو القاموس البصري الموحّد لكل التطبيق: يوفّر لوحة ألوان دافئة (برتقالي + أخضر زيتوني مرتبطة هوية ثانٍ للوصفات المنزلية)، وظلالاً وتدرجات، وخط Cairo الشامل، وصنفين كاملين من ThemeData (فاتح وداكن) بخصائص Material 3 وسمات تفصيلية لكل المكوّنات من الأزرار والحقول والشريط السفلي إلى SnackBar وCheckbox، مع دوال مساعدة تربط درجات صعوبة الوصفات بألوانها وأيقوناتها وأسمائها العربية، بحيث تعتمد كل الشاشات والمكوّنات على هذه الهوية دون تكرار."
+}

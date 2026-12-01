@@ -1,0 +1,112 @@
+{
+  "file_path": "lib/models/recipe.dart",
+  "title": "نموذج الوصفة (RecipeModel) في منصة مشاركة الوصفات المنزلية",
+  "lines": 215,
+  "summary": "هذا الملف يعرّف النموذج RecipeModel الذي يُمثّل الوصفة المنزلية داخل التطبيق. وهو النموذج المركزي في النظام، إذ يحمل كل بيانات الوصفة مثل العنوان والوصف والمكونات وخطوات التحضير ومؤقتات الخطوات وتقييمات المستخدمين (متوسط التقييم وتقييمات الذوق والسهولة وعرض الطبق) وعدد الإعجابات وعدد الزيارات وحالة الموافقة والحذف، بالإضافة إلى بيانات الفئة صاحب الوصفة. النموذج يوفّر دالتي التحويل fromMap / toMap للتعامل مع جداول Supabase، ودالة copyWith لإنشاء نسخ معدّلة، ومصنع empty لإنشاء كائن فارغ، ويوفّر خصائص محسوبة مثل likesCount و isLikedBy. يستخدم غالبًا عبر مزوّد recipe_provider.dart ومزوّد admin_provider.dart ويكتب/يقرأ من جدول recipes في قاعدة بيانات Supabase.",
+  "sections": [
+    {
+      "heading": "مقدمة عن النموذج ودوره",
+      "items": [
+        {"type": "p", "text": "RecipeModel هو نموذج البيانات الأساسي الذي يخصص لكل وصفة منزلية تُنشر على المنصة. يعمل كطبقة بيانات (Data Model) تمثل صفًا في جدول recipes في Supabase. يتم استخدامه في جميع شاشات الوصفات (الرئيسية، التفاصيل، البحث، ملف الشيف) وفي إدارة الوصفات لدى المشرف إضافةً إلى قائمة المهملات (Trash)."},
+        {"type": "p", "text": "النموذج يتبع نمطًا موحدًا داخل المشروع: حقول قابلة للتغيير (mutable) لمعظم الخصائص عدا معرّف id الثابت، مع دوال toMap للتصدير و fromMap للاستيراد، ودالة copyWith، ومُصنع empty، وتجاوز لدوال toString و == و hashCode للمقارنة بناءً على المعرّف."}
+      ]
+    },
+    {
+      "heading": "حقول النموذج بالتفصيل",
+      "items": [
+        {"type": "table", "header": ["الاسم", "النوع", "الوصف"], "rows": [
+          ["id", "String (final)", "المعرّف الفريد للوصفة، يُستخدم كمفتاح أساسي في الجدول وللمقارنة في == و hashCode."],
+          ["title", "String", "عنوان الوصفة بالعربية."],
+          ["description", "String", "وصف نصي يعرّف بالوصفة ومميزاتها."],
+          ["chefId", "String", "المعرّف الخاص بالشيف صاحب الوصفة (يُربط بجدول users)."],
+          ["categoryId", "String", "المعرّف الخاص بفئة الوصفة (يُربط بجدول categories)."],
+          ["image", "String?", "رابط صورة الوصفة (اختياري، قد يكون null)."],
+          ["ingredients", "List<String>", "قائمة المكونات، كل مكون سلسلة نصية."],
+          ["steps", "List<String>", "خطوات التحضير كقائمة سلاسل نصية."],
+          ["stepTimers", "List<int>", "مؤقتات زمنية (بالدقائق) موازية لخطوات التحضير."],
+          ["cookingTime", "int", "إجمالي وقت الطهي بالدقائق (افتراضي 30)."],
+          ["servings", "int", "عدد الحصص (افتراضي 4)."],
+          ["averageRating", "double", "متوسط التقييم العام (افتراضي 0.0)."],
+          ["ratingTaste", "double", "متوسط تقييم الذوق (افتراضي 0.0)."],
+          ["ratingEase", "double", "متوسط تقييم سهولة التحضير (افتراضي 0.0)."],
+          ["ratingPresentation", "double", "متوسط تقييم شكل/عرض الطبق (افتراضي 0.0)."],
+          ["ratingCount", "int", "عدد التقييمات التي سجّلها المستخدمون (افتراضي 0)."],
+          ["likedByUserIds", "List<String>", "قائمة معرّفات المستخدمين الذين أعجبوا بالوصفة."],
+          ["visitCount", "int", "عدد مرات زيارة/مشاهدة الوصفة (افتراضي 0)."],
+          ["isApproved", "bool", "هل تمت موافقة المشرف على نشر الوصفة (افتراضي true)."],
+          ["isDeleted", "bool", "علم الحذف المنطقي (Soft Delete) (افتراضي false)."],
+          ["deletedAt", "DateTime?", "توقيت الحذف المنطقي (null إن لم تُحذف)."],
+          ["difficulty", "String", "مستوى صعوبة الوصفة (افتراضي القيمة العربية 'متوسط')."],
+          ["country", "String", "بلد/أصل الوصفة (افتراضي فارغ)."],
+          ["dishType", "String", "نوع الطبق مثل حلويات/أطباق رئيسية (افتراضي فارغ)."],
+          ["createdAt", "DateTime", "وقت إنشاء الوصفة (افتراضي وقت النظام)."],
+          ["updatedAt", "DateTime", "وقت آخر تعديل على الوصفة (افتراضي وقت النظام)."]
+        ]}
+      ]
+    },
+    {
+      "heading": "المُنشئ (Constructor) والقيم الافتراضية",
+      "items": [
+        {"type": "p", "text": "المُنشئ الرئيسي يستقبل الحقول المطلوبة id و title و description و chefId و categoryId، بينما تأخذ باقي الحقول قيمًا افتراضية. بعض الحقول القائمة (الموجودة) تستقبل كـ nullable ثم تُنسخ إلى قوائم فارغة، والتواريخ تُسهل إلى DateTime.now() عند عدم تمريرها."},
+        {"type": "code", "text": "RecipeModel({\n  required this.id,\n  required this.title,\n  List<String>? ingredients,\n  this.cookingTime = 30,\n  this.averageRating = 0.0,\n  ...\n})  : ingredients = ingredients ?? [],\n    createdAt = createdAt ?? DateTime.now(),\n    updatedAt = updatedAt ?? DateTime.now();"}
+      ]
+    },
+    {
+      "heading": "الخصائص المحسوبة (Computed Getters)",
+      "items": [
+        {"type": "p", "text": "النموذج يوفّر خاصيتين محسوبتين لتيسير التعامل مع نظام الإعجاب:"},
+        {"type": "code", "text": "int get likesCount => likedByUserIds.length;\nbool isLikedBy(String userId) => likedByUserIds.contains(userId);"}
+      ]
+    },
+    {
+      "heading": "دالة toMap — التحويل إلى خريطة للتصدير",
+      "items": [
+        {"type": "p", "text": "دالة toMap تُحوّل كائن الوصفة إلى Map<String, dynamic> جاهزة للإدراج أو التحديث في Supabase. مفاتيح الخريطة هي أسماء الأعمدة في الجدول. تُحوّل التواريخ إلى ISO 8601 عبر toIso8601String(). الحقل nullable مثل deletedAt يُحوَّل عبر الدالة ?. على النحو التالي: deletedAt?.toIso8601String() حيث ينتج null إن لم يكن موجودًا."},
+        {"type": "code", "text": "Map<String, dynamic> toMap() {\n  return {\n    'id': id, 'title': title, 'chefId': chefId, 'categoryId': categoryId,\n    'ingredients': ingredients, 'steps': steps, 'stepTimers': stepTimers,\n    'deletedAt': deletedAt?.toIso8601String(),\n    'createdAt': createdAt.toIso8601String(),\n    'updatedAt': updatedAt.toIso8601String(),\n  };\n}"}
+      ]
+    },
+    {
+      "heading": "دالة fromMap — التحويل من خريطة للاستيراد",
+      "items": [
+        {"type": "p", "text": "دالة المصنع fromMap تقرأ خريطة قادمة من Supabase وتبني كائن RecipeModel. تتبع الآلية التالية:"},
+        {"type": "num", "items": [
+          "كل حقل يُقرأ باستخدام المفتاح المطابق له، ويُستبدل بـ ?? قيمة افتراضية عند غيابه (مثل id ?? '' و title ?? '').",
+          "القوائم تُحفظ عبر List<String>.from(map['ingredients'] ?? []) و List<int>.from(map['stepTimers'] ?? []) لتأمين تحويل النوع.",
+          "القيم العددية العشرية تُحوّل عبر (map['averageRating'] ?? 0.0).toDouble() لضمان نوع double.",
+          "الحقول المنطقية تُأخذ بـ map['isApproved'] ?? true و map['isDeleted'] ?? false.",
+          "التواريخ تُحلل بـ DateTime.parse فقط عندما لا يكون الحقل null: map['createdAt'] != null ? DateTime.parse(map['createdAt']) : null.",
+          "الحقل difficulty يأخذ القيمة الافتراضية 'متوسط' العربية عند غيابه."
+        ]},
+        {"type": "code", "text": "ingredients: List<String>.from(map['ingredients'] ?? []),\naverageRating: (map['averageRating'] ?? 0.0).toDouble(),\ndeletedAt: map['deletedAt'] != null ? DateTime.parse(map['deletedAt']) : null,"}
+      ]
+    },
+    {
+      "heading": "دالة copyWith",
+      "items": [
+        {"type": "p", "text": "copyWith تخلق نسخة جديدة من الوصفة مع إمكانية تغيير أي حقل، مع الحفاظ على القيم الحالية لكل حقل غير ممرَّر عبر id ?? this.id. تُستخدم لتحديث بيانات الوصفة (مثلاً زيادة عدد الزيارات أو تغيير حالة الموافقة) بطريقة غير متحوّرة (immutably)."}
+      ]
+    },
+    {
+      "heading": "مُصنع empty",
+      "items": [
+        {"type": "p", "text": "المصنع RecipeModel.empty() يُنشئ وصفة فارغة بمعرّفات و حقول نصية فارغة و تاريخين حالين، يُستخدم عادةً في نماذج الإدخال أو الشاشات الجديدة قبل ملء البيانات."},
+        {"type": "code", "text": "factory RecipeModel.empty() {\n  final now = DateTime.now();\n  return RecipeModel(id: '', title: '', description: '', chefId: '', categoryId: '', createdAt: now, updatedAt: now);\n}"}
+      ]
+    },
+    {
+      "heading": "تجاوزات toString و == و hashCode",
+      "items": [
+        {"type": "p", "text": "toString يُخرِج تمثيلًا نصيًا مختصرًا للتتبع والطباعة. كما يُعاد تعريف == بحيث يتساوى كائنا وصفة إذا تطابقت المعرّفات فقط (id)، ويُعاد تعريف hashCode ليعيد id.hashCode مما يجعل الكائن قابلاً للاستخدام في مجموعات مثل Set وخريطة كدليل فريد."},
+        {"type": "code", "text": "@override\nbool operator ==(Object other) {\n  if (identical(this, other)) return true;\n  return other is RecipeModel && other.id == id;\n}\n@override\nint get hashCode => id.hashCode;"}
+      ]
+    },
+    {
+      "heading": "العلاقة بجداول Supabase والاستخدام في التطبيق",
+      "items": [
+        {"type": "p", "text": "النموذج يطابق جدول recipes في Supabase. حقول chefId و categoryId هي مفاتيح أجنبية لجدولي users و categories. يُستخدم على نطاق واسع في recipe_provider.dart (إضافة/تحديث/البحث والحصول على وصفات الشيف)، وadmin_provider.dart (إدارة الوصفات والمهملات)، وrecipe_service.dart كخدمة، وفي شاشات home و recipe_detail و chef_profile."},
+        {"type": "note", "title": "ملاحظة", "text": "قيم difficulty الافتراضية 'متوسط' عربية بمعنى medium، ويجب أخذها بعين الاعتبار في أي منطق مقارنة أو فرز عند التعامل مع الجدول."}
+      ]
+    }
+  ],
+  "conclusion": "يمثل RecipeModel حجر الزاوية في نظام الوصفات، إذ يجمع كل البيانات الوصفية والتقييمية والتفاعلية للوصفة في كائن واحد قابل للتحويل من/إلى Supabase. نمط التصميم (toMap/fromMap/copyWith/empty/المقارنة بالمعرّف) موحّد عبر بقية النماذج في المشروع، مما يسهل صيانته وتوسعته. الملف جاهز ويغطي كامل بنية الوصفة بدقة وبالتفصيل المطلوب."
+}

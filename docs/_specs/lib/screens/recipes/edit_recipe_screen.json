@@ -1,0 +1,167 @@
+{
+  "file_path": "lib/screens/recipes/edit_recipe_screen.dart",
+  "title": "شاشة تعديل وصفة سابقة",
+  "lines": 714,
+  "summary": "شاشة تعديل الوصفات في منصة مشاركة الوصفات المنزلية: تحمّل الوصفة المطلوبة من Route arguments عبر معرفها، وتملأ النموذج ببياناتها الحالية، وتتيح تعديل كل الحقول والقوائم والصورة، ثم بناء كائن RecipeModel محدَّث عبر copyWith وإرساله إلى RecipeProvider.updateRecipe الذي يحفظ التغييرات في Supabase ويحدّث القائمة المحلية.",
+  "sections": [
+    {
+      "heading": "نظرة عامة على الشاشة ودورها",
+      "items": [
+        {
+          "type": "p",
+          "text": "ملف edit_recipe_screen.dart يعرّف EditRecipeScreen وهي واجهة StatefulWidget مخصصة لتعديل وصفة موجودة مسبقاً. تُفتح الشاشة بتمرير معرف الوصفة recipeId كوسيط للراوتر (إما خريطة Map<String, dynamic> أو نص String مباشرة)، ثم تُستعاد الوصفة من قائمة recipes داخل RecipeProvider ويمتلئ النموذج بالبيانات الحالية حتى يتمكن المستخدم من تحريرها وحفظ نسخة محدَّثة."
+        },
+        {
+          "type": "p",
+          "text": "الاعتماديات مطابقة لشاشة الإضافة تقريباً: image_picker لاختيار/تغيير الصورة، provider للوصول إلى RecipeProvider وAuthProvider، نموذج RecipeModel، وأدوات AppTheme وResponsive وPlaceholderImage، مع kIsWeb وdart:io لهندسة عرض الصورة بين الويب والمحلي."
+        }
+      ]
+    },
+    {
+      "heading": "الحالة الداخلية للشاشة",
+      "items": [
+        {
+          "type": "p",
+          "text": "تتشابه الحالة مع شاشة الإضافة لكنها تختلف في أن قائمتي _ingredients و_steps غيُرinit بمصفوفات فارغة وتُملأ لاحقاً من الوصفة المحمّلة، ويُضاف حقل _recipe من نوع RecipeModel? لحمل الوصفة الحالية أثناء التحرير. كما لا يوجد نموذج «حفظ كمسودة» في هذه الشاشة بل زر واحد لحفظ التغييرات."
+        },
+        {
+          "type": "code",
+          "text": "String? _selectedCategoryId;\nString? _selectedDifficulty;\nString? _selectedImage;\nList<Map<String, String>> _ingredients = [];\nList<Map<String, String>> _steps = [];\nbool _isLoading = false;\nRecipeModel? _recipe;"
+        }
+      ]
+    },
+    {
+      "heading": "تحميل الوصفة الحالية (_loadRecipe)",
+      "items": [
+        {
+          "type": "p",
+          "text": "في initState يُسجَّل اتصال addPostFrameCallback بالدالة _loadRecipe حتى تتم بعد أول إطار رسم عندما تكون الوسائط متاحة. تقرأ الدالة وسيط مسار الراوتر الحالي ModalRoute.of(context)?.settings.arguments وتستخرج recipeId: إن كان الوسيط Map يحتوي مفتاح recipeId يُأخذ منه، وإن كان نصاً String يُستخدم مباشرة."
+        },
+        {
+          "type": "code",
+          "text": "void _loadRecipe() {\n  final args = ModalRoute.of(context)?.settings.arguments;\n  String recipeId = '';\n  if (args is Map<String, dynamic> && args.containsKey('recipeId')) {\n    recipeId = args['recipeId'] as String;\n  } else if (args is String) {\n    recipeId = args;\n  }\n  ...\n}"
+        },
+        {
+          "type": "p",
+          "text": "تُبحث الوصفة في قائمة RecipeProvider.recipes بالمعرف، وإذا لم يُعثر عليها تُعرض SnackBar حمراء «الوصفة غير موجودة» ويُغلَق النموذج فوراً (Navigator.pop). أما إذا وُجدت تُنفَّذ setState لملء كل الحقول بالبيانات الحالية: العنوان والوصف والوقت والأشخاص بصيغة نصية (toString)، وcategoryId وimage مباشرة، مع تحويل قوائم المكونات والخطوات المخزّنة كنصوص مفردة إلى خرائط."
+        },
+        {
+          "type": "num",
+          "items": [
+            "تحليل المكونات: يُقسَّم نص المكون على المسافات، فيُعتبر الأول هو الكمية quantity والباقي هو الاسم name (مثال: '2 كوب سكر' تصبح quantity='2' وname='كوب سكر').",
+            "إذا كان النص بلا مسافات يُتّخذ الاسم كاملاً ويكون ل الكمية فارغة.",
+            "إن كانت قائمة المكونات المحمّلة فارغة تُستبدل بقائمة بصف فارغ واحد، وكذلك الحال للخطوات.",
+            "الخطوات لا تُحلَّل بشرح مدة منفصلة بل تُنمّط duration='' دائماً، فتبقى المدة ملتصقة بنص الخطوة من الخيط التخزيني السابق دون تفكيك."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "إدارة القوائم الديناميكية",
+      "items": [
+        {
+          "type": "p",
+          "text": "الدوال _addIngredient و_removeIngredient و_addStep و_removeStep تعمل بالمنطق نفسه في شاشة الإضافة: الإضافة تدرج خريطة فارغة عبر setState والحذف محصور بشرط length > 1 كي لا يُترك النموذج بلا صفوف. زر الحذف الأحممر يظهر شرطياً في الواجهة بنفس الآلية."
+        }
+      ]
+    },
+    {
+      "heading": "اختيار الصورة (_pickImage) عند التعديل",
+      "items": [
+        {
+          "type": "p",
+          "text": "السلوك مماثل لشاشة الإضافة مع تغيير عنوان الورقة السفلية إلى «تغيير صورة الوصفة»، ويُعرض المعرض والكاميرا. عند اختيار صورة جديدة يُخزَّن المسار المحلي في _selectedImage، وعند الحفظ يُكتشف لاحقاً أن المسار لا يبدأ بـ http فيُرفع كملف جديد، بينما إن بدأ بـ http (أي الصورة المخزنة مسبقاً على الخادم دون تغيير) يُعاد استخدامه كما هو دون رفع متكرر."
+        },
+        {
+          "type": "code",
+          "text": "String? imageUrl = _selectedImage;\nif (_selectedImage != null && !_selectedImage!.startsWith('http')) {\n  try {\n    final bytes = await XFile(_selectedImage!).readAsBytes();\n    final ext = _selectedImage!.split('.').last;\n    final path = 'recipes/${user?.id ?? 'unknown'}_${DateTime.now().millisecondsSinceEpoch}.$ext';\n    imageUrl = await recipeProvider.uploadImage(bytes, path);\n  } catch (e) { ... }\n}"
+        },
+        {
+          "type": "bullet",
+          "items": [
+            "المسار المرفوع يُنشأ باسم فريد جديد في كل مرة، فلا تُكتب صورة قديمة فوق أخرى.",
+            "يُستخدم اسم مستخدم غير معروف 'unknown' في المسار إذا كان user فارغاً، رغم أن العملية تُمنع أساسياً قبلها عند غياب الوصفة المحمّلة."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "حفظ التغييرات (_saveRecipe)",
+      "items": [
+        {
+          "type": "p",
+          "text": "الطريقة _saveRecipe تبدأ بالتحقق من النموذج validate ثم التأكد من اختيار التصنيف (SnackBar حمراء إن لم يُختر)، وتمرير إلى حماية فارغة إن لم تكن الوصفة محمّلة (_recipe == null). بعد تفعيل _isLoading تُقرأ المزودات ثم تُرفع الصورة الجديدة إن لزم كما سبق."
+        },
+        {
+          "type": "p",
+          "text": "تُبنى القوائم النهائية بنفس منطق الإضافة: تصفية المكونات بلا اسم وضم الكمية مع الاسم، وتصفية الخطوات الفارغة وتركيب المدة بين قوسين إن وُجدت. ثم يُنشأ كائن الوصفة المحدَّثة عبر copyWith من النسخة الأصلية محتفظاً بالمعرف والصانع، مع كتابة القيم المُحررة وقيم افتراضية (30/4) في حال فشل تحويل الأرقام."
+        },
+        {
+          "type": "code",
+          "text": "final updatedRecipe = _recipe!.copyWith(\n  title: _titleController.text.trim(),\n  description: _descriptionController.text.trim(),\n  categoryId: _selectedCategoryId!,\n  image: imageUrl,\n  ingredients: ingredientList,\n  steps: stepList,\n  cookingTime: int.tryParse(_cookingTimeController.text) ?? 30,\n  servings: int.tryParse(_servingsController.text) ?? 4,\n);\n\nawait recipeProvider.updateRecipe(updatedRecipe);"
+        },
+        {
+          "type": "p",
+          "text": "تُرسَل النسخة المحمية إلى recipeProvider.updateRecipe التي تستدعي SupabaseService.updateRecipe ثم تستبدل العنصر في القائمة المحلية بنفس المعرف وتُسجِّل نشاط edit_recipe في ActivityLogModel. عند النجاح تُعرض SnackBar خضراء «تم تحديث الوصفة بنجاح» ويُغلق النموذج، وعند الفشل تُعرض رسالة الخطأ (بعد إزالة بادئة Exception:) في SnackBar حمراء ويعود التحميل إلى الصفر."
+        },
+        {
+          "type": "note",
+          "title": "سلوك حذف العناصر عند الحفظ",
+          "text": "لا توجد قاعدة بيانات وسيطة للمكونات أو الخطوات، فالقوائم المخزّنة كنصوص مفردة تُستبدل بأكملها عند التحديث: أي عنصر يُحذف من واجهة التحرير يُستبعد من القائمة الجديدة نهائياً لأن updateRecipe يكتب القائمة كاملة بدلاً من تتبّع إضافات/حذف فردية."
+        }
+      ]
+    },
+    {
+      "heading": "التحقق من عدم حفظ التغييرات",
+      "items": [
+        {
+          "type": "p",
+          "text": "الشاشة لا تنفّذ أي آلية لحماية التحرير غير المحفوظ: لا يوجد حوار تأكيد عند العودة، ولا مقارنة بين القيم الأصلية والمحررة، ولا إشارة إلى تغيّر الحقول. يتم النشر الفوري عند الضغط على «حفظ التغييرات» دون تحذير من فقد البيانات إذا غادر المستخدم الشاشة بالرجوع."
+        }
+      ]
+    },
+    {
+      "heading": "بناء الواجهة والحقول",
+      "items": [
+        {
+          "type": "p",
+          "text": "بعكس شاشة الإضافة، تعرض EditRecipeScreen مؤشر تحميل دوّار دائري (CircularProgressIndicator أخضر) في وسط الشاشة حتى تنتهي _loadRecipe من تعبئة البيانات، ثم يُبنى النموذج داخل Responsive.constrainWidth بنفس ترتيب شاشة الإضافة (صورة، عنوان، وصف، تصنيف، مكونات، خطوات، وقت وأشخاص، صعوبة، وسوم)، يليها زر واحد أخضر بعرض كامل «حفظ التغييرات» يعرض مؤشراً دائرياً أثناء التحميل. لا يوجد زر «حفظ كمسودة» هنا."
+        },
+        {
+          "type": "table",
+          "header": ["الحقل", "النوع", "الغرض", "التحقق"],
+          "rows": [
+            ["عنوان الوصفة", "TextField نصي", "اسم الوصفة", "مطلوب ولا يقل عن 3 أحرف"],
+            ["وصف الوصفة", "حقل نصي متعدد الأسطر (maxLines: 3)", "شرح الوصفة", "مطلوب ولا يقل عن 10 أحرف"],
+            ["التصنيف", "DropdownButtonFormField", "تصنيف الوصفة", "إجباري (رسالة مستقلة عند الحفظ)"],
+            ["وقت الطبخ (دقيقة)", "حقل رقمي", "زمن التحضير", "مطلوب ورقم صحيح عبر int.tryParse"],
+            ["عدد الأشخاص", "حقل رقمي", "عدد الحصص", "مطلوب ورقم صحيح عبر int.tryParse"],
+            ["مستوى الصعوبة", "DropdownButtonFormField ثابت", "سهل/متوسط/صعب", "إجباري"],
+            ["الوسوم", "حقل نصي", "كلمات مفتاحية", "لا يوجد تحقق ولا يُضمّن في updateRecipe"],
+            ["المكونات", "قائمة ديناميكية (initialValue)", "مكونات الوصفة", "لا يوجد validator في وضع التعديل (تُصفّى الفارغة عند الحفظ)"],
+            ["خطوات التحضير", "قائمة ديناميكية (initialValue)", "ترتيب التحضير", "لا يوجد validator في وضع التعديل"],
+            ["صورة الوصفة", "منطقة عرض تفاعلية", "الصورة الحالية أو الجديدة", "اختياري"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "فرق بنّي ملحوظ بين الشاشتين: في شاشة الإضافة تُستخدم حقول TextFormField بدون initialValue مع منصوب validator على الصف الأول، أما هنا فتُستخدم initialValue لقراءة بيانات الوصفة المحمّلة وتحديث الخرائط عبر onChanged، دون وجود validator على المكونات أو الخطوات."
+        }
+      ]
+    },
+    {
+      "heading": "المكوّنات الفرعية",
+      "items": [
+        {
+          "type": "p",
+          "text": "يحتوي الملف على نسخ مطابقة تقريباً من _buildImagePicker و_buildCategoryDropdown و_buildDifficultyDropdown و_buildTextField الخاصة بشاشة الإضافة، مع اختلافات طفيفة في النصوص (عنوان الورقة السفلية، «اضغط لتغيير الصورة» بدلاً من «اضغط هنا لاختيار صورة»، وعدم إظهار سطر التلميح الرمادي الثاني تحت عنوان المعاينة). تُستخدم نفس بادئة خيارات Decoration وحواف AppTheme.primaryGreen."
+        },
+        {
+          "type": "code",
+          "text": "Widget _buildTextField({\n  required TextEditingController controller,\n  required String label,\n  required IconData icon,\n  TextInputType? keyboardType,\n  int maxLines = 1,\n  String? Function(String?)? validator,\n}) { ... }"
+        }
+      ]
+    }
+  ],
+  "conclusion": "شاشة EditRecipeScreen تعيد استخدام فلسفة نموذج الإنشاء نفسه لكن في سياق تحديث وصفة قائمة: تحمّل الكائن من RecipeProvider عبر معرف الراوتر، تملأ النموذج وتسمح بتحرير كل شيء بما فيها الصورة والقوائم، ثم تبني نسخة محمية عبر copyWith وترسلها إلى RecipeProvider.updateRecipe التي تدفعها إلى Supabase وتحدّث القائمة المحلية وتسجّل نشاط التعديل. أبرز نقاط الضعف الحالية: لا يوجد أي حماية من فقدان التعديلات غير المحفوظة، وقوائم المكونات/الخطوات تستبدل بالكامل عند الحفظ دون احتمال مدة مخزّنة داخل نصوص الخطوات، وحقل الوسوم متاح للمستخدم لكنه لا يُضمَّن في الطلب المُرسل، وكل ذلك يمكن تحسينه في إصدارات لاحقة."
+}

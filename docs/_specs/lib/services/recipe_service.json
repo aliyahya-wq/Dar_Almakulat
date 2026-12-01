@@ -1,0 +1,335 @@
+{
+  "file_path": "lib/services/recipe_service.dart",
+  "title": "خدمة إدارة الوصفات المنزلية — RecipeService",
+  "lines": 822,
+  "summary": "تُعدّ هذه الخدمة مركز إدارة كل ما يتعلق بالوصفات في تطبيق «منصة مشاركة الوصفات المنزلية». توفّر هذه الخدمة قوائم ثابتة في الذاكرة (static in-memory lists) تحتوي على بيانات تجريبية من الوصفات والتصنيفات والتعليقات والتقييمات والبلاغات وسجل النشاطات والزيارات، ثم توفّر دوالًا تُنفّذ عمليات CRUD كاملة (إضافة/تحديث/حذف/استرجاع) على الوصفات، بالإضافة إلى البحث والتصفية والمفضلة والتعليقات والردود والتقييم والبلاغات وإدارة سلة المهملات وتتبّع الزيارات. جميع البيانات مبنية على نماذج (Models) مثل RecipeModel وCategoryModel وCommentModel وReportModel وActivityLogModel.",
+  "sections": [
+    {
+      "heading": "نظرة عامة على الملف ودوره",
+      "items": [
+        {
+          "type": "p",
+          "text": "يُعرّف الملف كلاساً واحداً هو RecipeService، وكل أعضائه (الحقول والدوال) ثابتة (static) أي أنها تنتمي إلى الكلاس وليس إلى نسخة (instance). هذا الأسلوب يسمح بالوصول إلى الخدمة من أي مكان في التطبيق دون الحاجة إلى إنشاء كائن، مثل: RecipeService.getRecipes()." 
+        },
+        {
+          "type": "code",
+          "text": "class RecipeService {\n  static final List<RecipeModel> _recipes = [ ... ];\n  static RecipeModel addRecipe(RecipeModel recipe) { ... }\n}"
+        },
+        {
+          "type": "bullet",
+          "text": "الملف يستورد النماذج الخمسة التالية: RecipeModel وCategoryModel وCommentModel وReportModel وActivityLogModel."
+        },
+        {
+          "type": "bullet",
+          "text": "في النسخة الحالية تُخزَّن البيانات في قوائم ثابتة داخل الذاكرة (mock data) تُحوَّل لاحقاً عند الحاجة إلى عمليات تخزين محلية أو سحابية مثل Supabase، حيث تتطابق أسماء الحقول في النماذج مع بنية مخطط قاعدة البيانات."
+        },
+        {
+          "type": "bullet",
+          "text": "قسم كبير من الملف (الأسطر 8-549) مخصّص لتعريف البيانات الافتراضية، بينما الأسطر 551 حتى النهاية تحتوي على دوال العمليات المنطقية."
+        }
+      ]
+    },
+    {
+      "heading": "البيانات الافتراضية المعرّفة في الخدمة",
+      "items": [
+        {
+          "type": "h",
+          "text": "قائمة الوصفات (_recipes)"
+        },
+        {
+          "type": "p",
+          "text": "تحتوي على ثماني وصفات تجريبية تبدأ من السطر 8 حتى السطر 299، منها: كبسة لحم، منسف أردني، فلافل، كبسة دجاج، هريس، معكرونة بالجبنة، فتوش شامي، وكنافة نابلسية. كل وصفة مبنية من النموذج RecipeModel وتشمل الحقول: العنوان، الوصف، معرف الطاهي chefId، معرف التصنيف categoryId، قائمة المكونات ingredients، خطوات التحضير steps، مدة الطهي الدقيقة cookingTime، عدد الحصص servings، متوسط التقييم averageRating، قائمة معرفات المستخدمين المعجبين likedByUserIds، عدد الزيارات visitCount، وتاريخ الإنشاء createdAt."
+        },
+        {
+          "type": "code",
+          "text": "RecipeModel(\n  id: 'recipe_001',\n  title: 'كبسة لحم',\n  chefId: 'chef_001',\n  categoryId: 'cat_001',\n  ingredients: [ ... ],\n  steps: [ ... ],\n  cookingTime: 90,\n  averageRating: 4.7,\n  visitCount: 342,\n)"
+        },
+        {
+          "type": "h",
+          "text": "قائمة التصنيفات (_categories)"
+        },
+        {
+          "type": "p",
+          "text": "تحتوي على ستة تصنيفات (الأسطر 301-344) مبنية من النموذج CategoryModel، وهي: الأطباق الرئيسية، الحلويات، المقبلات، الشوربات، المشروبات، والسلط. كل تصنيف له معرف فريد وأيقونة تمثّل نوعه مثل main_dish أو dessert."
+        },
+        {
+          "type": "h",
+          "text": "قائمة التعليقات (_comments)"
+        },
+        {
+          "type": "p",
+          "text": "تحتوي على ستة تعليقات (الأسطر 346-424) مبنية من النموذج CommentModel، وكل تعليق يرتبط بوصفة معينة عبر recipeId ومستخدم عبر userId، ويمكن أن يحتوي على ردود من نوع ReplyModel تُخزَّن في قائمة replies."
+        },
+        {
+          "type": "h",
+          "text": "قائمة التقييمات (_ratings)"
+        },
+        {
+          "type": "p",
+          "text": "قائمة من الخرائط Map<String, dynamic> (الأسطر 426-441) تخزّن تقييم كل مستخدم لكل وصفة بشكل منفرد عبر الحقول recipeId وuserId وrating، وهذا ما يُستخدم لحساب متوسط التقييم."
+        },
+        {
+          "type": "h",
+          "text": "قائمة البلاغات (_reports)"
+        },
+        {
+          "type": "p",
+          "text": "قائمة من النموذج ReportModel (الأسطر 443-465) تخزّن البلاغات المُقدَّمة من المستخدمين ضد وصفات أو تعليقات، مع سبب البلاغ ووصفه وحالته (pending/resolved) وتاريخ الإبلاغ وحلّه."
+        },
+        {
+          "type": "h",
+          "text": "قائمة سجل النشاطات (_activityLogs)"
+        },
+        {
+          "type": "p",
+          "text": "قائمة من النموذج ActivityLogModel (الأسطر 467-531) توثّق الأفعال مثل إضافة وصفة أو الإعجاب أو التعليق أو المتابعة، وتحتوي على المستخدم والفعل والهدف وتفاصيله وتاريخه."
+        },
+        {
+          "type": "h",
+          "text": "قائمة الزيارات اليومية (_visits)"
+        },
+        {
+          "type": "p",
+          "text": "قائمة من الخرائط Map<String, dynamic> (الأسطر 533-549) تخزّن عدد الزيارات لكل وصفة لكل يوم عبر الحقول recipeId وdate وcount، وتُستخدم لإنشاء الإحصائيات اليومية."
+        }
+      ]
+    },
+    {
+      "heading": "عمليات CRUD الأساسية على الوصفات",
+      "items": [
+        {
+          "type": "p",
+          "text": "القسم الأول من الدوال يبدأ بعنوان تعليقي // ──── Recipes CRUD ──── عند السطر 551، ويتيح إدارة دورة حياة الوصفة ضمن قائمة _recipes في الذاكرة."
+        },
+        {
+          "type": "table",
+          "header": ["الدالة", "الوصف"],
+          "rows": [
+            ["addRecipe(RecipeModel recipe)", "تُضيف وصفة جديدة إلى نهاية قائمة _recipes وترجع نفس الكائن."],
+            ["updateRecipe(RecipeModel recipe)", "تبحث عن الوصفة بالمعرف؛ إن لم تكن موجودة ترفع استثناء Exception('الوصفة غير موجودة')، وإلا تحدّث حقل updatedAt بوقت الآن وتستبدل الوصفة القديمة بالجديدة."],
+            ["deleteRecipe(String id)", "لا تحذف الوصفة فيزيائيًا بل تضع علامة isDeleted = true وتحدّث updatedAt (حذف ناعم) لإتاحة نقلها لسلة المهملات."]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "الحذف الناعم",
+          "text": "الوظيفة deleteRecipe تعتمد أسلوب الحذف الناعم (soft delete) عبر علامة isDeleted بدلاً من إزالة العنصر نهائيًا من القائمة، مما يسمح باسترجاع الوصفة لاحقًا من سلة المهملات."
+        }
+      ]
+    },
+    {
+      "heading": "دوال الاسترجاع والبحث والتصفية",
+      "items": [
+        {
+          "type": "p",
+          "text": "هذا القسم (الأسطر 574-609) يوفّر دوالًا لعرض الوصفات مع تطبيق شروط منطقية تُبقي الوصفات غير المحذوفة والمعتمدة فقط."
+        },
+        {
+          "type": "table",
+          "header": ["الدالة", "الوصف"],
+          "rows": [
+            ["getRecipes()", "تُرجع كل الوصفات غير المحذوفة (isDeleted=false) والمعتمدة (isApproved=true)."],
+            ["getRecipesByCategory(String categoryId)", "تُرجع الوصفات المعتمدة وغير المحذوفة التي تنتمي إلى تصنيف معين عبر categoryId."],
+            ["getRecipeById(String id)", "تبحث في القائمة عن وصفة بالمعرف وترجعها، أو ترجع null إذا لم توجد (من دون رفع استثناء)."],
+            ["searchRecipes(String query)", "تبحث في عنوان الوصفة title ووصفها description ومكوناتها ingredients عن النص المُدخل (بعد تحويله لحروف صغيرة) وتُرجع النتائج المطابقة؛ تُستخدم شاشات البحث."],
+            ["getRecipesByChef(String chefId)", "تُرجع الوصفات غير المحذوفة التي أضافها طاهٍ معين، بغض النظر عن حالة الاعتماد."]
+          ]
+        },
+        {
+          "type": "code",
+          "text": "static List<RecipeModel> searchRecipes(String query) {\n  final q = query.toLowerCase();\n  return _recipes.where((r) {\n    if (r.isDeleted || !r.isApproved) return false;\n    final matchTitle = r.title.toLowerCase().contains(q);\n    final matchDesc = r.description.toLowerCase().contains(q);\n    final matchIngredients = r.ingredients.any((i) => i.toLowerCase().contains(q));\n    return matchTitle || matchDesc || matchIngredients;\n  }).toList();\n}"
+        }
+      ]
+    },
+    {
+      "heading": "إدارة الإعجابات (المفضلة) — Likes",
+      "items": [
+        {
+          "type": "p",
+          "text": "القسم الذي يبدأ بـ // ──── Likes ──── عند السطر 611 يدير قائمة المعجبين بكل وصفة عبر حقل likedByUserIds الموجود في النموذج RecipeModel."
+        },
+        {
+          "type": "table",
+          "header": ["الدالة", "الوصف"],
+          "rows": [
+            ["likeRecipe(String recipeId, String userId)", "تُضيف معرف المستخدم إلى likedByUserIds للوصفة إن لم يكن موجودًا؛ ترفع استثناء إذا كانت الوصفة غير موجودة."],
+            ["unlikeRecipe(String recipeId, String userId)", "تُزيل معرف المستخدم من likedByUserIds للوصفة؛ ترفع استثناء إذا كانت الوصفة غير موجودة."]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "بما أن likedByUserIds عبارة عن قائمة من المعرفات، فإن شاشة المفضلة تقرأ هذه القائمة وتُظهر الوصفات التي يحتوي حقلها على معرف المستخدم الحالي. الإعجاب يُنفَّذ في الذاكرة، ويُنسق لاحقًا مع التخزين المحلي أو Supabase عبر حفظ النموذج كاملًا."
+        }
+      ]
+    },
+    {
+      "heading": "إدارة التعليقات والردود",
+      "items": [
+        {
+          "type": "p",
+          "text": "قسمان متتاليان يبدآن بـ // ──── Comments ──── (السطر 627) و // ──── Replies ──── (السطر 645) يديران التعليقات على الوصفات والردود داخل كل تعليق."
+        },
+        {
+          "type": "table",
+          "header": ["الدالة", "الوصف"],
+          "rows": [
+            ["addComment(CommentModel comment)", "تُضيف تعليقًا جديدًا إلى قائمة _comments وترجع نفس الكائن."],
+            ["deleteComment(String id)", "تُزيل التعليق بالكامل (حذف فيزيائي) من _comments وترجع true، أو false إذا لم يوجد."],
+            ["getCommentsByRecipe(String recipeId)", "تُرجع كل التعليقات المرتبطة بوصفة معينة عبر recipeId."],
+            ["addReply(String commentId, ReplyModel reply)", "تبحث عن التعليق بالمعرف؛ إن لم يوجد ترفع Exception('التعليق غير موجود')، وإلا تُضيف الرد إلى قائمة replies."],
+            ["deleteReply(String commentId, String replyId)", "تبحث عن التعليق ثم عن الرد داخل replies وتُزيله، وترجع false إذا لم يوجد أي منهما."]
+          ]
+        },
+        {
+          "type": "code",
+          "text": "static void addReply(String commentId, ReplyModel reply) {\n  final index = _comments.indexWhere((c) => c.id == commentId);\n  if (index == -1) throw Exception('التعليق غير موجود');\n  _comments[index].replies.add(reply);\n}"
+        }
+      ]
+    },
+    {
+      "heading": "التقييم (Ratings) وحساب المتوسط",
+      "items": [
+        {
+          "type": "p",
+          "text": "القسم // ──── Ratings ──── عند السطر 664 يحتوي على الدالة rateRecipe المسؤولة عن تحديث متوسط التقييم عند إضافة تقييم جديد."
+        },
+        {
+          "type": "num",
+          "items": [
+            "تُجمع التقييمات الموجودة سابقًا الخاصة بالوصفة من قائمة _ratings عبر recipeId.",
+            "إذا لم توجد تقييمات سابقة، يُوضع متوسط التقييم مباشرةً بقيمة التقييم الجديد.",
+            "أما إذا وُجدت تقييمات، فيُجمع مجموعها مع التقييم الجديد ويُقسَم على (عدد التقييمات + 1) لحساب المتوسط الجديد ومتوسط التقييم averageRating." 
+          ]
+        },
+        {
+          "type": "code",
+          "text": "final totalRating = recipeRatings.fold<double>(0, (sum, r) => sum + (r['rating'] as double)) + rating;\n_recipes[recipeIndex].averageRating = totalRating / (recipeRatings.length + 1);"
+        }
+      ]
+    },
+    {
+      "heading": "إدارة التصنيفات (Categories CRUD)",
+      "items": [
+        {
+          "type": "p",
+          "text": "القسم // ──── Categories CRUD ──── عند السطر 683 يوفّر عمليات إدارة كاملة على قائمة التصنيفات _categories."
+        },
+        {
+          "type": "table",
+          "header": ["الدالة", "الوصف"],
+          "rows": [
+            ["addCategory(CategoryModel category)", "تُضيف تصنيفًا جديدًا إلى _categories وترجع الكائن."],
+            ["updateCategory(CategoryModel category)", "تبحث عن التصنيف بالمعرف؛ إن لم يوجد ترفع Exception('التصنيف غير موجود')، وإلا تستبدله بالجديد."],
+            ["deleteCategory(String id)", "تُزيل التصنيف فيزيائيًا من القائمة وترجع true أو false."],
+            ["getAllCategories()", "تُرجع نسخة (copy) من كل التصنيفات لمنع تعديل القائمة الأصلية من الخارج."],
+            ["getCategoryById(String id)", "تبحث عن التصنيف بالمعرف وترجعه أو ترجع null."]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "إدارة سلة المهملات (Trash Management)",
+      "items": [
+        {
+          "type": "p",
+          "text": "القسم // ──── Trash Management ──── عند السطر 716 يعمل جنبًا إلى جنب مع أسلوب الحذف الناعم ويوفّر استرجاع أو حذفًا نهائيًا للوصفات."
+        },
+        {
+          "type": "table",
+          "header": ["الدالة", "الوصف"],
+          "rows": [
+            ["getTrashRecipes()", "تُرجع كل الوصفات التي تحمل isDeleted=true (أي الموجودة حاليًا في سلة المهملات)."],
+            ["restoreRecipe(String id)", "تعيد الوصفة من السلة بإرجاع isDeleted=false وتحديث updatedAt، وترجع true أو false."],
+            ["permanentDeleteRecipe(String id)", "تحذف الوصفة نهائيًا من _recipes وتُزيل أيضًا كل تعليقاتها (من _comments) وتقييماتها (من _ratings) المرتبطة بها."]
+          ]
+        },
+        {
+          "type": "code",
+          "text": "static bool permanentDeleteRecipe(String id) {\n  final index = _recipes.indexWhere((r) => r.id == id);\n  if (index == -1) return false;\n  _recipes.removeAt(index);\n  _comments.removeWhere((c) => c.recipeId == id);\n  _ratings.removeWhere((r) => r['recipeId'] == id);\n  return true;\n}"
+        }
+      ]
+    },
+    {
+      "heading": "إدارة البلاغات (Reports)",
+      "items": [
+        {
+          "type": "p",
+          "text": "القسم // ──── Reports ──── عند السطر 739 يتيح للمستخدمين الإبلاغ عن وصفات أو تعليقات غير لائقة، وللمشرفين معالجة هذه البلاغات."
+        },
+        {
+          "type": "table",
+          "header": ["الدالة", "الوصف"],
+          "rows": [
+            ["addReport(ReportModel report)", "تُضيف بلاغًا جديدًا إلى قائمة _reports وترجع الكائن."],
+            ["getAllReports()", "تُرجع نسخة من كل البلاغات لعرضها في شاشة إدارة المشرف."],
+            ["resolveReport(String id)", "تضع حالة البلاغ إلى ReportStatus.resolved وتُسجّل وقت الحل resolvedAt بوقت الآن."],
+            ["dismissReport(String id)", "تضع حالة البلاغ إلى ReportStatus.dismissed (رفض البلاغ) وتُسجّل وقت الحل."]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "تبدأ كل بلاغات القائمة الافتراضية بحالة ReportStatus.pending، وتتحوّل لاحقًا إلى resolved أو dismissed عند معالجتها من المشرف."
+        }
+      ]
+    },
+    {
+      "heading": "سجل النشاطات (Activity Logs)",
+      "items": [
+        {
+          "type": "p",
+          "text": "القسم // ──── Activity Logs ──── عند السطر 766 يراقب النشاطات داخل التطبيق للحفاظ على الشفافية وتوفير سجل للمشرف."
+        },
+        {
+          "type": "table",
+          "header": ["الدالة", "الوصف"],
+          "rows": [
+            ["addLog(ActivityLogModel log)", "تُضيف سجل نشاط جديدًا إلى _activityLogs وترجع الكائن."],
+            ["getAllLogs()", "تُرجع نسخة من كل السجلات مرتبة تنازليًا حسب التاريخ createdAt، بحيث يظهر الأحدث أولًا."]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "تتبّع الزيارات والإحصائيات (Visits Tracking)",
+      "items": [
+        {
+          "type": "p",
+          "text": "القسم // ──── Visits Tracking ──── عند السطر 778 يقدّم أدوات قياس تفاعل المستخدمين مع الوصفات من خلال تتبّع عدد الزيارات اليومي والكلي."
+        },
+        {
+          "type": "table",
+          "header": ["الدالة", "الوصف"],
+          "rows": [
+            ["incrementVisits(String recipeId)", "تزيد visitCount للوصفة بواحد ثم تسجّل زيارة اليوم الحالي في _visits؛ إن وُجد سجل لنفس الوصفة واليوم يزيده، وإلا يُنشئ سجلًا جديدًا بعدد 1."],
+            ["getVisitCount(String recipeId)", "تُرجع عدد زيارات الوصفة الكلي أو الرقم 0 إذا لم توجد."],
+            ["getDailyVisits()", "تُجمع الزيارات اليومية عبر كل الوصفات في خريطة date→count ثم تُرجع قائمة مرتبة تصاعديًا حسب التاريخ (تُستخدم لرسم الرسوم البيانية)."],
+            ["getTotalVisits()", "تُجمع visitCount عبر كل الوصفات وترجع إجمالي الزيارات في التطبيق."]
+          ]
+        },
+        {
+          "type": "code",
+          "text": "final today = DateTime.now().toIso8601String().substring(0, 10);\nfinal visitIndex = _visits.indexWhere((v) => v['recipeId'] == recipeId && v['date'] == today);\nif (visitIndex != -1) {\n  _visits[visitIndex]['count'] = (_visits[visitIndex]['count'] as int) + 1;\n} else {\n  _visits.add({'recipeId': recipeId, 'date': today, 'count': 1});\n}"
+        }
+      ]
+    },
+    {
+      "heading": "ملاحظات حول معالجة الصور وSupabase",
+      "items": [
+        {
+          "type": "p",
+          "text": "على الرغم من أن بعض وصفات القائمة الافتراضية تشير تعليقيًا إلى مسارات صور (في auth_service.dart مثال: // profileImage: 'assets/images/...')، فإن النسخة الحالية من RecipeService تعتمد على النموذج RecipeModel لعرض الوصفة دون إدارة مباشرة لروابط الصور داخل الأسطر البرمجية للعمليات."
+        },
+        {
+          "type": "p",
+          "text": "تطبّق الخدمة حاليًا نمط البيانات في الذاكرة (in-memory) وكل الدوال تعمل على القوائم الثابتة. عند الربط مع Supabase سيتم تحويل هذه الدوال إلى استدعاءات غير متزامنة (async) ترسل/تستقبل JSON وتطابق حقول النموذج مع أعمدة الجداول: recipes وcategories وcomments وratings وreports وactivity_logs وvisits. حقلان شائعان هنا هما isApproved وisDeleted يُستخدمان للاعتماد والحذف الناعم على مستوى قاعدة البيانات أيضًا."
+        },
+        {
+          "type": "note",
+          "title": "بنية البيانات",
+          "text": "نظرًا لأن كل النماذج (RecipeModel وغيرها) توفر دالة toMap() وfromMap()، يمكن تسلسل أي سجل إلى JSON وحفظه محليًا (عبر LocalStorageService) أو إرساله إلى Supabase بنفس البنية."
+        }
+      ]
+    }
+  ],
+  "conclusion": "تُعدّ RecipeService العمود الفقري لمنطق الوصفات في التطبيق، إذ تجمع بين تخزين البيانات الافتراضية في الذاكرة ومجموعة شاملة من الدوال لتغطية دورة حياة الوصفة كاملة: من الإضافة والتحديث والحذف الناعم، مرورًا بالبحث والتصفية حسب التصنيف أو الطاهي، وإدارة الإعجابات والتعليقات والردود، وتحديث متوسط التقييم، وإدارة التصنيفات، وسلة المهملات، والبلاغات، وسجل النشاطات، وتتبّع الزيارات. بفضل اعتمادها على النماذج القياسية، تُبنى البنية لتكون جاهزة للربط مع طبقة التخزين المحلي عبر LocalStorageService أو مع قاعدة بيانات سحابية مثل Supabase دون تغيير جذري في الواجهات المنطقية التي تستهلكها الشاشات."
+}

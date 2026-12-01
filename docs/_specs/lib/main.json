@@ -1,0 +1,82 @@
+{
+  "file_path": "lib/main.dart",
+  "title": "نقطة إطلاق التطبيق main.dart — الإقلاع وتسجيل المزوّدات وإعداد MaterialApp",
+  "lines": 69,
+  "summary": "هذا الملف هو نقطة الدخول الأساسية لتطبيق «دار المأكولات» (منصة مشاركة الوصفات المنزلية): فيه يتم تهيئة Flutter ثم تهيئة Supabase، وضبط اتجاه الجهاز العمودي ومظهر شريط الحالة، ثم تشغيل الواجهة الجذرية DarAlmakulatApp التي تُسجّل المزوّدات الأربعة (AuthProvider، RecipeProvider، AdminProvider، ChatProvider) عبر MultiProvider وتعريف MaterialApp بكل إعداداته من الثيم والاتجاه RTL واللغات والمسارات والشاشة الابتدائية.",
+  "sections": [
+    {
+      "heading": "الدالة الرئيسية main مع Bootstrapping",
+      "items": [
+        {"type": "code", "text": "void main() async {\n  WidgetsFlutterBinding.ensureInitialized();\n  await SupabaseConfig.initialize();\n\n  SystemChrome.setPreferredOrientations([\n    DeviceOrientation.portraitUp,\n    DeviceOrientation.portraitDown,\n  ]);\n  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(\n    statusBarColor: Colors.transparent,\n    statusBarIconBrightness: Brightness.light,\n  ));\n  runApp(const DarAlmakulatApp());\n}"},
+        {"type": "num", "items": [
+          "WidgetsFlutterBinding.ensureInitialized(): تأكيد ربط المنصة قبل أي استدعاء async قبل runApp.",
+          "await SupabaseConfig.initialize(): تهيئة عميل Supabase بالرابط والمفتاح قبل عرض الواجهات حتى لا تفشل أي طلبات أولية.",
+          "SystemChrome.setPreferredOrientations: تقييد الاتجاه بالعمودي فقط (أعلى/أسفل) لمنع التناوب الأفقي.",
+          "SystemChrome.setSystemUIOverlayStyle: جعل شريط الحالة شفافًا بأيقونات ساطعة (فاتحة) تكتمل مع AppBar البني الداكن.",
+          "runApp(const DarAlmakulatApp()): تشغيل شجرة الواجهات."
+        ]}
+      ]
+    },
+    {
+      "heading": "الصنف الجذري DarAlmakulatApp وشجرة Provider",
+      "items": [
+        {"type": "p", "text": "DarAlmakulatApp هو StatelessWidget يُعيد MultiProvider يغلّف MaterialApp، والمزوّدات الأربعة كلها ChangeNotifierProvider:"},
+        {"type": "code", "text": "MultiProvider(\n  providers: [\n    ChangeNotifierProvider(create: (_) => AuthProvider()..init()),\n    ChangeNotifierProvider(create: (_) => RecipeProvider()..init()),\n    ChangeNotifierProvider(create: (_) => AdminProvider()),\n    ChangeNotifierProvider(create: (_) => ChatProvider()),\n  ],\n  child: MaterialApp(...),\n)"},
+        {"type": "p", "text": "AuthProvider وRecipeProvider يستدعيان init() فور الإنشاء (بالمعامل cascade ..init) لتبدأ استعادة الجلسة وتحميل الوصفات والتصنيفات قبل وصول المستخدم لأي شاشة، بينما AdminProvider وChatProvider يتحمّلان بياناتهما فقط عند فتح الشاشات المعنية."}
+      ]
+    },
+    {
+      "heading": "إعداد MaterialApp",
+      "items": [
+        {"type": "table", "header": ["الإعداد", "القيمة", "الوصف"], "rows": [
+          ["title", "'دار المأكولات'", "اسم التطبيق المعروض في مدير المهام."],
+          ["debugShowCheckedModeBanner", "false", "إخفاء شارة DEBUG."],
+          ["theme / darkTheme", "AppTheme.lightTheme / AppTheme.darkTheme", "الثيم الفاتح والداكن من config/theme.dart."],
+          ["themeMode", "ThemeMode.light", "تثبيت الوضع الفاتح فقط (لا يتبع نظام الجهاز)."],
+          ["locale", "Locale('ar', 'SA')", "اللغة العربية السعودية كإعداد رئيسي."],
+          ["supportedLocales", "[Locale('ar', 'SA')]", "قائمة اللغات المدعومة (العربية فقط)."],
+          ["localizationsDelegates", "Global* delegates", "تفعيل ترجمة مكونات Flutter للنصوص الافتراضية."],
+          ["initialRoute", "AppRoutes.splash", "شاشة الانطلاق splash التي تقرر الوجهة التالية."],
+          ["routes", "AppRoutes.routes", "خريطة المسارات من config/routes.dart."]
+        ]}
+      ]
+    },
+    {
+      "heading": "غلاف التطبيق (builder) مع الاتجاه RTL",
+      "items": [
+        {"type": "code", "text": "builder: (context, child) {\n  return OfflineBanner(\n    child: Directionality(\n      textDirection: TextDirection.rtl,\n      child: child!,\n    ),\n  );\n},"},
+        {"type": "num", "items": [
+          "Directionality.tv يفرض اتجاه النص من اليمين لليسار على كامل الشجرة تطبيقًا للعربية.",
+          "OfflineBanner هو غلاف ذكي يتحقق من الاتصال بالإنترنت ويعرض شريطًا علويًا أحمر عند انقطاع الاتصال فوق كل الشاشات.",
+          "child! يُضمن وجود الواجهة الفرعية (مغلفات Navigator) عبر فحص عدم الفارغية."
+        ]}
+      ]
+    },
+    {
+      "heading": "الاستيرادات الرئيسية",
+      "items": [
+        {"type": "p", "text": "يستورد الملف flutter/material، flutter/services (SystemChrome)، flutter_localizations/flutter_localizations (delegates الترجمة)، provider/provider، وconfig/theme وconfig/routes وconfig/supabase_config، والمزوّدات الأربعة، وwidgets/offline_banner."}
+      ]
+    },
+    {
+      "heading": "سير التشغيل منذ الإقلاع",
+      "items": [
+        {"type": "num", "items": [
+          "تُنفَّذ main: تهيئة الربط ثم Supabase ثم اتجاهات الشاشة ثم تنفيذ runApp.",
+          "يُنشئ MultiProvider المزوّدات ليبدأ AuthProvider استعادة الجلسة وRecipeProvider تحميل البيانات فورًا.",
+          "يُبنى MaterialApp بالثيم الفاتح والاتجاه RTL واللغة العربية.",
+          "تُفتح شاشة splash (المسار /) التي تنتظر auth.initialized لتقرر الذهاب إلى onboarding/login أو إلى home حسب حالة الدخول."
+        ]}
+      ]
+    },
+    {
+      "heading": "ملاحظات على القرارات",
+      "items": [
+        {"type": "note", "title": "ملاحظة الثيم", "text": "themeMode مثبّت على ThemeMode.light رغم تعريف darkTheme، أي أن الوضع الداكن غير مُفعّل عمليًا حاليًا في واجهة المستخدم."},
+        {"type": "note", "title": "ملاحظة اللغات", "text": "دعم لغة واحدة فقط (العربية) مع إعدادها RTL جبريًا عبر builder والمزود locale، وهو مناسب لمنصة عربية بالكامل."},
+        {"type": "note", "title": "ملاحظة المعمارية", "text": "جميع المزوّدات تُسجّل في الجذر هذا يضمن توفرها لكل شاشة عبر context.read/watch لكن التطبيق لا يستخدم routing مع مُهيّئ قائم على AuthProvider بل يعتمد splash كموزّع."}
+      ]
+    }
+  ],
+  "conclusion": "باختصار، main.dart هو المركز الإداري للإقلاع: يهيّئ Flutter وSupabase، يضبط الاتجاه العمودي ومظهر شريط الحالة، يسجّل المزوّدات الأربعة عبر MultiProvider مع بدء تحميل AuthProvider وRecipeProvider فورًا، ويُشغّل MaterialApp بثيم فاتح إلزامي ولغة عربية واتجاه RTL وشاشة انطلاق splash، محاطًا بـ OfflineBanner لعرض حالة الاتصال، وهي نقطة الانطلاق التي تتحكم بكل عوامل التشغيل الأولية للتطبيق."
+}

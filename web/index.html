@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="دار المأكولات - منصة ومجتمع تفاعلي يجمع عشاق الطهي لمشاركة أشهى الوصفات المنزلية الأصيلة وكتب الطبخ.">
+  <meta name="keywords" content="طبخ, وصفات, طعام, أكلات, دار المأكولات, طهاة, كتب طبخ, فيديوهات طبخ">
+  <meta name="application-name" content="دار المأكولات">
+  <meta name="version" content="1.0.1">
+  <meta name="build-number" content="2">
+  <meta name="author" content="دار المأكولات">
+
+  <!-- ═══ ضبط منفذ العرض للهواتف (يمنع التكبير/التصغير التلقائي والمساحات الفارغة) ═══ -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="دار المأكولات">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <!-- موارد الإقلاع الحرجة: شعار اللودر وخط الواجهة العربي -->
+  <link rel="preload" as="image" href="icons/loader-logo.webp" type="image/webp" fetchpriority="high">
+  <link rel="preload" as="font" href="assets/assets/fonts/cairo/Cairo-Regular.ttf" type="font/ttf" crossorigin>
+
+  <title>دار المأكولات - منصة مشاركة الطعام والوصفات</title>
+  <link rel="manifest" href="manifest.json">
+
+  <script>
+    // إزالة الواجهة المهجورة Intl.v8BreakIterator قبل تهيئة محرك Flutter،
+    // حتى يستخدم Intl.Segmenter الحديثة ويختفي تحذير الإهمال من Lighthouse.
+    (function () {
+      try {
+        if (typeof Intl !== 'undefined' && 'v8BreakIterator' in Intl) {
+          delete Intl.v8BreakIterator;
+        }
+      } catch (e) {
+        /* تجاهل: بعض المتصفحات تمنع الحذف */
+      }
+    })();
+  </script>
+
+  <style>
+    /* ═══ إصلاح المساحة الفارغة التي تظهر بعد استخدام الكيبورد على الويب ═══
+       نمنع تمرير صفحة HTML نفسها (Flutter يدير التمرير داخل لوحته)،
+       حتى لا تبقى الصفحة مُزاحة للأسفل بعد إغلاق لوحة المفاتيح.
+       ملاحظة: لا نفرض أبعاداً على عناصر Flutter الداخلية لأن المحرّك
+       يضبط أبعادها بنفسه حسب viewInsets. */
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background-color: #000000;
+    }
+
+    body {
+      position: fixed;
+      inset: 0;
+      -webkit-text-size-adjust: 100%;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    #web-brand-loader {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, #140F09 0%, #000000 72%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+    #web-brand-loader img {
+      width: 128px;
+      height: 128px;
+      border-radius: 50%;
+      border: 2px solid rgba(212, 162, 76, 0.85);
+      box-shadow: 0 0 32px rgba(212, 162, 76, 0.32);
+      background-color: #000000;
+      object-fit: cover;
+    }
+    #web-brand-loader .brand-name {
+      margin-top: 16px;
+      color: #F3C669;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+    }
+  </style>
+</head>
+<body>
+  <div id="web-brand-loader" aria-hidden="true">
+    <img src="icons/loader-logo.webp" width="128" height="128" alt="دار المأكولات" fetchpriority="high" decoding="async" />
+    <div class="brand-name">دار المأكولات</div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var loader = document.getElementById('web-brand-loader');
+      if (loader) {
+        loader.style.opacity = '0';
+        setTimeout(function () {
+          if (loader.parentNode) loader.parentNode.removeChild(loader);
+        }, 380);
+      }
+    });
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+
+  <script>
+    // ═══ إعادة حساب أبعاد العرض بعد إغلاق لوحة المفاتيح على متصفحات الهاتف ═══
+    // على أندرويد (Chrome) قد تُغلق لوحة المفاتيح دون إطلاق حدث window.resize،
+    // فيبقى Flutter على الارتفاع المصغّر وتظهر مساحة فارغة أسفل الشاشة.
+    // الحل: إطلاق resize بعدة تأخيرات (فترة حركة إغلاق الكيبورد) وبعد فقدان
+    // التركيز، حتى يعيد المحرّك حساب أبعاده وviewInsets.
+    (function () {
+      var timers = [];
+
+      function fireResize() {
+        window.dispatchEvent(new Event('resize'));
+      }
+
+      function clearTimers() {
+        for (var i = 0; i < timers.length; i++) {
+          clearTimeout(timers[i]);
+        }
+        timers = [];
+      }
+
+      function refreshViewport() {
+        clearTimers();
+
+        // فوراً في الإطار التالي، ثم بعد انتهاء حركة الكيبورد.
+        requestAnimationFrame(fireResize);
+        [120, 300, 600, 1000].forEach(function (delay) {
+          timers.push(
+            setTimeout(function () {
+              // بعض المتصفحات تُبقي الصفحة مُزاحة للأسفل بعد الكيبورد.
+              if (window.scrollX !== 0 || window.scrollY !== 0) {
+                window.scrollTo(0, 0);
+              }
+              fireResize();
+            }, delay)
+          );
+        });
+      }
+
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', refreshViewport);
+        window.visualViewport.addEventListener('scroll', refreshViewport);
+      }
+
+      // عند إغلاق الكيبورد عبر زر الرجوع أو سهم الإخفاء يفقد الحقل التركيز
+      // غالباً قبل تغيّر أبعاد النافذة.
+      document.addEventListener('focusout', function () {
+        setTimeout(refreshViewport, 0);
+      });
+
+      // عند العودة للتطبيق من الخلفية أو تغيّر الاتجاه
+      window.addEventListener('orientationchange', refreshViewport);
+      window.addEventListener('pageshow', refreshViewport);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) refreshViewport();
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "file_path": "lib/screens/admin/reports_screen.dart",
+  "title": "شاشة التقارير (غلاف بسيط لشاشة إدارة التقارير)",
+  "lines": 11,
+  "summary": "ملف صغير جدًا يعمل كطبقة غلاف (wrapper): يعرّف ReportsScreen كـ StatelessWidget يُعيد مباشرةً الـ ManageReportsScreen المستوردة من manage_reports_screen.dart، ولا يحتوي على أي منطق أو واجهة خاصة به.",
+  "sections": [
+    {
+      "heading": "المحتوى الكامل للملف",
+      "items": [
+        {"type": "p", "text": "يتكوّن الملف من 11 سطرًا فقط: استيراد Flutter material وأي استيراد للشاشة الهدف، وتعريف فئة StatelessWidget بسيطة تُعيد شاشة التقارير الفعلية."},
+        {"type": "code", "text": "import 'package:flutter/material.dart';\nimport 'manage_reports_screen.dart';\n\nclass ReportsScreen extends StatelessWidget {\n  const ReportsScreen({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return const ManageReportsScreen();\n  }\n}"}
+      ]
+    },
+    {
+      "heading": "الدور المعماري",
+      "items": [
+        {"type": "bullet", "text": "ReportsScreen ليست شاشة قائمة بذاتها بل نقطة دخول/إعادة تصدير للواجهة الحقيقية ManageReportsScreen."},
+        {"type": "bullet", "text": "بما أنها ثابتة const والتعريف المباشر لها، فهي لا تحمل أي حالة، تفاعلات، بيانات، أو طلبات شبكة."},
+        {"type": "bullet", "text": "البنية تتيح للمطورين تغيير تنفيذ التقارير لاحقًا في مكان واحد دون تغيير نقاط الاستدعاء التي تشير إلى ReportsScreen."}
+      ]
+    }
+  ],
+  "conclusion": "ملف الغلاف هذا يوضّح نمط إعادة التصدير في المشروع: فالحالة الفعلية ومحتوى التقارير مفوّضان بالكامل إلى ManageReportsScreen في الملف المجاور manage_reports_screen.dart، بينما يحافظ ReportsScreen على ثبات واجهة الاستدعاء للأجزاء الأخرى من التطبيق."
+}

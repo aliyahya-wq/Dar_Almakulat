@@ -1,0 +1,185 @@
+{
+  "file_path": "lib/screens/recipes/drafts_screen.dart",
+  "title": "شاشة مسودات الوصفات (Drafts Screen) — إدارة الوصفات غير المكتملة قبل نشرها",
+  "lines": 659,
+  "summary": "شاشة تعرض قائمة بالوصفات غير المكتملة (المسودات) التي لم تُنشر بعد، وتتيح للمستخدم إنشاء مسودة جديدة، متابعة تعديلها، ونشرها للمراجعة الإدارية، أو حذفها نهائيًا. تعتمد الشاشة على بيانات داخلية (In-memory) مُحوَّلة بالكامل ولا تستخدم أي مزوّد أو تخزين محلي أو خادم حقيقي؛ إذ تُخزَّن المسودات في قائمة _drafts مبدئيًا بعيّنتين جاهزتين، وتُدار عملياتها النموذجية (إنشاء/تعديل/نشر/حذف) عبر حوارات AlertDialog مع رسائل SnackBar للتأكيد.",
+  "sections": [
+    {
+      "heading": "نظرة عامة على الشاشة ودورها",
+      "items": [
+        {
+          "type": "p",
+          "text": "تُعد DraftsScreen من شاشات قسم الوصفات، وهي StatefulWidget، مهمتها عرض المسودات كنموذج أولي (Prototype) لدورة حياة الوصفة قبل النشر. تُسوّق الشاشة نفسها في عنوان AppBar باسم «مسودات الوصفات». أهم ما يميّزها أن جميع البيانات محلية داخل الذاكرة وليست مستمرة: أي مسودة تُنشأ أو تُعدَّل أو تُحذف تختفي عند إعادة فتح الشاشة، ويُعاد تحميل العيّنتين الافتراضيتين من البداية."
+        },
+        {
+          "type": "note",
+          "title": "ملاحظة معمارية",
+          "text": "الشاشة لا تستورد أي Provider (لا RecipeProvider ولا AuthProvider) ولا أي خدمة تخزين، لذا فإنها تعمل كمحاكاة مؤقتة لواجهة المسودات فقط، وهي قابلة للربط لاحقًا بالطبقة البينية المناسبة."
+        },
+        {
+          "type": "code",
+          "text": "final List<RecipeDraft> _drafts = [\n  RecipeDraft(id: '1', title: 'كنافة نابلسية', ...),\n  RecipeDraft(id: '2', title: 'فتة حمص', ...),\n];"
+        }
+      ]
+    },
+    {
+      "heading": "نموذج البيانات RecipeDraft",
+      "items": [
+        {
+          "type": "p",
+          "text": "عُرِّف نموذج RecipeDraft في نفس الملف (السطور 5-48) كنموذج Dart بسيط غير مرتبط بأي قاعدة بيانات، ويحمل كل الحقول التي قد تحتاجها وصفة قيد الإعداد: معرف فريد id، اسم title، وصف اختياري описательная description، قائمتا ingredients و steps، وزمن الطهي cookingTime، وعدد الأشخاص servings، وتاريخا الإنشاء والتحديث createdAt و updatedAt."
+        },
+        {
+          "type": "table",
+          "header": ["الحقل", "النوع", "الوظيفة"],
+          "rows": [
+            ["id", "String", "معرّف فريد للمسودة، يُنشأ غالبًا من الطابع الزمني DateNow"],
+            ["title", "String", "اسم الوصفة (إلزامي عند الإنشاء)"],
+            ["description", "String?", "وصف اختياري يظهر في البطاقة بسطر واحد"],
+            ["ingredients / steps", "List<String>", "قائمتا المكونات والخطوات، تبقى فارغتين في مسودة جديدة"],
+            ["cookingTime / servings", "int", "زمن الطهي (دقيقة) وعدد الأشخاص بقيم فرضية 0 و1"],
+            ["createdAt / updatedAt", "DateTime", "وقتا الإنشاء وآخر تعديل؛ يحدَّث updatedAt تلقائيًا عند التعديل"]
+          ]
+        },
+        {
+          "type": "code",
+          "text": "RecipeDraft copyWith({ String? title, String? description, ... }) {\n  return RecipeDraft(\n    id: id,\n    updatedAt: DateTime.now(), // تحديث وقت التعديل تلقائيًا\n    ...\n  );\n}"
+        }
+      ]
+    },
+    {
+      "heading": "حالة الشاشة وحقول التحكم (State)",
+      "items": [
+        {
+          "type": "p",
+          "text": "الحالة تتكوّن من قائمة المسودات _drafts وستة حقول TextEditingController تُستخدم لإعادة تعبئة الحوارات عند الإنشاء أو التعديل: _titleController و _descController للاسم والوصف، و _ingredientController و _stepController لقائمتي المكونات والخطوات (تُصرَّف لكنها لا تُستخدم فعليًا في الحوارات الحالية)، و _timeController و _servingsController للأرقام. جميع المتحكمات تُحرَّر في dispose."
+        },
+        {
+          "type": "code",
+          "text": "final TextEditingController _titleController = TextEditingController();\nfinal TextEditingController _timeController = TextEditingController();\nfinal TextEditingController _servingsController = TextEditingController();"
+        }
+      ]
+    },
+    {
+      "heading": "إنشاء مسودة جديدة (_showCreateDraftDialog)",
+      "items": [
+        {
+          "type": "p",
+          "text": "تُفتح الشاشة بصندوق عائم FloatingActionButton (أيقونة + بلون AppTheme.primaryOrange) يستدعي _showCreateDraftDialog. الحوار (AlertDialog بعنوان «مسودة جديدة») يحتوي: حقلاً للاسم مطلوبًا (يُشار إليه بـ *)، وحقل وصف اختياريًا، وصفًا من حقلين رقميين للوقت والأشخاص موزّعة بـ Row مع Expanded اعتمادًا على الاتجاه RTL."
+        },
+        {
+          "type": "p",
+          "text": "عند الضغط على «إنشاء»: لا يتم الإجراء إلا إذا كان الاسم غير فارغ بعد إزالة الفراغات، ثم تُضاف مسودة جديدة id من DateNow.millisecondsSinceEpoch، مع ترك قائمتي المكونات والخطوات فارغتين، ويُغلَق الحوار وتُعرض SnackBar خضراء بعبارة «تم إنشاء المسودة بنجاح». زر «إلغاء» يغلق الحوار دون أي تغيير."
+        },
+        {
+          "type": "code",
+          "text": "id: DateTime.now().millisecondsSinceEpoch.toString(),\nif (_titleController.text.trim().isNotEmpty) { ... }"
+        }
+      ]
+    },
+    {
+      "heading": "عرض القائمة وبناء بطاقة المسودة",
+      "items": [
+        {
+          "type": "p",
+          "text": "في build يُغلَّف كل شيء بـ Directionality بالنص RTL، ثم Scaffold فيه AppBar يحمل العداد النصي «X مسودة» في actions عند وجود مسودات، مع زر رجوع على شكل Icons.arrow_forward_ios يدعم الاتجاه العربي. الجسد: إذا كانت القائمة فارغة تُعرض _buildEmptyState (وهي EmptyStatePresets.noDrafts)، وإلا تُبنى ListView.builder بالحشوة 16 ويُبنى لكل عنصر _buildDraftCard."
+        },
+        {
+          "type": "p",
+          "text": "بطاقة _buildDraftCard (سطور 462-615) عبارة عن Container أبيض بحواف دائرية وظل AppTheme.cardShadow، تتكوّن من: (1) رأس فيه أيقونة edit_note داخل مربع بلون Warning شفاف مع اسم المسودة ووصفها بسطر واحد مع اقتصاص، وزر PopupMenuButton بأيقونة more_vert؛ (2) شريط سفلي خلفيته رمادية فاتحة gery.shade50 يعرض معلومات عبر _buildInfoChip: زمن الطهي (أيقونة access_time)، عدد الأشخاص (people_outline)، عدد المكونات (list_alt)، وفي الطرف المقابل نص «تعديل منذ X» المحسوب بالدالة _getTimeAgo."
+        },
+        {
+          "type": "code",
+          "text": "String _getTimeAgo(DateTime dateTime) {\n  final difference = DateTime.now().difference(dateTime);\n  if (difference.inMinutes < 60) return 'منذ ${difference.inMinutes} دقيقة';\n  else if (difference.inHours < 24) return 'منذ ${difference.inHours} ساعة';\n  else return 'منذ ${difference.inDays} يوم';\n}"
+        }
+      ]
+    },
+    {
+      "heading": "إجراءات البطاقة عبر القائمة المنسدلة",
+      "items": [
+        {
+          "type": "p",
+          "text": "زر more_vert في رأس كل بطاقة يفتح PopupMenuButton بخيارات ثلاثة تُستدعى فيها الحوارات المناسبة، وتتطابق ألوان الأيقونات مع الدلالة (برتقالي للتعديل، أخضر للنشر، أحمر للحذف)."
+        },
+        {
+          "type": "table",
+          "header": ["الخيار (value)", "الأيقونة واللون", "الإجراء المنفَّذ"],
+          "rows": [
+            ["edit", "Icons.edit — AppTheme.primaryOrange", "فتح _showEditDraftDialog(draft) لمتابعة التعديل"],
+            ["publish", "Icons.publish — AppTheme.success", "فتح _showPublishDialog(draft) لإرسالها للمراجعة"],
+            ["delete", "Icons.delete — AppTheme.error", "فتح _showDeleteDraftDialog(draft) للحذف النهائي"]
+          ]
+        },
+        {
+          "type": "code",
+          "text": "onSelected: (value) {\n  if (value == 'edit') { _showEditDraftDialog(draft); }\n  else if (value == 'publish') { _showPublishDialog(draft); }\n  else if (value == 'delete') { _showDeleteDraftDialog(draft); }\n}"
+        }
+      ]
+    },
+    {
+      "heading": "متابعة تعديل المسودة (_showEditDraftDialog)",
+      "items": [
+        {
+          "type": "p",
+          "text": "يشكّل هذا الحوار «متابعة التحرير» في دورة الحياة: يُملأ مسبقًا ببيانات المسودة الحالية (name والوصف والوقت والأشخاص من draft.title وغيرها)، ثم عند ضغط «حفظ» يبحث setState عن فهرس المسودة بـ indexWhere حسب id ويستبدلها بنتيجة draft.copyWith مع المدخلات الجديدة، ويلاحظ أن copyWith يحدّث updatedAt تلقائيًا إلى الآن فيتنعكس عبارة «تعديل منذ...» في البطاقة. يعرض SnackBar خضراء «تم حفظ التعديلات»."
+        },
+        {
+          "type": "code",
+          "text": "final index = _drafts.indexWhere((d) => d.id == draft.id);\nif (index != -1) {\n  _drafts[index] = draft.copyWith(\n    title: _titleController.text.trim(),\n    cookingTime: int.tryParse(_timeController.text) ?? 0,\n    servings: int.tryParse(_servingsController.text) ?? 1,\n  );\n}"
+        }
+      ]
+    },
+    {
+      "heading": "نشر المسودة (_showPublishDialog)",
+      "items": [
+        {
+          "type": "p",
+          "text": "حوار تأكيد بعنوان «نشر الوصفة» ونصه «هل تريد نشر X؟ سيتم نشرها للمراجعة من الإدارة». عند تأكيد «نشر» تُحذف المسودة من القائمة بـ removeWhere ويُعرض SnackBar خضراء «تم إرسال X للمراجعة». وهنا تنتقل المسودة افتراضيًا إلى مرحلة مراجعة الإدارة، لكن الشاشة لا تتضمن أي ربط فعلي بعملية النشر أو بقائمة الوصفات المنشورة."
+        },
+        {
+          "type": "p",
+          "text": "ملاحظة: زر «نشر» يعمل حتى لو كانت قائمتا المكونات والخطوات فارغتين؛ لا يوجد تحقق من اكتمال البيانات قبل النشر."
+        }
+      ]
+    },
+    {
+      "heading": "حذف المسودة (_showDeleteDraftDialog)",
+      "items": [
+        {
+          "type": "p",
+          "text": "حوار تأكيد بعنوان «حذف المسودة» يسأل «هل تريد حذف X نهائيًا؟». زر الحذف ملوّن بلون AppTheme.error ويُنفّذ setState مع removeWhere على id ثم يغلق الحوار ويعرض SnackBar حمراء «تم حذف المسودة». زر «إلغاء» يلغي دون تغيير."
+        }
+      ]
+    },
+    {
+      "heading": "الحالة الفارغة وإنهاء الحالة",
+      "items": [
+        {
+          "type": "p",
+          "text": "عند انتهاء المسودات تُعرض EmptyStatePresets.noDrafts() من widgets/empty_state_widget.dart (سطر 184)، وتبقى الشاشة مع الزر العائم لإمكانية إنشاء مسودة جديدة. كما تُحرَّر جميع المتحكمات الستة في dispose لتجنب تسرُّب الذاكرة."
+        }
+      ]
+    },
+    {
+      "heading": "خلاصة دورة الحياة والملاحظات النهائية",
+      "items": [
+        {
+          "type": "num",
+          "items": [
+            "الإنشاء: مسودة جديدة بقائمة مكونات وخطوات فارغة وبيانات تعريفية أساسية.",
+            "متابعة التعديل: عبر حوار تعديل يُحدّث updatedAt ويُحفظ عبر copyWith.",
+            "النشر: تأكيد ثم إزالة المسودة بوصفها أُرسلت للمراجعة الإدارية.",
+            "الحذف: تأكيد ثم إزالة نهائية من القائمة.",
+            "الاستمرارية: جميع العمليات في الذاكرة فقط دون تخزين فعلي أو مزامنة مع الخادم؛ المسودات الافتراضية تُعاد على كل فتح."
+          ]
+        },
+        {
+          "type": "note",
+          "title": "ملاحظة تنفيذية",
+          "text": "حقل _ingredientController و _stepController يُعلنان ويُصرَّفان لكن لا يُربطان بأي حقل في الحوارات، ما يشير إلى أن إدارة مكوّنات/خطوات المسودة مؤجلة للربط بشاشة إضافة الوصفة الفعلية."
+        }
+      ]
+    }
+  ],
+  "conclusion": "شاشة DraftsScreen توفّر تجربة كاملة لإدارة مسودات الوصفات (إنشاء، متابعة تعديل، نشر للمراجعة، حذف) بدعم كامل للغة العربية RTL وألوان الهوية (البرتقالي، الأخضر الزيتوني، الأحمر)، لكنها نموذج أولي يعتمد على حالة داخل الذاكرة بعينّتين تجريبيتين دون أي اتصال بطبقة البيانات، بحيث يمثّل جاهزًا للربط لاحقًا بمزود أو خدمة حفظ حقيقية للمسودات."
+}

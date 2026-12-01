@@ -1,0 +1,111 @@
+{
+  "file_path": "lib/screens/recipes/favorite_recipes_screen.dart",
+  "title": "شاشة المفضلة (Favorite Recipes Screen) — عرض الوصفات المُفضّلة وإزالتها",
+  "lines": 295,
+  "summary": "شاشة StatefulWidget تعرض الوصفات التي أعجب بها (فضّلها) المستخدم الحالي، وتجمعها محليًا بفلترة قائمة RecipeProvider.recipes حسب احتواء r.likedByUserIds على user.id المستخرجة من AuthProvider. توفر الشاشة: حالة طلب تسجيل دخول عند غياب المستخدم مع زر انتقال إلى شاشة تسجيل الدخول، وحالة فارغة عبر EmptyStatePresets.noFavorites، وقائمة بطاقات لكل وصفة تعرض التفاصيل واسم الشيف عبر FutureBuilder على getUserById، مع إمكانية إزالة الوصفة من المفضلة بثلاث طرق (زر القلب، سحب Dismissible، وأزرار تسبّب SnackBar مع زر «تراجع» للاستعادة).",
+  "sections": [
+    {
+      "heading": "نظرة عامة على الشاشة ودورها",
+      "items": [
+        {
+          "type": "p",
+          "text": "FavoriteRecipesScreen شاشة «المفضلة» من قسم الوصفات، وظيفتها إظهار وصفات المستخدم المفضلة نتيجة إعجابه (Like) بها. تعتمد على AuthProvider للحصول على المستخدم الحالي، و RecipeProvider لقائمة الوصفات الكاملة التي تُصفّى محليًا. لا توجد استدعاءات شبكية خاصة بالمفضلة؛ فالفلترة تتم في الذاكرة على المخزون الحالي للمزوّد."
+        }
+      ]
+    },
+    {
+      "heading": "حالة الشاشة وتحميل المفضلة (_loadFavorites)",
+      "items": [
+        {
+          "type": "p",
+          "text": "الحالة تحوي متغيرًا واحدًا هو _favorites من نوع List<RecipeModel> يبدأ فارغًا، ويُستدعى في initState. في _loadFavorites يُقرأ المستخدم الحالي؛ إن كان null تُنهى الدالة، وإلا تُصفى كل وصفات RecipeProvider.recipes بحيث تُبقى فقط الوصفات التي يحتوي r.likedByUserIds على user.id. أي أن المفضلة = الوصفات التي أعجب بها المستخدم فعليًا في الخادم ضمن حالة المزوّد."
+        },
+        {
+          "type": "code",
+          "text": "final allRecipes = context.read<RecipeProvider>().recipes;\n_favorites = allRecipes\n    .where((r) => r.likedByUserIds.contains(user.id))\n    .toList();"
+        }
+      ]
+    },
+    {
+      "heading": "إزالة من المفضلة (_removeFromFavorites)",
+      "items": [
+        {
+          "type": "p",
+          "text": "الدالة تُستخدم كآلية الإزالة الأساسية: تقرأ المستخدم، ثم تستدعي context.read<RecipeProvider>().unlikeRecipe(recipe.id, user.id) — التي تنفّذ حذف الإعجاب عبر SupabaseService وتحدّث likedByUserIds داخل المزوّد — ثم تزيل الوصفة من _favorites عبر removeWhere وأخيرًا تعرض SnackBar «تمت إزالة X من المفضلة» بلون 0xFFFF8F00 تتضمن SnackBarAction بعنوان «تراجع»."
+        },
+        {
+          "type": "p",
+          "text": "زرّ «تراجع» يعكس العملية: يستدعي context.read<RecipeProvider>().likeRecipe(recipe.id, user.id) لإعادة الإعجاب، ثم إذا كانت الشاشة mounted يعيد تحميل _favorites بالاتصال بـ _loadFavorites داخل setState لتظهر الوصفة مجددًا."
+        },
+        {
+          "type": "code",
+          "text": "await context.read<RecipeProvider>().unlikeRecipe(recipe.id, user.id);\nsetState(() { _favorites.removeWhere((r) => r.id == recipe.id); });\naction: SnackBarAction(\n  label: 'تراجع',\n  onPressed: () async {\n    await context.read<RecipeProvider>().likeRecipe(recipe.id, user.id);\n    if (mounted) { setState(() { _loadFavorites(); }); }\n  },\n),"
+        }
+      ]
+    },
+    {
+      "heading": "بناء الواجهة وشريط التطبيق",
+      "items": [
+        {
+          "type": "p",
+          "text": "Scaffold بشريط AppBar عنوانه «المفضلة» في المنتصف بخلفية AppTheme.primaryGreen، وعند وجود مفضلات تظهر شارة عدّاد بيضية في actions تعرض عدد _favorites داخل دائرة بيضاء شفافة. الجسد له ثلاث حالات بحسب أولوية: user == null → _buildLoginPrompt، ثم _favorites.isEmpty → _buildEmptyState، وإلا → _buildFavoritesList."
+        }
+      ]
+    },
+    {
+      "heading": "حالة طلب تسجيل الدخول (_buildLoginPrompt)",
+      "items": [
+        {
+          "type": "p",
+          "text": "عند غياب المستخدم تُعرض رسالة مركزية من أيقونة favorite_border رمادية (80) مع نص «سجّل الدخول لعرض المفضلة» وتحته إرشاد «أضف وصفاتك المفضلة للوصول إليها بسرعة»، ثم زر ElevatedButton.icon بعرض كامل (double.infinity) وعنوان «تسجيل الدخول» ينقل عبر Navigator.pushNamed إلى AppRoutes.login. تُفضَّل هذه الرسالة حتى قبل الحالة الفارغة لأن عرض المفضلة بلا تسجيل دخول لا معنى له."
+        }
+      ]
+    },
+    {
+      "heading": "حالة الفراغ",
+      "items": [
+        {
+          "type": "p",
+          "text": "عند عدم وجود مفضلات تُعرض EmptyStatePresets.noFavorites() (سطر 127 في widgets/empty_state_widget.dart)."
+        }
+      ]
+    },
+    {
+      "heading": "قائمة المفضلة وبطاقاتها (_buildFavoritesList)",
+      "items": [
+        {
+          "type": "p",
+          "text": "ListView.builder بحشوة من Responsive.padding (12 على الجوال). كل عنصر ملفوف بـ Dismissible بمفتاح Key(recipe.id) واتجاه سحب DismissDirection.endToStart مع خلفية حمراء فيها أيقونة delete ونص «حذف» بمحاذاة نهاية الاتجاه العربي، وعند الإتمام يُستدعى onDismissed: (_) => _removeFromFavorites(recipe)."
+        },
+        {
+          "type": "p",
+          "text": "داخل Dismissible بطاقة Card ملفوفة بـ InkWell تفتح تفاصيل الوصفة عبر _navigateToRecipeDetail الذي يستدعي Navigator.pushNamed إلى AppRoutes.recipeDetail بوسيطة recipeId. البطاقة صف أفقي: صورة 95×95 (ClipRRect + Image.asset عبر recipe.image أو أيقونة restaurant)، ثم عمود يحتوي العنوان، واسم الشيف عبر FutureBuilder<dynamic> على future: context.read<AuthProvider>().getUserById(recipe.chefId) يُظهر chef.name عند توفر البيانات (وأيضًا يتجاهل الفراغ) — إضافة لصف معلومات فيه: نجمة برتقالية مع averageRating.toStringAsFixed(1)، وأيقونة access_time مع «recipe.cookingTime دقيقة»، وقلب أحمر مع likesCount."
+        },
+        {
+          "type": "code",
+          "text": "final chefFuture = context.read<AuthProvider>().getUserById(recipe.chefId);\nFutureBuilder<dynamic>(\n  future: chefFuture,\n  builder: (context, snapshot) { ... chef == null ? SizedBox.shrink() : chef.name ... },\n)"
+        }
+      ]
+    },
+    {
+      "heading": "طرق إزالة الوصفة من المفضلة",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الطريقة", "العنصر", "السلوك"],
+          "rows": [
+            ["زر القلب الحمراء", "IconButton بأيقونة favorite حمراء 28 مع tooltip «إزالة من المفضلة»", "استدعاء _removeFromFavorites(recipe) مباشرة وحرق الوصفة وإظهار SnackBar"],
+            ["سحب البطاقة", "Dismissible بعكس الاتجاه (endToStart)", "خلفية حمراء «حذف» ثم استدعاء _removeFromFavorites عن onDismissed"],
+            ["زر «تراجع»", "SnackBarAction داخل SnackBar", "إعادة likeRecipe واستعادة الوصفة في _favorites"]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "ملاحظات",
+          "text": "الإزالة في طريقة السحب مخصّصة فقط للبطاقات المغلفة؛ ولا توجد آلية تعديل أو مشاركة داخل هذه الشاشة، بينما يُترك التنقل الكامل للتفاصيل للمستخدم. كما أن _loadFavorites تتم مرة واحدة عند initState ولا تنصت لتغييرات RecipeProvider تلقائيًا، لذا يُعاد تحميلها عند العودة اليدوية أو عبر زر التراجع."
+        }
+      ]
+    }
+  ],
+  "conclusion": "FavoriteRecipesScreen شاشة بسيطة تعتمد على فلترة محلية لمخزون RecipeProvider وفق likedByUserIds بالنسبة لمستخدم AuthProvider الحالي، وتوفر تجربة إزالة سلسة بأكثر من طريقة (زر القلب، سحب Dismissible) مع قدرة على التراجع الفوري، وعرض بيانات الشيف اسمًا عبر FutureBuilder، مع حالات واجهة منفصلة لغير المسجَّلين وللقائمة الفارغة. تُعد من أبسط شاشات القسم وتتصل بالخادم فقط عبر likeRecipe/unlikeRecipe وgetUserById من خلال المزوّدات."
+}

@@ -1,0 +1,137 @@
+{
+  "file_path": "lib/screens/home/search_screen.dart",
+  "title": "شاشة البحث الشامل (SearchScreen) - منصة مشاركة الوصفات المنزلية",
+  "lines": 214,
+  "summary": "شاشة بحث منفصلة تفتح من التطبيق وتسمح بكتابة استعلام بحث فوري في حقل داخل شريط التطبيق، مع عرض اقتراحات «الأكثر بحثاً» قبل إجراء أي بحث، ثم عرض النتائج في شبكة بطاقات أو حالة فراغ، بناءً على استدعاء searchRecipes من RecipeProvider.",
+  "sections": [
+    {
+      "heading": "نظرة عامة على الملف",
+      "items": [
+        {
+          "type": "p",
+          "text": "يعرّف الملف شاشة SearchScreen وهي StatefulWidget مع حالة _SearchScreenState، ولا تُبنى إلا بكونها شاشة مستقلة بمسار named route الخاص بها، وتستقل عن البحث المضمّن في الشاشة الرئيسية. يعتمد البحث هنا على محرك searchRecipes الموجود في RecipeProvider."
+        },
+        {
+          "type": "table",
+          "header": ["التصنيف", "التفاصيل"],
+          "rows": [
+            ["المكوّنات", "SearchScreen (StatefulWidget), _SearchScreenState (State)"],
+            ["عدد الأسطر", "214 سطراً"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "الاستيرادات (Imports)",
+      "items": [
+        {
+          "type": "p",
+          "text": "الاستيرادات مشابهة لشاشات الواجهة: أساسيات Material و Provider، ثم routes و theme و recipe model و recipe_provider و responsive و recipe_card و empty_state_widget."
+        },
+        {
+          "type": "code",
+          "text": "import 'package:flutter/material.dart';\nimport 'package:provider/provider.dart';\nimport '../../config/routes.dart';\nimport '../../config/theme.dart';\nimport '../../models/recipe.dart';\nimport '../../providers/recipe_provider.dart';\nimport '../../utils/responsive.dart';\nimport '../../widgets/recipe_card.dart';\nimport '../../widgets/empty_state_widget.dart';"
+        }
+      ]
+    },
+    {
+      "heading": "حالة الشاشة ودورة الحياة",
+      "items": [
+        {
+          "type": "code",
+          "text": "final TextEditingController _searchController = TextEditingController();\nfinal FocusNode _focusNode = FocusNode();\nList<RecipeModel> _results = [];\nbool _hasSearched = false;"
+        },
+        {
+          "type": "table",
+          "header": ["الحقل", "النوع", "الدور"],
+          "rows": [
+            ["_searchController", "TextEditingController", "يربط حقل نص البحث بالحالة ويُستخدم للقراءة والمسح"],
+            ["_focusNode", "FocusNode", "يضبط تركيز لوحة المفاتيح على الحقل فور فتح الشاشة"],
+            ["_results", "List<RecipeModel>", "يخزن نتائج البحث الحالية"],
+            ["_hasSearched", "bool", "يميز بين أول عرض (الاقتراحات) وبعد تنفيذ أول بحث"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "في initState يُستدعى _focusNode.requestFocus() ليفتح الحقل ولوحة المفاتيح تلقائياً عند الدخول. وفي dispose يُحرر كل من _searchController و _focusNode."
+        },
+        {
+          "type": "code",
+          "text": "@override\nvoid initState() {\n  super.initState();\n  _focusNode.requestFocus();\n}"
+        }
+      ]
+    },
+    {
+      "heading": "منطق البحث (_onSearch)",
+      "items": [
+        {
+          "type": "p",
+          "text": "الدالة غير المتزامنة _onSearch تتحقق أولاً من نص مشطوب المسافات: إن كان فارغاً تُصفَّر النتائج ويُعاد _hasSearched إلى false ليعود عرض الاقتراحات، وإلا تستدعي searchRecipes من RecipeProvider بعد trim ثم تحدّث _results و _hasSearched=true. لا يوجد Debounce صريح؛ فالبحث يتفاعل مع كل حرف عبر onChanged مباشرة."
+        },
+        {
+          "type": "code",
+          "text": "Future<void> _onSearch(String query) async {\n  if (query.trim().isEmpty) {\n    setState(() { _results = []; _hasSearched = false; });\n    return;\n  }\n  final results = await context.read<RecipeProvider>().searchRecipes(query.trim());\n  setState(() { _results = results; _hasSearched = true; });\n}"
+        }
+      ]
+    },
+    {
+      "heading": "هيكل build (build) والاتجاه",
+      "items": [
+        {
+          "type": "p",
+          "text": "يغلّف build الشاشة بـ Directionality رTL ثم Scaffold بخلفية AppBar خضراء اللون AppTheme.primaryGreen وألوان أمامية بيضاء، وعنوان يحتوي صفاً: زر رجوع بسهم يساري Icons.arrow_forward_ios يطبق Navigator.pop، أيقونة بحث، حقل TextField مرن بعلامة «ابحث عن وصفة، مكون، أو شيف...»، وزر مسح (Icons.clear) يظهر فقط عند امتلاء الحقل؛ و body يعتمد على _buildBody."
+        },
+        {
+          "type": "code",
+          "text": "if (_searchController.text.isNotEmpty)\n  IconButton(icon: const Icon(Icons.clear, color: Colors.black54), ...)\nelse\n  const SizedBox(width: 8)"
+        }
+      ]
+    },
+    {
+      "heading": "التفرع الثلاثي لـ body (_buildBody)",
+      "items": [
+        {
+          "type": "num",
+          "items": [
+            "إن لم يجرِ أي بحث بعد (!_hasSearched) تُعرض الاقتراحات _buildSuggestions.",
+            "إن جرت نتائج بحث فارغة تُعرض حالة الفراغ _buildEmptyState عبر EmptyStatePresets.noSearchResults.",
+            "وإلا تُعرض النتائج _buildResults في شبكة."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "اقتراحات الأكثر بحثاً (_buildSuggestions)",
+      "items": [
+        {
+          "type": "p",
+          "text": "تأخذ قائمة الوصفات من RecipeProvider ثم تفرز نسخة منها تنازلياً حسب visitCount وتأخذ أول 5 وصفات، وتعرضها وسط ListView تحت عنوان «الأكثر بحثاً». كل اقتراح ListTile بأيقونة Icons.trending_up داخل دائرة خضراء، وعنوان الوصفة، وسطر يحتوي مدة الطهي والتقييم («'${recipe.cookingTime} دقيقة • ${recipe.averageRating.toStringAsFixed(1)} ★'»). النقر يفتح صفحة التفاصيل AppRoutes.recipeDetail بمعرّف الوصفة recipeId."
+        },
+        {
+          "type": "code",
+          "text": "final popularRecipes = context.read<RecipeProvider>().recipes\n  ..sort((a, b) => b.visitCount.compareTo(a.visitCount));\nfinal topRecipes = popularRecipes.take(5).toList();"
+        }
+      ]
+    },
+    {
+      "heading": "عرض النتائج (_buildResults)",
+      "items": [
+        {
+          "type": "p",
+          "text": "عمود يعرض أولاً عدد النتائج كعنوان «${_results.length} نتيجة»، ثم شبكة GridView.builder بعدد أعمدة متجاوب Responsive.gridCrossAxisCount ونسبة أبعاد جوّالية 0.68، وكل عنصر RecipeCard بلا دالة onLikeToggle (إعجاب غير مقنن هنا)."
+        }
+      ]
+    },
+    {
+      "heading": "ملاحظات",
+      "items": [
+        {
+          "type": "note",
+          "title": "الاستجابة والأخطاء",
+          "text": "لا توجد معالجة صريحة لأخطاء searchRecipes داخل الشاشة، فالفشل يُعامل كقائمة فارغة. كما أن فرز «الأكثر بحثاً» يعدّل القائمة الحية من Provider في الذاكرة (sort على نفس المرجع بعد operator cascade) مما يغير ترتيبها داخل بقية الشاشات أثناء الجلسة."
+        }
+      ]
+    }
+  ],
+  "conclusion": "شاشة خفيفة ومركزة مهمتها الوحيدة البحث في الوصفات: تفتح بتركيز تلقائي على الحقل، تقدم اقتراحات شائعة قبل البحث، تنفذ البحث الفوري عبر RecipeProvider مع كل حرف، وتعرض النتائج بشبكة متجاوبة أو حالة فراغ واضحة، مع إبقاء التنقل للتفاصيل من خلال مسار named موحّد."
+}

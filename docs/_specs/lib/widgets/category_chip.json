@@ -1,0 +1,67 @@
+{
+  "file_path": "lib/widgets/category_chip.dart",
+  "title": "شريحة الفئة CategoryChip",
+  "lines": 95,
+  "summary": "شريحة (Chip) قابلة للنقر لعرض فئة وصفات مع حالتين: محددة (مختارة) وغير محددة، مع تدرج لوني وأيقونة ونص قابل للتخصيص، وتوزيع أيقونات تلقائي حسب اسم الفئة. تُستخدم في صفوف/قوائم تصفية الفئات لفرز الوصفات المقدمة في الخلاصة.",
+  "sections": [
+    {
+      "heading": "نظرة عامة",
+      "items": [
+        {"type": "p", "text": "مكوّن StatelessWidget يجمع بين واجهة لمس أنيقة وأسلوب اختيار بصري واضح. عند اختيار فئة يتغير اللون إلى البرتقالي الأساسي بخلفيات/حدود/ظلال متميزة، بينما غير المحددة تبقى بيضاء بحدود كريمية."}
+      ]
+    },
+    {
+      "heading": "خصائص المنشئ",
+      "items": [
+        {"type": "table", "header": ["الخاصية", "النوع/الافتراضي", "الغرض"], "rows": [
+          ["name", "String (مطلوب)", "اسم الفئة المعروض ويُستخدم لاستنتاج الأيقونة"],
+          ["icon", "IconData? (اختياري)", "أيقونة مخصصة تحل محل الافتراضية"],
+          ["isSelected", "bool (false)", "يشير إلى حالة الاختيار ويُغيّر التنسيق"],
+          ["onTap", "VoidCallback (مطلوب)", "إجراء الضغط"]
+        ]},
+        {"type": "code", "text": "const CategoryChip({super.key, required this.name, this.icon,\n  this.isSelected = false, required this.onTap});"}
+      ]
+    },
+    {
+      "heading": "استنتاج الأيقونة الافتراضية",
+      "items": [
+        {"type": "p", "text": "_getDefaultIcon(String catName) تفحص اسم الفئة وتُعيد أيقونة مناسبة:"},
+        {"type": "bullet", "text": "الكل -> grid_view_rounded"},
+        {"type": "bullet", "text": "حلويات -> cake_rounded"},
+        {"type": "bullet", "text": "مقبلات -> tapas"},
+        {"type": "bullet", "text": "شوربات -> soup_kitchen"},
+        {"type": "bullet", "text": "مشروبات -> local_cafe_rounded"},
+        {"type": "bullet", "text": "سلط -> eco_rounded"},
+        {"type": "bullet", "text": "رئيسية/الأطباق -> restaurant_rounded"},
+        {"type": "bullet", "text": "غير المعروف -> food_bank_rounded"}
+      ]
+    },
+    {
+      "heading": "بنية build()",
+      "items": [
+        {"type": "p", "text": "يحدد displayIcon = icon ?? _getDefaultIcon(name)، ثم GestureDetector(onTap) يلف AnimatedContainer بمدة 250ms ومنحنى easeInOut يغيّر العرض عند تغيّر isSelected."},
+        {"type": "p", "text": "الأنماط عند الاختيار مقابل غير الاختيار:"},
+        {"type": "num", "items": [
+          "الخلفية: برتقالي أساسي عند التحديد / أبيض عند عدمه.",
+          "الحدود: برتقالي بحواف دائرية 24 سمك 1.5 عند التحديد / لون كريمي 0xFFE8D5BE عند عدمه.",
+          "الظل: برتقالي بشفافية 0.3 blur 12 عند التحديد / بني داكن (0xFF4A3B2A) بشفافية 0.06 blur 6 عند عدمه."
+        ]},
+        {"type": "code", "text": "AnimatedContainer(duration: const Duration(milliseconds: 250),\n  curve: Curves.easeInOut, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),\n  decoration: BoxDecoration(color: isSelected ? AppTheme.primaryOrange : Colors.white,\n    borderRadius: BorderRadius.circular(24), border: Border.all(...), boxShadow: ...),"}
+      ]
+    },
+    {
+      "heading": "محتوى الشريحة",
+      "items": [
+        {"type": "p", "text": "Row بمحاذاة أفقية صغيرة (MainAxisSize.min) يضم أيقونة بحجم 17 (بيضاء عند التحديد، أخضر زيتوني عند عدمه) ونص بحجم 13، عند التحديد وزن 700 بلون أبيض، وبدون تحديد وزن 500 بلون النص الأساسي."},
+        {"type": "code", "text": "Text(name, style: AppTheme.cairo(fontSize: 13,\n  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,\n  color: isSelected ? Colors.white : AppTheme.textPrimaryLight))"}
+      ]
+    },
+    {
+      "heading": "إعادة الاستخدام",
+      "items": [
+        {"type": "p", "text": "يُستخدم في صفوف/قوائم الفلاتر الأفقية: تمرر الشاشة قائمة الفئات وتبني CategoryChip لكل واحدة مع isSelected حسب الفئة النشطة وonTap لتحديث حالة الاختيار في خلاصة الوصفات (عبر RecipeProvider/دوال الفرز). كما توضع شريحة «الكل» في بداية الصف لعرض كل الوصفات."}
+      ]
+    }
+  ],
+  "conclusion": "CategoryChip توفر آلية تصفية واضحة وسهلة الاستخدام للفئات بزر اختيار متحرك وأيقونات ذات معنى لكل نوع، مما يسهّل على المستخدم تصفح الوصفات حسب فئة معينة ويمنح المطوّر إضافة فئات جديدة بسهولة عبر قوالب الأيقونات الجاهزة."
+}

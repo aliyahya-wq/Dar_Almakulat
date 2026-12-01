@@ -1,0 +1,403 @@
+{
+  "file_path": "lib/services/supabase_service.dart",
+  "title": "خدمة Supabase Service — طبقة الوصول إلى قاعدة البيانات والمصادقة في تطبيق مشاركة الوصفات المنزلية",
+  "lines": 1225,
+  "summary": "يمثل هذا الملف الطبقة المركزية (Service Layer) التي تربط تطبيق Flutter بخدمة Supabase الخلفية. يوفّر ملفّاً واحداً يعتمد عليه سائر أجزاء التطبيق لتنفيذ كل عمليات المصادقة (Auth)، وإدارة المستخدمين، والوصفات، والتصنيفات، والتعليقات والردود، والإعجابات، والتقييم، والبلاغات، والإشعارات، وطلبات المحادثة والرسائل، والزيارات والإحصائيات، ورفع الصور، والتحكم في سلة المحذوفات. كل دوال الفئة ثابتة (static) وتبني استعلامات SQL عبر مكتبة supabase_flutter، ثم تحوّل النتائج إلى كائنات النماذج (Models) المحلية، مع معالجة أخطاء موحّدة باللغة العربية.",
+  "sections": [
+    {
+      "heading": "تهيئة عميل Supabase (Supabase Client Singleton)",
+      "items": [
+        {
+          "type": "p",
+          "text": "يتم الحصول على عميل Supabase من مثيل واحد عام (Singleton) عبر `Supabase.instance.client`، وهو المثيل الذي تم تهيئته مرة واحدة في إجراء الإقلاع (Main) باستخدام حزمة `supabase_flutter`. لا تُنشأ اتصالات جديدة هنا، بل يُعاد استعمال نفس الكائن في كل الملف."
+        },
+        {
+          "type": "code",
+          "text": "static final SupabaseClient _client = Supabase.instance.client;\nstatic SupabaseClient get client => _client;\nstatic String get currentUid => _client.auth.currentUser?.id ?? '';\nstatic User? get authUser => _client.auth.currentUser;"
+        },
+        {
+          "type": "bullet",
+          "text": "`client` getter يوفّر الوصول العام للعميل إلى بقية أجزاء التطبيق."
+        },
+        {
+          "type": "bullet",
+          "text": "`currentUid` يرجع معرّف المستخدم المسجّل حالياً أو سلسلة فارغة إن لم يكن هناك مستخدم."
+        },
+        {
+          "type": "bullet",
+          "text": "`authUser` يرجع كائن المستخدم المُصادَق من Supabase Auth مباشرة."
+        },
+        {
+          "type": "note",
+          "title": "مولّد المعرّفات",
+          "text": "تُعرَّف دالة `_generateId()` على مستوى الملف، وتولّد معرّفاً نصياً فريداً بدمج طابع الزمن بالميكروثانية مع رقم عشوائي (مثال: `now_microseconds_rand`). تُستخدم هذه الدالة في إدراج معظم السجلات الجديدة في الجداول."
+        }
+      ]
+    },
+    {
+      "heading": "المصادقة (Auth) ومعالجة أخطاء الدخول",
+      "items": [
+        {
+          "type": "p",
+          "text": "تبدأ الدوال في هذا القسم بدالة `_handleAuthError(e)` التي تترجم أخطاء `AuthException` الواردة من Supabase إلى رسائل عربية واضحة للمستخدم وفق رسالة الخطأ الأصلي (مثل: بيانات الدخول غير صحيحة، البريد غير مؤكد، تجاوز حد المحاولات، كلمة مرور ضعيفة، بريد مسجّل مسبقاً...). إن لم يكن الخطأ من نوع `AuthException` تُرجع رسالة عامة عن خطأ غير متوقع."
+        },
+        {
+          "type": "code",
+          "text": "switch (e.message) {\n  case 'Invalid login credentials':\n    return 'البريد الإلكتروني أو كلمة المرور غير صحيحة';\n  case 'Email not confirmed':\n    return 'البريد الإلكتروني غير مؤكد بعد';\n  ...\n}"
+        },
+        {
+          "type": "table",
+          "header": ["الدالة", "الجدول المتأثر", "الغرض"],
+          "rows": [
+            ["register", "profiles", "إنشاء حساب: تسجيل عبر Auth ثم إدراج ملف المستخدم في profiles"],
+            ["login", "profiles", "تسجيل الدخول، وقراءة الملف، وإنشائه تلقائياً إن لم يوجد، وفحص الحظر"],
+            ["logout", "-", "تسجيل الخروج عبر auth.signOut()"],
+            ["getCurrentUser", "profiles", "جلب بيانات المستخدم الحالي من جدول profiles"],
+            ["getUserById", "profiles", "جلب ملف مستخدم محدّد حسب المعرّف"],
+            ["updateProfile", "profiles", "تحديث بيانات ملف المستخدم"],
+            ["uploadProfileImage / setProfileImage", "profiles + Storage profiles", "رفع صورة الملف إلى التخزين وتخزين رابطها"],
+            ["getAllChefs / getAllUsers / getDeletedUsers", "profiles", "جلب الطهاة أو كل المستخدمين أو المحذوفين"],
+            ["deleteUser / restoreUser", "profiles", "حذف/استعادة مستخدم عبر isDeleted"],
+            ["changeUserRole / toggleUserBan", "profiles", "تغيير الدور أو تبديل حالة الحظر"],
+            ["followChef / unfollowChef", "profiles", "متابعة/إلغاء متابعة طاهٍ"],
+            ["isFollowingChef", "profiles", "التحقق من حالة المتابعة"],
+            ["sendPasswordResetEmail", "Auth", "إرسال بريد إعادة تعيين كلمة المرور"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "في دالة `register`، يتم استدعاء `_client.auth.signUp(email, password)`، ثم يُستخرج `uid` من الاستجابة ويُبنى كائن `UserModel` ويُدرج في جدول `profiles` عبر `.from('profiles').insert(userModel.toMap())`."
+        },
+        {
+          "type": "code",
+          "text": "final response = await _client.auth.signUp(email: email, password: password);\nfinal uid = response.user?.id;\n...\nawait _client.from('profiles').insert(userModel.toMap());"
+        },
+        {
+          "type": "p",
+          "text": "في دالة `login` بعد المصادقة تُقرأ بيانات الملف من جدول `profiles` بواسطة `.select().eq('id', uid).maybeSingle()`. إذا لم يوجد ملف (لأن المستخدم أُنشئ من لوحة Supabase مباشرة) يتم إنشاؤه تلقائياً، مع تحديد الدور: أي بريد يحتوي على `admin` يُمنح دور `admin` (و`admin@gmail.com` هو مدير النظام). بعدها يُحوَّل السجل إلى `UserModel.fromMap` وتُفحص خاصية `isBanned`؛ فإذا كان المستخدم محظوراً يُسجَّل خروجه ويُرمى استثناء «تم حظر هذا الحساب»."
+        },
+        {
+          "type": "note",
+          "title": "المتابعة",
+          "text": "دوال المتابعة `followChef`/`unfollowChef` تقرأ ملفي الطرفين (المتابِع والطاهي)، وتضيف/تزيل المعرّفات من مصفوفتي `followingChefIds` و`followersIds` المخزّنتين داخل عمودين في جدول profiles، ثم تكتب القائمتين المحدّثتين لكلا المستخدمين."
+        }
+      ]
+    },
+    {
+      "heading": "الوصفات (Recipes)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الدالة", "الجدول المتأثر", "الغرض"],
+          "rows": [
+            ["addRecipe", "recipes", "إدراج وصفة جديدة مع معرّف مولّد"],
+            ["updateRecipe", "recipes", "تحديث الوصفة وتحديث updatedAt"],
+            ["toggleRecipeApproval", "recipes", "تبديل حالة الموافقة isApproved"],
+            ["deleteRecipe", "recipes", "حذف منطقي عبر isDeleted"],
+            ["getRecipes", "recipes", "جلب الوصفات المفعّلة غير المحذوفة والموافَق عليها"],
+            ["getRecipesByCategory", "recipes", "جلب وصفات تصنيف محدّد"],
+            ["getRecipeById", "recipes", "جلب وصفة واحدة بالمعرّف"],
+            ["searchRecipes", "recipes", "بحث في العنوان والوصف والمكوّنات (فلترة محلية بعد الاستعلام)"],
+            ["getRecipesByChef", "recipes", "جلب وصفات طاهٍ (اختياري: الموافَق عليها فقط)"],
+            ["getAllRecipesForAdmin", "recipes", "جلب كل الوصفات غير المحذوفة (حتى غير الموافَق عليها)"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "عند الإدراج في `addRecipe` تُزال قيمة `id` من الخريطة ويُولّد معرّف جديد عبر `_generateId()`، ثم يُدرج السجل في جدول `recipes` ويُعيد الوصفة مع نسخة تحمل المعرّف الجديد عبر `recipe.copyWith(id: ...)`."
+        },
+        {
+          "type": "code",
+          "text": "final data = recipe.toMap();\ndata.remove('id');\ndata['id'] = _generateId();\nawait _client.from('recipes').insert(data);\nreturn recipe.copyWith(id: data['id']);"
+        },
+        {
+          "type": "p",
+          "text": "دالة `getRecipes` تستعلم فقط عن الوصفات غير المحذوفة والموافَق عليها وترتّبها تنازلياً حسب `createdAt`. أما `getAllRecipesForAdmin` فلا تُطبّق شرط الموافقة لتُعرض كل الوصفات على لوحة التحكم. دالة `getRecipesByChef` تبني استعلاماً ديناميكياً: تضيف شرط `isApproved` فقط عندما تكون البارامتر `onlyApproved = true`."
+        },
+        {
+          "type": "code",
+          "text": "var query = _client.from('recipes').select().eq('chefId', chefId).eq('isDeleted', false);\nif (onlyApproved) { query = query.eq('isApproved', true); }\nfinal data = await query as List<dynamic>;"
+        },
+        {
+          "type": "p",
+          "text": "دالة `searchRecipes` تجلب كل الوصفات النشطة ثم تطبّق البحث في جهة Dart (وليس في قاعدة البيانات): تُفحص انعطاف العنوان والعنوان الوصفي والمكوّنات إن كانت تحتوي على النص المطلوب بعد تحويله إلى أحرف صغيرة (toLowerCase)."
+        }
+      ]
+    },
+    {
+      "heading": "الإعجابات والتقييم (Likes & Ratings)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الدالة", "الجدول المتأثر", "الغرض"],
+          "rows": [
+            ["likeRecipe", "recipes", "إضافة المستخدم إلى قائمة likedByUserIds"],
+            ["unlikeRecipe", "recipes", "إزالة المستخدم من قائمة likedByUserIds"],
+            ["rateRecipe", "ratings + recipes", "إعادة تقييم: حذف تقييم المستخدم السابق، إدراج تقييم جديد، وإعادة حساب المتوسط"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "دالتا الإعجاب تقرآن سجل الوصفة من جدول `recipes`، ويعدّلان مصفوفة `likedByUserIds` المخزّنة داخل عمود في الوصفة نفسها (وليس جدولاً منفصلاً)، ثم يكتبان القائمة المحدّثة."
+        },
+        {
+          "type": "p",
+          "text": "دالة `rateRecipe` تتعامل مع جدول `ratings` المنفصل: تحذف أولاً أي تقييم سابق لنفس المستخدم على نفس الوصفة، ثم تُدرج تقييماً جديداً. بعدها تجلب كل تقييمات الوصفة وتحسب المتوسط الحسابي وتخزّنه في حقل `averageRating` داخل جدول `recipes`."
+        },
+        {
+          "type": "code",
+          "text": "final avg = total / allRatings.length;\nawait _client.from('recipes').update({'averageRating': avg}).eq('id', recipeId);"
+        }
+      ]
+    },
+    {
+      "heading": "التعليقات والردود (Comments & Replies)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الدالة", "الجدول المتأثر", "الغرض"],
+          "rows": [
+            ["addComment", "comments", "إدراج تعليق جديد مع معرّف مولّد"],
+            ["deleteComment / restoreComment", "comments", "حذف/استعادة منطقية عبر isDeleted"],
+            ["getCommentsByRecipe", "comments", "جلب تعليقات وصفة غير المحذوفة ترتيباً تنازلياً"],
+            ["addReply", "comments", "إضافة رد داخل مصفوفة replies للتعليق"],
+            ["deleteReply", "comments", "إزالة رد من مصفوفة replies"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "تُخزَّن التعليقات في جدول `comments`، بينما تُخزَّن الردود (Replies) داخل مصفوفة `replies` في سجل التعليق نفسه. دالة `addReply` تجلب التعليق، تضيف كائن `ReplyModel` إلى المصفوفة، وتكتب المصفوفة المحدّثة. دالة `deleteReply` تحذف الرد المطابق لمعرّفه من المصفوفة."
+        }
+      ]
+    },
+    {
+      "heading": "التصنيفات (Categories)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الدالة", "الجدول المتأثر", "الغرض"],
+          "rows": [
+            ["addCategory", "categories", "إدراج تصنيف جديد مع فحص الأخطاء (جدول غير موجود / اسم مكرر)"],
+            ["updateCategory", "categories", "تحديث تصنيف"],
+            ["deleteCategory / restoreCategory", "categories", "حذف/استعادة منطقية"],
+            ["getAllCategories / getDeletedCategories", "categories", "جلب التصنيفات النشطة أو المحذوفة"],
+            ["getCategoryById", "categories", "جلب تصنيف واحد بالمعرّف"]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "معالجة أخطاء مميزة",
+          "text": "دالة `addCategory` تعالج أخطاء خاصة: إذا كان الخطأ يشير إلى أن جدول `categories` غير موجود (relation does not exist) تُطالب بتنفيذ ملف `supabase_schema.sql`، وإذا كان هناك تكرار في الاسم (duplicate key / unique constraint) تُبلغ أن التصنيف موجود مسبقاً."
+        }
+      ]
+    },
+    {
+      "heading": "البلاغات (Reports)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الدالة", "الجدول المتأثر", "الغرض"],
+          "rows": [
+            ["addReport", "reports", "إدراج بلاغ جديد"],
+            ["getAllReports", "reports", "جلب كل البلاغات"],
+            ["resolveReport", "reports", "تحديد حالة البلاغ إلى resolved مع وقت الحل"],
+            ["dismissReport", "reports", "تحديد حالة البلاغ إلى dismissed مع وقت الحل"]
+          ]
+        },
+        {
+          "type": "code",
+          "text": "await _client.from('reports').update({\n  'status': 'resolved',\n  'resolvedAt': DateTime.now().toIso8601String(),\n}).eq('id', id);"
+        }
+      ]
+    },
+    {
+      "heading": "سلة المحذوفات (Trash Management)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الدالة", "الجدول المتأثر", "الغرض"],
+          "rows": [
+            ["getTrashRecipes", "recipes", "جلب الوصفات المحذوفة منطقياً (isDeleted = true)"],
+            ["getDeletedComments", "comments", "جلب التعليقات المحذوفة"],
+            ["restoreRecipe", "recipes", "استعادة وصفة محذوفة"],
+            ["permanentDeleteRecipe", "recipes, comments, ratings, reports, visits", "حذف نهائي للوصفة وجميع سجلاتها المرتبطة"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "دالة `permanentDeleteRecipe` تحذف الوصفة نهائياً من جدول `recipes` ثم تجمع كل السجلات المرتبطة بها (حسب عمود `recipeId`) من الجداول `comments` و`ratings` و`reports` و`visits` وتحذفها واحداً واحداً لضمان عدم ترك بيانات يتيمة."
+        },
+        {
+          "type": "code",
+          "text": "await _client.from('recipes').delete().eq('id', id);\nfor (final table in ['comments', 'ratings', 'reports', 'visits']) {\n  final rows = await _client.from(table).select().eq('recipeId', id) as List<dynamic>;\n  for (final r in rows) { await _client.from(table).delete().eq('id', r['id']); }\n}"
+        }
+      ]
+    },
+    {
+      "heading": "سجل النشاطات (Activity Logs)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الدالة", "الجدول المتأثر", "الغرض"],
+          "rows": [
+            ["addLog", "activity_logs", "تسجيل نشاط (إخفاء أي فشل حتى لا يكسر التطبيق)"],
+            ["getAllLogs", "activity_logs", "جلب كل السجلات ترتيباً تنازلياً حسب createdAt"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "دالة `addLog` مصمّمة بحيث تبتلع أي استثناء (`catch (_) {}`) مع تعليق توضيحي بأن التسجيل يجب ألا يوقف التطبيق أبداً (Silent fail)."
+        }
+      ]
+    },
+    {
+      "heading": "الإشعارات (Notifications)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الدالة", "الجدول المتأثر", "الغرض"],
+          "rows": [
+            ["addNotification", "notifications", "إدراج إشعار جديد لمعرّف مستخدم"],
+            ["getUserNotifications", "notifications", "جلب إشعارات مستخدم ترتيباً تنازلياً"],
+            ["markNotificationAsRead", "notifications", "تعليم إشعار واحد كمقروء"],
+            ["markAllNotificationsAsRead", "notifications", "تعليم كل إشعارات المستخدم كمقروءة"],
+            ["getUnreadNotificationsCount", "notifications", "عدّ الإشعارات غير المقروءة (select id)"],
+            ["deleteNotification", "notifications", "حذف إشعار نهائي"]
+          ]
+        },
+        {
+          "type": "code",
+          "text": "final data = await _client.from('notifications').select('id')\n    .eq('userId', userId).eq('isRead', false) as List<dynamic>;\nreturn data.length;"
+        }
+      ]
+    },
+    {
+      "heading": "طلبات المحادثة والرسائل (Chat Requests & Messages)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الدالة", "الجدول المتأثر", "الغرض"],
+          "rows": [
+            ["sendChatRequest", "chat_requests", "إنشاء طلب محادثة بحالة pending"],
+            ["getPendingChatRequest", "chat_requests", "التحقق من وجود طلب معلّق بين طرفين"],
+            ["getPendingRequestsForUser", "chat_requests", "جلب الطلبات المعلّقة الموجهة إلى مستخدم"],
+            ["getAcceptedConversations", "chat_requests", "جلب المحادثات المقبولة التي يشارك فيها المستخدم (بشرط or)"],
+            ["respondToChatRequest", "chat_requests", "تحديث حالة الطلب (قبول/رفض)"],
+            ["sendMessage", "messages", "إدراج رسالة جديدة"],
+            ["getConversationMessages", "messages", "جلب رسائل محادثة ترتيباً تصاعدياً"],
+            ["getLastMessage", "messages", "جلب آخر رسالة (limit 1) للمعاينة"],
+            ["getUnreadMessageCount", "messages", "عدّ الرسائل غير المقروءة للطرف الآخر"],
+            ["markMessagesAsRead", "messages", "تعليم رسائل الطرف الآخر كمقروءة"],
+            ["hasExistingAcceptedRequest", "chat_requests", "التحقق من وجود طلب مقبول بين طرفين بأي اتجاه"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "المحادثة تُدار بعملية طلب/قبول: المستخدم يرسل طلباً بحالة `pending`، والمستقبِل يقبل أو يرفض عبر `respondToChatRequest`. دالة `getAcceptedConversations` تستخدم عامل `or` لجلْب الطلبات المقبولة التي يكون فيها المستخدم مُرسلاً أو مستقبِلاً: `.or('senderId.eq.$userId,receiverId.eq.$userId')`."
+        },
+        {
+          "type": "code",
+          "text": "final data = await _client.from('chat_requests').select()\n  .or('senderId.eq.$userId,receiverId.eq.$userId')\n  .eq('status', 'accepted').order('createdAt', ascending: false) as List<dynamic>;"
+        },
+        {
+          "type": "p",
+          "text": "`hasExistingAcceptedRequest` تستخدم شرط `or` مركّباً يغطّي الاتجاهين (`and(senderId.eq.$userId1,receiverId.eq.$userId2),and(senderId.eq.$userId2,receiverId.eq.$userId1)`) مع `maybeSingle` للتحقق من وجود محادثة سابقة. أما دوال عدّ وقراءة الرسائل فتستعمل `neq('senderId', userId)` لاستبعاد رسائل المستخدم نفسه عند حساب غير المقروءة."
+        }
+      ]
+    },
+    {
+      "heading": "الزيارات والإحصائيات (Visits & Stats)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الدالة", "الجدول المتأثر", "الغرض"],
+          "rows": [
+            ["incrementVisits", "recipes + visits", "زيادة visitCount للوصفة وإدراج سجل يومي في visits"],
+            ["getVisitCount", "recipes", "قراءة عدد زيارات وصفة"],
+            ["getTotalVisits", "recipes", "جمع visitCount لكل الوصفات"],
+            ["getDailyVisits", "visits", "تجميع الزيارات اليومية وفرزها حسب التاريخ"],
+            ["getDashboardStats", "profiles, recipes, comments, reports, categories", "حساب إحصائيات لوحة التحكم الرئيسية"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "دالة `incrementVisits` تزيد عداد الوصفة في جدول `recipes` وتدرج سجلاً يومياً في جدول `visits` يحتوي على التاريخ (اليوم فقط بـ `substring(0,10)`) والعدد. دالة `getDailyVisits` تجمع كل سجلات `visits` في خريطة (Map) تجمّع الإجمالي لكل تاريخ ثم تفرز النتائج تصاعدياً حسب التاريخ."
+        },
+        {
+          "type": "p",
+          "text": "دالة `getDashboardStats` تنفّذ استعلامات متوازية منفصلة على جداول profiles وrecipes وcomments وreports وcategories لحساب: عدد المستخدمين، عدد الطهاة، عدد الوصفات، عدد التعليقات، عدد التصنيفات، إجمالي الزيارات (بجمع visitCount)، وعدد البلاغات المعلّقة (status == pending)."
+        }
+      ]
+    },
+    {
+      "heading": "رفع وحذف الصور (Storage)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الدالة", "المخزن", "الغرض"],
+          "rows": [
+            ["uploadImage", "bucket 'recipes'", "رفع صورة والعودة برابطها العام"],
+            ["deleteImage", "bucket 'recipes'", "حذف صورة من التخزين"]
+          ]
+        },
+        {
+          "type": "code",
+          "text": "await _client.storage.from('recipes').uploadBinary(path, bytes);\nreturn _client.storage.from('recipes').getPublicUrl(path);"
+        },
+        {
+          "type": "note",
+          "title": "رفع صور الملفات الشخصية",
+          "text": "تُرفع صور الملفات الشخصية عبر جداول قسم المصادقة في دالة `uploadProfileImage` من المخزن `profiles` بالمسار `profile_images/uid.ext`، ثم يُخزَّن الرابط العام في عمود `profileImage` بجدول profiles."
+        }
+      ]
+    },
+    {
+      "heading": "خريطة شاملة للجداول والأقسام",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الجدول", "الوظيفة", "الأقسام المرتبطة"],
+          "rows": [
+            ["profiles", "بيانات المستخدمين والأدوار والمتابعة والمحذوفين", "المصادقة، إدارة المستخدمين، المتابعة"],
+            ["recipes", "الوصفات والحالات (الموافقة/الحذف) والزيارات والإعجابات", "الوصفات، الإعجابات، التقييم، سلة المحذوفات، الزيارات"],
+            ["comments", "التعليقات والردود والحذف المنطقي", "التعليقات، سلة المحذوفات"],
+            ["ratings", "التقييمات الفردية وإعادة حساب المتوسط", "التقييم"],
+            ["categories", "التصنيفات", "التصنيفات، لوحة التحكم"],
+            ["reports", "البلاغات وحالاتها", "البلاغات، لوحة التحكم"],
+            ["activity_logs", "سجل النشاطات", "سجل النشاطات"],
+            ["notifications", "إشعارات المستخدمين", "الإشعارات"],
+            ["chat_requests", "طلبات وقبول المحادثات", "المحادثة"],
+            ["messages", "رسائل المحادثات وتتبع القراءة", "المحادثة"],
+            ["visits", "سجلات الزيارات اليومية", "الزيارات، لوحة التحكم"]
+          ]
+        },
+        {
+          "type": "bullet",
+          "text": "المصادقة: تسجيل، دخول، خروج، جلب المستخدمين، تحديث الملف، رفع الصورة، إعادة تعيين كلمة المرور."
+        },
+        {
+          "type": "bullet",
+          "text": "الوصفات: إضافة، تحديث، موافقة، حذف، بحث، تصفية حسب الطاهي والتصنيف."
+        },
+        {
+          "type": "bullet",
+          "text": "الإعجابات والتقييم: قوائم الإعجاب المتضمنة في الوصفة، وتقييم بمتوسط محسوب."
+        },
+        {
+          "type": "bullet",
+          "text": "التعليقات والردود: إضافة/حذف التعليق وإدارة الردود المضمّنة."
+        },
+        {
+          "type": "bullet",
+          "text": "البلاغات والإشعارات والمحادثة: إدارة الشكاوى، والإشعارات، وطلبات المحادثة والرسائل."
+        },
+        {
+          "type": "bullet",
+          "text": "الأدمن واللوحة: إحصائيات، سلة محذوفات، إدارة المستخدمين والأدوار، تصنيفات، زيارة يومية."
+        }
+      ]
+    }
+  ],
+  "conclusion": "يمثل ملف supabase_service.dart العمود الفقري للاتصال بين التطبيق وSupabase، حيث يجمع كل عمليات القراءة والكتابة على الجداول الرئيسية (profiles, recipes, comments, ratings, categories, reports, activity_logs, notifications, chat_requests, messages, visits) مع المصادقة والتخزين. يتبع الملف نمط طبقة الخدمة (Service Layer): دوال ثابتة تبني استعلامات منضبطة عبر supabase_flutter، وتحوّل الصفوف إلى نماذج Dart، وتترجم الأخطاء إلى رسائل عربية. يلاحظ اتباع أسلوب الحذف المنطقي (soft delete) عبر أعلام isDeleted لمعظم الكيانات، واستخدام معرّفات مولّدة محلياً بدلاً من الاعتماد على ميزة identity في قاعدة البيانات، ما يعطي التطبيق مرونة في إدارة السجلات والاستعادة."
+}

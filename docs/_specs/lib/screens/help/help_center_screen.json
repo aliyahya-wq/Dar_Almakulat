@@ -1,0 +1,268 @@
+{
+  "file_path": "lib/screens/help/help_center_screen.dart",
+  "title": "شاشة مركز المساعدة: الأسئلة الشائعة والإجراءات السريعة والتواصل والإبلاغ عن المشكلات",
+  "lines": 616,
+  "summary": "هذه الشاشة هي مركز المساعدة والدعم داخل تطبيق منصة مشاركة الوصفات المنزلية. توفر للمستخدم تجربة دعم ذاتي (Self-Service) تشمل: قسم بحث بصري عند أعلى الشاشة (غير فعّال وظيفياً حالياً، فهو حقل إدخال فقط)، شبكة من الإجراءات السريعة (الإبلاغ عن مشكلة، تواصل معنا، تقييم التطبيق، مشاركة التطبيق)، وقسم أسئلة شائعة قابل للطي (ExpansionTile) مبني على بيانات ثابتة مضمّنة داخل الكود، وأخيراً قسم طرق التواصل. لا تعتمد الشاشة على أي خدمات أو موفّري بيانات خارجيين؛ كل محتواها ثابت في الذاكرة، ويتم التعامل مع الحوارات (AlertDialog) وعرض رسائل SnackBar محلياً فقط، مما يعني أن إرسال البلاغ أو الرسالة لا يُنفَّذ فعلياً إلى خادم بل يعرض رسالة نجاح وهمية للمستخدم.",
+  "sections": [
+    {
+      "heading": "الاستيرادات والتبعيات",
+      "items": [
+        {
+          "type": "p",
+          "text": "تستورد الشاشة مكتبة 'flutter/material.dart' التي توفر جميع أدوات واجهة المستخدم الأساسية (Scaffold, AppBar, ListView, ExpansionTile, AlertDialog, TextField وغيرها)، بالإضافة إلى ملف التكوين المحلي '../../config/theme.dart' الذي يوفّر نظام التصميم الثابت للمشروع."
+        },
+        {
+          "type": "code",
+          "text": "import 'package:flutter/material.dart';\nimport '../../config/theme.dart';"
+        },
+        {
+          "type": "p",
+          "text": "من الملف 'theme.dart' يتم استخدام دالة الخط AppTheme.cairo() المستخدمة في كل النصوص، وألوان الثيم مثل AppTheme.oliveGradient و AppTheme.greenButtonShadow و AppTheme.primaryOrange و AppTheme.success و AppTheme.error و AppTheme.starFilled و AppTheme.textSecondaryLight و AppTheme.cardShadow."
+        }
+      ]
+    },
+    {
+      "heading": "تصميم الويدجت: StatefulWidget",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعرف الشاشة الويدجت HelpCenterScreen باعتباره StatefulWidget بسيطاً بلا معاملات (فقط super.key)، مع دالة createState() التي ترجع الحالة _HelpCenterScreenState."
+        },
+        {
+          "type": "code",
+          "text": "class HelpCenterScreen extends StatefulWidget {\n  const HelpCenterScreen({super.key});\n  @override\n  State<HelpCenterScreen> createState() => _HelpCenterScreenState();\n}"
+        },
+        {
+          "type": "p",
+          "text": "اختيار StatefulWidget يعود إلى حاجة الشاشة لامتلاك متحكمات نصوص TextEditingController (تحتاج تحريراً وتنظيفاً) وحالة نصية قابلة للتغيير عبر setState وهي المتغير _selectedIssue الذي يتغير عند اختيار نوع المشكلة من القائمة المنسدلة داخل حوار الإبلاغ."
+        }
+      ]
+    },
+    {
+      "heading": "حقول الحالة State Fields",
+      "items": [
+        {
+          "type": "p",
+          "text": "تحتوي الحالة على متحكمين نصيين: _reportController لوصف المشكلة داخل حوار الإبلاغ، و _emailController للبريد الإلكتروني داخل حوار التواصل. إضافة إلى متغير نصي _selectedIssue لحفظ نوع المشكلة المختار من القائمة المنسدلة."
+        },
+        {
+          "type": "code",
+          "text": "final TextEditingController _reportController = TextEditingController();\nfinal TextEditingController _emailController = TextEditingController();\nString _selectedIssue = '';"
+        },
+        {
+          "type": "p",
+          "text": "يُعاد تهيئة هذين الحقلين في بداية كل حوار: _reportController.clear() و _selectedIssue = '' يتم استدعاؤهما عند فتح حوار الإبلاغ، بينما _emailController.clear() يُستدعى عند فتح حوار التواصل. والسبب هو ضمان عدم تسرّب بيانات الدخول السابقة من جلسة سابقة إلى الجلسة الجديدة."
+        }
+      ]
+    },
+    {
+      "heading": "بيانات الأسئلة الشائعة الثابتة _faqItems",
+      "items": [
+        {
+          "type": "p",
+          "text": "المتغير _faqItems هو قائمة من خرائط Map<String, dynamic> تحتوي تسعة أسئلة وأجوبة ثابتة، مع أيقونة لكل سؤال. وهي بيانات مبرمجة داخل الكود (hardcoded) وليست محمّلة من أي خدمة خارجية. الأسئلة التسعة هي:"
+        },
+        {
+          "type": "num",
+          "items": [
+            "كيف أضيف وصفة جديدة؟ (أيقونة Icons.restaurant_menu) - تجيب بأن الزر العائم '+' في الصفحة الرئيسية يستخدم للإضافة، واشترط أن يكون المستخدم طاهياً معتمداً، مع الإشارة لصفحة طلب الانضمام كطاهٍ.",
+            "كيف أسجل الخروج من جميع الأجهزة؟ (أيقونة Icons.logout) - توجّه إلى الإعدادات ثم خيار تسجيل الخروج من جميع الأجهزة.",
+            "كيف أحفظ وصفة في مجموعاتي؟ (أيقونة Icons.folder_outlined) - تشرح إنشاء مجموعة في صفحة مجموعات الوصفات وإضافة الوصفات إليها من صفحة التفاصيل أو من داخل المجموعة.",
+            "كيف أخطط وجباتي الأسبوعية؟ (أيقونة Icons.calendar_today) - توجّه إلى صفحة خطط الوجبات لاختيار وصفات الفطور والغداء والعشاء لكل يوم.",
+            "كيف أحفظ مسودة وصفة؟ (أيقونة Icons.drafts_outlined) - تشرح إنشاء مسودة جديدة من صفحة مسودات الوصفات وتعديلها ونشرها لاحقاً.",
+            "كيف أتابع طاهياً؟ (أيقونة Icons.person_add_outlined) - توضح المتابعة من صفحة الطهاة أو صفحة الملف الشخصي للطاهي.",
+            "كيف أبلّغ عن محتوى مخالف؟ (أيقونة Icons.flag_outlined) - تشرح استخدام قائمة الخيارات (النقاط الثلاث) على البطاقة ثم اختيار الإبلاغ والسبب.",
+            "كيف أتواصل مع الطهاة؟ (أيقونة Icons.chat_outlined) - توضح إرسال رسالة مباشرة عبر زر الرسالة في ملف الطاهي بعد تسجيل الدخول.",
+            "كيف أغير كلمة المرور؟ (أيقونة Icons.lock_outline) - توجّه إلى صفحة تعديل الملف الشخصي أو خيار نسيت كلمة المرور في تسجيل الدخول."
+          ]
+        },
+        {
+          "type": "code",
+          "text": "final List<Map<String, dynamic>> _faqItems = [\n  {'question': 'كيف أضيف وصفة جديدة؟',\n   'answer': 'يمكنك إضافة وصفة جديدة من خلال الزر العائم \\\"+\\\"...',\n   'icon': Icons.restaurant_menu},\n  // ... ثمانية عناصر أخرى\n];"
+        }
+      ]
+    },
+    {
+      "heading": "أنواع المشكلات الثابتة _issueTypes",
+      "items": [
+        {
+          "type": "p",
+          "text": "قائمة نصية من ستة أنواع للمشكلات تُعرض في القائمة المنسدلة DropdownButtonFormField داخل حوار الإبلاغ: 'مشكلة في التطبيق'، 'محتوى مخالف'، 'إساءة من مستخدم'، 'اقتراح تحسين'، 'مشكلة في الحساب'، و'أخرى'."
+        },
+        {
+          "type": "code",
+          "text": "final List<String> _issueTypes = [\n  'مشكلة في التطبيق', 'محتوى مخالف', 'إساءة من مستخدم',\n  'اقتراح تحسين', 'مشكلة في الحساب', 'أخرى',\n];"
+        }
+      ]
+    },
+    {
+      "heading": "حوار الإبلاغ عن مشكلة _showReportDialog",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعرض هذه الدالة حوار AlertDialog بعنوان 'الإبلاغ عن مشكلة' عبر showDialog. تبدأ بتنظيف حالة الحوار السابقة (تفريغ _reportController وإعادة تعيين _selectedIssue) لضمان بدء نظيف، ثم تبني محتوى الحوار."
+        },
+        {
+          "type": "p",
+          "text": "المحتوى مكوّن من Column داخل SingleChildScrollView مع MainAxisSize.min، ويحتوي عنصرين: الأول DropdownButtonFormField<String> يعرض قائمة أنواع المشكلات مع خاصية initialValue تأخذ القيمة الحالية لـ _selectedIssue إن لم تكن فارغة، ونص تلميح 'نوع المشكلة'. عند اختيار قيمة تُستدعى setState لتحديث _selectedIssue. الثاني TextField يملك 4 أسطر كحد أقصى (maxLines: 4) ويتصل بالمتحكم _reportController مع تلميح 'وصف المشكلة بالتفصيل...'."
+        },
+        {
+          "type": "code",
+          "text": "DropdownButtonFormField<String>(\n  initialValue: _selectedIssue.isNotEmpty ? _selectedIssue : null,\n  items: _issueTypes.map((type) =>\n      DropdownMenuItem(value: type, child: Text(type))).toList(),\n  onChanged: (value) => setState(() => _selectedIssue = value ?? ''),\n  style: AppTheme.cairo(fontSize: 13),\n)"
+        },
+        {
+          "type": "p",
+          "text": "أزرار الحوار (actions) اثنان: زر 'إلغاء' من نوع TextButton يغلق الحوار عبر Navigator.pop(ctx)، وزر 'إرسال' من نوع ElevatedButton يمتنع عن الإغلاق ما لم يتحقق شرطان: أن يكون وصف المشكلة نصاً غير فارغ بعد trim() وأن يكون _selectedIssue غير فارغ. عند تحقق الشرطين يغلق الحوار ويعرض SnackBar أخضر (AppTheme.success) بعبارة 'تم إرسال البلاغ بنجاح. شكراً لك!'. هذا يؤكد أن الإرسال تجريبي/مكاني Pure UI ولا يتم إرسال البيانات فعلياً لأي خادم."
+        },
+        {
+          "type": "note",
+          "title": "ملاحظة تحقق",
+          "text": "زر الإرسال لا يتحقق من صحة البيانات أو يرسلها لأي خدمة؛ إنما يكتفي بفحص وجود نص قيم واختيار نوع، ثم يعرض رسالة نجاح. أي أن زر الإرسال يُفعَّل مفهومياً فقط عند اكتمال الحقلين لكنه لا يقوم بأي عملية خلفية."
+        }
+      ]
+    },
+    {
+      "heading": "حوار التواصل معنا _showContactDialog",
+      "items": [
+        {
+          "type": "p",
+          "text": "دالة مشابهة للإبلاغ لكن بنموذج أبسط: حوار AlertDialog بعنوان 'تواصل معنا' يحتوي حقلين TextField داخل Column مع MainAxisSize.min داخل SingleChildScrollView. الحقل الأول متصل بـ _emailController مع تلميح 'بريدك الإلكتروني'، والثاني بلا متحكم نصي (حقل غير مُتحكم به) للتعبير عن الرسالة مع تلميح 'رسالتك...' و4 أسطر."
+        },
+        {
+          "type": "p",
+          "text": "الأزرار: زر 'إلغاء' يغلق الحوار مباشرة، وزر 'إرسال' يغلق الحوار فوراً ويعرض SnackBar بعبارة 'تم إرسال رسالتك. سنتواصل معك قريباً!' دون أي تحقق من ملء الحقول ودون أي إرسال فعلي."
+        },
+        {
+          "type": "code",
+          "text": "ElevatedButton(\n  onPressed: () {\n    Navigator.pop(ctx);\n    ScaffoldMessenger.of(context).showSnackBar(SnackBar(\n      content: Text('تم إرسال رسالتك. سنتواصل معك قريباً!'),\n      backgroundColor: AppTheme.success,\n    ));\n  },\n  child: Text('إرسال', style: AppTheme.cairo(color: Colors.white)),\n)"
+        }
+      ]
+    },
+    {
+      "heading": "شجرة البناء الرئيسية build()",
+      "items": [
+        {
+          "type": "p",
+          "text": "الدالة build ترجع ويدجت Directionality بمعامل textDirection: TextDirection.rtl لتطبيق الاتجاه من اليمين لليسار على كامل الشاشة، بداخلها Scaffold يحوي AppBar وقائمة ListView كمحتوى."
+        },
+        {
+          "type": "code",
+          "text": "return Directionality(\n  textDirection: TextDirection.rtl,\n  child: Scaffold(\n    appBar: AppBar(title: Text('مركز المساعدة', style: AppTheme.cairo(...)),\n      leading: IconButton(icon: Icon(Icons.arrow_forward_ios), onPressed: () => Navigator.pop(context))),\n    body: ListView(padding: EdgeInsets.all(16), children: [\n      _buildSearchSection(),\n      SizedBox(height: 20),\n      _buildQuickActions(),\n      SizedBox(height: 20),\n      _buildFAQSection(),\n      SizedBox(height: 20),\n      _buildContactSection(),\n      SizedBox(height: 32),\n    ]),\n  ),\n);"
+        },
+        {
+          "type": "p",
+          "text": "AppBar يعرض العنوان 'مركز المساعدة' بخط AppTheme.cairo بوزن w700 وحجم 20 ولون أبيض، مع زر رجوع في اليسار (leading) يستخدم أيقونة Icons.arrow_forward_ios (سهم يشير لليمين بما يتوافق مع RTL) يغلّفها Navigator.pop(context)."
+        },
+        {
+          "type": "p",
+          "text": "الجزء الرئيسي ListView بمسافة حشو 16 حول جميع الجهات، ويضم أربعة أقسام متتالية تفصل بينها مسافات رأسية: قسم البحث (20 سطر)، الإجراءات السريعة (20 سطر)، الأسئلة الشائعة (20 سطر)، ثم قسم التواصل متبوعاً بمسافة سفلية 32. استخدام ListView بدل Column يجعل الصفحة قابلة للتمرير عند طول المحتوى."
+        }
+      ]
+    },
+    {
+      "heading": "قسم البحث _buildSearchSection",
+      "items": [
+        {
+          "type": "p",
+          "text": "يعرض بطاقة بصرية جذابة بتدرج لوني زيتوني AppTheme.oliveGradient مع زوايا دائرية 16 وظل AppTheme.greenButtonShadow، وتحتوي عمودياً على: أيقونة كبيرة Icons.help_outline بيضاء بحجم 48، ثم نص 'كيف يمكننا مساعدتك؟' بخط cairo حجم 20 وبوزن 700، وأخيراً حقل إدخال TextField للتلميح 'ابحث عن إجابة...'."
+        },
+        {
+          "type": "p",
+          "text": "حقل البحث مصمم بتعبئة خلفية شبه شفافة (Colors.white.withValues(alpha: 0.2)) مع أيقونة بحث prefixIcon بيضاء شبه شفافة وحدود منحنية بلا خطوط (borderSide: BorderSide.none). من المهم ملاحظة أن هذا الحقل لا يملك controller ولا onChanged، أي أنه عنصر زخرفي غير وظيفي حالياً: لا تؤدي الكتابة فيه إلى أي تصفية للأسئلة الشائعة."
+        }
+      ]
+    },
+    {
+      "heading": "قسم الإجراءات السريعة _buildQuickActions",
+      "items": [
+        {
+          "type": "p",
+          "text": "يعرض عنوان 'إجراءات سريعة' متبوعاً بصفين (Row) بطاقة Quick Action في كل صف. الصف الأول يحوي: بطاقة 'الإبلاغ عن مشكلة' بلون AppTheme.error وأيقونة Icons.bug_report_outlined تستدعي _showReportDialog، وبطاقة 'تواصل معنا' بلون AppTheme.primaryOrange وأيقونة Icons.email_outlined تستدعي _showContactDialog. الصف الثاني يحوي: بطاقة 'تقييم التطبيق' بلون AppTheme.starFilled وأيقونة Icons.star_outline مع onTap فارغ () => {}، وبطاقة 'مشاركة التطبيق' بلون AppTheme.oliveGreen وأيقونة Icons.share_outlined مع onTap فارغ أيضاً."
+        },
+        {
+          "type": "code",
+          "text": "_buildQuickActionCard(\n  icon: Icons.bug_report_outlined,\n  title: 'الإبلاغ عن مشكلة',\n  color: AppTheme.error,\n  onTap: _showReportDialog,\n)"
+        },
+        {
+          "type": "p",
+          "text": "الدالة المساعدة _buildQuickActionCard تستقبل icon و title و color و onTap، وتبني GestureDetector يحوي Container أبيض بحواف دائرية 14 وظل AppTheme.cardShadow، بداخله عمود فيه حاوية أيقونة بتعبئة لونية شفافة (color.withValues(alpha: 0.1)) وحواف 10، ثم نص العنوان بخط cairo حجم 12 مع توسيط أفقي. التصميم هنا ثابت ويتوسع ليملأ نصف العرض بفضل Expanded."
+        },
+        {
+          "type": "note",
+          "title": "ملاحظة",
+          "text": "بطاقتا 'تقييم التطبيق' و 'مشاركة التطبيق' لديهما معالجات نقر فارغة () => {}، أي أن النقر عليهما لا ينتج أي شيء حالياً وتحتاجان إلى تنفيذ مستقبلي (ربما فتح متجر التطبيقات أو مشاركة النص عبر الشير شيت)."
+        }
+      ]
+    },
+    {
+      "heading": "قسم الأسئلة الشائعة _buildFAQSection و _buildFAQItem",
+      "items": [
+        {
+          "type": "p",
+          "text": "يعرض عنوان 'الأسئلة الشائعة' ثم يمر عبر قائمة _faqItems باستخدام List.generate ليرسم لكل عنصر بطاقة FAQ قابلة للطي عبر _buildFAQItem(index). كل بطاقة عبارة عن Container أبيض بحواف دائرية 12 وظل خفيف (BoxShadow بشفافية black 0.04) يضم ExpansionTile."
+        },
+        {
+          "type": "code",
+          "text": "ExpansionTile(\n  leading: Container(padding: EdgeInsets.all(8), ...\n      child: Icon(item['icon'], color: AppTheme.oliveGreen, size: 20)),\n  title: Text(item['question'], style: AppTheme.cairo(fontSize: 14, fontWeight: FontWeight.w600)),\n  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),\n  children: [Padding(padding: EdgeInsets.fromLTRB(56, 0, 16, 16),\n      child: Text(item['answer'], style: AppTheme.cairo(fontSize: 13,\n          color: AppTheme.textSecondaryLight, height: 1.5)))],\n)"
+        },
+        {
+          "type": "p",
+          "text": "يُعرض السؤال في title بخط 14 وبوزن 600، والأيقونة في leading داخل مربع زيتوني شفاف بحواف 8، والجواب في قائمة الأطفال (children) داخل Padding يبدأ إزاحة يسرى 56 (مقابل الأيقونة) مع لون ثانوي فاتح وارتفاع سطر 1.5 لتحسين القراءة. خاصية الشكل تجعل التوسيع والطي بحواف مستديرة متسقة مع البطاقة."
+        }
+      ]
+    },
+    {
+      "heading": "قسم طرق التواصل _buildContactSection و _buildContactCard",
+      "items": [
+        {
+          "type": "p",
+          "text": "يعرض عنوان 'طرق التواصل' متبوعاً بثلاث بطاقات اتصال عبر ListTile: الأولى البريد الإلكتروني support@daralmakulat.com وبها أيقونة Icons.email_outlined وتوجيه على النقر يعرض SnackBar يعرض نفس البريد. الثانية الهاتف +966 50 123 4567 بأيقونة Icons.phone_outlined وعند النقر يعرض SnackBar بالرقم نفسه. الثالثة 'الدعم عبر الدردشة' بعبارة 'متاح يومياً من 9 صباحاً إلى 9 مساءً' بأيقونة Icons.chat_outlined لكن مع واجهة onTap فارغة () => {}."
+        },
+        {
+          "type": "code",
+          "text": "ListTile(\n  leading: Container(padding: EdgeInsets.all(8), ...\n      child: Icon(icon, color: AppTheme.primaryOrange, size: 20)),\n  title: Text(title, style: AppTheme.cairo(fontSize: 14, fontWeight: FontWeight.w600)),\n  subtitle: Text(subtitle, style: AppTheme.cairo(fontSize: 12, color: AppTheme.textSecondaryLight)),\n  trailing: Icon(Icons.arrow_back_ios_new, size: 16, color: AppTheme.textSecondaryLight),\n  onTap: onTap,\n)"
+        },
+        {
+          "type": "p",
+          "text": "البطاقة المساعدة _buildContactCard تشبه بطاقة FAQ من ناحية التصميم (حاوية بيضاء بحواف دائرية 12 وظل خفيف وهامش سفلي 8) لكن محتواها ListTile: أيقونة محاطة بخلفية برتقالية شفافة (AppTheme.primaryOrange شفافية 0.1)، عنوان وعنوان فرعي، وسهم سقّاط في آخر البطاقة (Icons.arrow_back_ios_new) يشير حسب الـ RTL، مع contentPadding مضبوط."
+        }
+      ]
+    },
+    {
+      "heading": "دورة حياة الحالة dispose",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعيد الحالة تعريف dispose لتحرير الموارد: تفريغ المتحكمين _reportController و _emailController عبر استدعاء .dispose() لكل منهما قبل استدعاء super.dispose(). هذا ضروري لتجنب تسرب الذاكرة لأن هذه المتحكمات تُنشأ كحقول ونهائية في الحالة."
+        },
+        {
+          "type": "code",
+          "text": "@override\nvoid dispose() {\n  _reportController.dispose();\n  _emailController.dispose();\n  super.dispose();\n}"
+        },
+        {
+          "type": "p",
+          "text": "لا توجد initState مخصصة في هذه الشاشة لأن جميع البيانات ثابتة (hardcoded) ولا تحتاج تحميلاً غير متزامن أو اشتراكات."
+        }
+      ]
+    },
+    {
+      "heading": "معالجة الحالات الطرفية والأخطاء",
+      "items": [
+        {
+          "type": "p",
+          "text": "بما أن الشاشة لا تعتمد على شبكة أو خدمات، فحالات التحميل والأخطاء غير موجودة. الحالة الطرفية الوحيدة القابلة للحدوث هي محاولة إرسال بلاغ فارغ، ويتم التعامل معها بكتم (no-op): زر الإرسال لا يفعل شيئاً ببساطة إذا كان الوصف أو نوع المشكلة فارغين. كما لا توجد أي حالة تحقق من صحة إدخال البريد الإلكتروني في حوار التواصل."
+        }
+      ]
+    },
+    {
+      "heading": "التنقّل",
+      "items": [
+        {
+          "type": "p",
+          "text": "التنقل داخل الشاشة محدود: زر السهم في الـ AppBar يغلق الشاشة عبر Navigator.pop(context)، والحوارات تغلق نفسها عبر Navigator.pop(ctx). لا توجد أي إعادة توجيه داخلية إلى صفحات أخرى."
+        }
+      ]
+    }
+  ],
+  "conclusion": "شاشة مركز المساعدة هي صفحة معلومات ودعم ثابتة بالكامل (static)، هدفها إعطاء المستخدم إجابات سريعة وطرق تواصل وقناتين لإدخال بيانات (بلاغ أو رسالة) دون اتصال بأي خدمة خلفية حتى الآن. الواجهة منظمة بأقسام واضحة وبأسلوب موحّد مع بقية التطبيق (خط Cairo وتدرج زيتوني وبطاقات بيضاء). تبقى ثلاث نقاط قابلة للتطوير المستقبلي: جعل حقل البحث يقوم بتصفية الأسئلة فعلياً، ربط الإبلاغ ورسالة التواصل بخدمة خلفية حقيقية، وتفعيل بطاقتي تقييم ومشاركة التطبيق مع بطاقة الدردشة."
+}

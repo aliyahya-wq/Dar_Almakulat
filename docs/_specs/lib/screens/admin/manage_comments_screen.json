@@ -1,0 +1,62 @@
+{
+  "file_path": "lib/screens/admin/manage_comments_screen.dart",
+  "title": "شاشة إدارة التعليقات (الاعتدال على تعليقات المستخدمين)",
+  "lines": 372,
+  "summary": "شاشة إدارية لعرض واعتدال جميع تعليقات المنصة: تجلب التعليقات عبر AdminProvider.getAllComments، وتربط كل تعليق بمستخدمه (AuthProvider) ووصفته (RecipeProvider)، وتتيح البحث الفوري والترشيح النصي مع حذف التعليق بعد تأكيد عبر حوار، والحذف الفوري، وسحب التجديد الأسفل حتى الأسفل.",
+  "sections": [
+    {
+      "heading": "نظرة عامة ومصادر البيانات",
+      "items": [
+        {"type": "p", "text": "الملف يعرّف ManageCommentsScreen كـ StatefulWidget مع حالة _ManageCommentsScreenState تقوم بتحميل التعليقات عبر مزودي البيانات الثلاثة: AdminProvider للتعليقات، AuthProvider لمعلومات المعلق، وRecipeProvider لبيانات الوصفة المرتبطة."},
+        {"type": "code", "text": "_comments = await adminProvider.getAllComments();\n_userCache[comment.userId] = await authProvider.getUserById(comment.userId);\n_recipeCache[comment.recipeId] = await recipeProvider.getRecipeById(comment.recipeId);"}
+      ]
+    },
+    {
+      "heading": "حالة الشاشة",
+      "items": [
+        {"type": "table", "header": ["المتغير", "الدور"], "rows": [["_searchController", "يتحكم بحقل البحث النصي"], ["_comments", "قائمة التعليقات الكاملة المسترجعة"], ["_filteredComments", "النتائج بعد تطبيق البحث"], ["_isLoading", "مؤشر حالة التحميل"], ["_userCache", "تخزين مؤقت لكائنات المستخدمين بمفتاح userId"], ["_recipeCache", "تخزين مؤقت لكائنات الوصفات بمفتاح recipeId"]]}
+      ]
+    },
+    {
+      "heading": "تحميل التعليقات Cache",
+      "items": [
+        {"type": "num", "items": ["تعيين حالة التحميل ثم استدعاء getAllComments من AdminProvider.", "لكل تعليق، إن لم يكن المستخدم في _userCache، يتم جلب المستخدم عبر AuthProvider." , "لكل تعليق، إن لم تكن الوصفة في _recipeCache، يتم جلب الوصفة عبر RecipeProvider.getRecipeById.", "طباعة رسالة خطأ عبر debugPrint عند الفشل.", "تطبيق الفلاتر _applyFilters ثم تعطيل مؤشر التحميل."]}
+      ]
+    },
+    {
+      "heading": "آلية البحث والترشيح _applyFilters",
+      "items": [
+        {"type": "p", "text": "تعتمد الشاشة على البحث الفوري: عند تغير نص حقل البحث تُستدعى الدالة _applyFilters، والتي تحول النص لأحرف صغيرة ثم تُبقي التعليقات التي يطابق أي من محتواها (comment.text) أو اسم المستخدم أو عنوان الوصفة."},
+        {"type": "code", "text": "_filteredComments = _comments.where((comment) {\n  final textMatch = comment.text.toLowerCase().contains(query);\n  final userMatch = (user?.name ?? '').toLowerCase().contains(query);\n  final recipeMatch = (recipe?.title ?? '').toLowerCase().contains(query);\n  return textMatch || userMatch || recipeMatch;\n}).toList();"}
+      ]
+    },
+    {
+      "heading": "حذف التعليق _deleteComment",
+      "items": [
+        {"type": "num", "items": ["فتح AlertDialog بتأكيد «حذف التعليق» مع تنبيه بأن الإجراء لا يمكن التراجع عنه.", "زر «إلغاء» لإغلاق الحوار دون حذف، وزر «حذف» بالأحمر لإتمام العملية.", "استدعاء AdminProvider.deleteComment(comment.id) ثم إعادة تحميل التعليقات _loadComments.", "عرض SnackBar أخضر «تم حذف التعليق» عند النجاح، أو SnackBar أحمر بنص الخطأ عند الاستثناء."]}
+      ]
+    },
+    {
+      "heading": "واجهة المستخدم وهيكلها",
+      "items": [
+        {"type": "p", "text": "الشاشة RTL بخلفية Color(0xFFF5F5F5) وAppBar بعنوان «إدارة التعليقات» بلون أخضر، بجانب شارة زجاجية شبه شفافة تعرض عدد التعليقات المُصفّاة."},
+        {"type": "num", "items": ["حقل بحث في الشريط العلوي بأيقونة search وزر clear عند وجود نص.", "منطقة القائمة: إما CircularProgressIndicator عند التحميل، أو _buildEmptyState بأيقونة comment_outlined ونص «لا توجد تعليقات»، أو RefreshIndicator مع ListView.builder لعرض البطاقات.", "بطاقة التعليق _buildCommentCard."]}
+      ]
+    },
+    {
+      "heading": "بطاقة التعليق",
+      "items": [
+        {"type": "p", "text": "تعرض كل بطاقة: صورة المعلق الدائرية (NetworkImage من profileImage أو أيقونة person)، واسم المعلق (أو «مجهول»)، وسطر «عن وصفة: [عنوان الوصفة]» (أو «وصفة محذوفة»)، وزر delete الأحمر المرتبط بدالة _deleteComment، ومحتوى التعليق داخل صندوق رمادي فاتح، وتاريخ الإنشاء day/month/year."},
+        {"type": "p", "text": "في الشريط السفلي، عند وجود ردود comment.replies، تُعرض أيقونة reply مع «N رد»."},
+        {"type": "p", "text": "الدالة المساعدة _buildActionChip تبنّي شارة إجراء عامة (أيقونة + نص + لون) باستخدام Material/InkWell بحواف دائرية، وتُستخدم هنا لزر الحذف."}
+      ]
+    },
+    {
+      "heading": "دورة الحياة",
+      "items": [
+        {"type": "p", "text": "يُطلق تحميل التعليقات في initState، وتُحرر _searchController في dispose."}
+      ]
+    }
+  ],
+  "conclusion": "توفر ManageCommentsScreen أداة اعتدال مركزيّة للتعليقات تجمع بين العرض الغني بسياق المستخدم والوصفة، والبحث الفوري في ثلاثة حقول (نص، مستخدم، وصفة)، وعملية حذف محمية بحوار تأكيد مع تغذية راجعة واضحة، مما يساعد المدير في متابعة محتوى التعليقات والحفاظ على بيئة المنصة."
+}

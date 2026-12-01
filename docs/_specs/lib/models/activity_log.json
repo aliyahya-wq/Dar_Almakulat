@@ -1,0 +1,69 @@
+{
+  "file_path": "lib/models/activity_log.dart",
+  "title": "نموذج سجل النشاط (ActivityLogModel) في منصة مشاركة الوصفات المنزلية",
+  "lines": 118,
+  "summary": "يعرّف هذا الملف النموذج ActivityLogModel الذي يُسجّل كل حدث مهم يقوم به المستخدم في المنصة: الدخول، الخروج، إنشاء حساب، إضافة/تعديل/حذف وصفة، الإعجاب، التعليق، المتابعة/إلغاء المتابعة، الإبلاغ، وتحديث الملف الشخصي. يحمل معرّف المستخدم، اسم الإجراء (action كسلسلة نصية)، ومعرّف ونوع الهدف الاختياريين، وتفاصيل إضافية اختيارية، وتوقيت الإنشاء. الخاصية الأبرز هي actionLabel التي تحوّل اسم الإجراء الإنجليزي إلى تسمية عربية قابلة للعرض. يوفّر toMap/fromMap و copyWith و empty. يُستخدم عبر SupabaseService.addLog(ActivityLogModel(...)) من عدة مزوّدات لتسجيل النشاط آليًا.",
+  "sections": [
+    {
+      "heading": "مقدمة عن النموذج ودوره",
+      "items": [
+        {"type": "p", "text": "ActivityLogModel هو سجل تدقيق (Audit Log) يوثّق أنشطة المستخدمين على المنصة. دورُه أساسًا رقابي ويساعد في تتبع السلوك وتحليله. النموذج يسجّل الحدث (action)، وصاحبه (userId)، والكائن المستهدف إن وُجد، مع تفاصيل وتوقيت."}
+      ]
+    },
+    {
+      "heading": "حقول النموذج",
+      "items": [
+        {"type": "table", "header": ["الاسم", "النوع", "الوصف"], "rows": [
+          ["id", "String (final)", "المعرّف الفريد لسجل النشاط."],
+          ["userId", "String (final)", "معرّف المستخدم الذي نفّذ الإجراء."],
+          ["action", "String (final)", "اسم الإجراء كسلسلة نصية مثل 'login' أو 'add_recipe'."],
+          ["targetId", "String?", "معرّف الكائن المستهدف إن وُجد (اختياري)."],
+          ["targetType", "String?", "نوع الهدف المستهدف مثل 'recipe' أو 'user' (اختياري)."],
+          ["details", "String?", "تفاصيل إضافية اختيارية عن النشاط."],
+          ["createdAt", "DateTime", "وقت حدوث النشاط (افتراضي الآن)."]
+        ]}
+      ]
+    },
+    {
+      "heading": "الخاصية المحسوبة actionLabel",
+      "items": [
+        {"type": "p", "text": "هذه الخاصية تحوّل اسم الإجراء الإنجليزي المخزَّن في الحقل action إلى تسمية عربية جاهزة للعرض في واجهة المستخدم. تستخدم switch على القيم المعروفة، وإذا لم تطابق أي حالة ترجع نفس السلسلة raw."},
+        {"type": "code", "text": "String get actionLabel {\n  switch (action) {\n    case 'login': return 'تسجيل الدخول';\n    case 'logout': return 'تسجيل الخروج';\n    case 'add_recipe': return 'إضافة وصفة';\n    case 'like_recipe': return 'إعجاب بوصفة';\n    case 'comment': return 'تعليق';\n    case 'follow': return 'متابعة مستخدم';\n    case 'report': return 'إبلاغ';\n    default: return action;\n  }\n}"},
+        {"type": "table", "header": ["الاسم الإنجليزي", "التسمية العربية"], "rows": [
+          ["login", "تسجيل الدخول"], ["logout", "تسجيل الخروج"], ["register", "إنشاء حساب"],
+          ["add_recipe", "إضافة وصفة"], ["edit_recipe", "تعديل وصفة"], ["delete_recipe", "حذف وصفة"],
+          ["like_recipe", "إعجاب بوصفة"], ["comment", "تعليق"], ["follow", "متابعة مستخدم"],
+          ["unfollow", "إلغاء المتابعة"], ["report", "إبلاغ"], ["update_profile", "تحديث الملف الشخصي"]
+        ]}
+      ]
+    },
+    {
+      "heading": "دالة toMap",
+      "items": [
+        {"type": "p", "text": "تحوّل السجل إلى خريطة بتسلسل مباشر: كل حقل بمفتاحه مثل 'id' و 'userId' و 'action'، والأهداف الاختيارية كما هي، وcreatedAt بـ toIso8601String()."},
+        {"type": "code", "text": "Map<String, dynamic> toMap() {\n  return {'id': id, 'userId': userId, 'action': action, 'targetId': targetId,\n    'targetType': targetType, 'details': details,\n    'createdAt': createdAt.toIso8601String()};\n}"}
+      ]
+    },
+    {
+      "heading": "دالة fromMap",
+      "items": [
+        {"type": "p", "text": "يقرأ الحقول النصية بقيم افتراضية ('' للـ id و userId و action)، بينما targetId و targetType و details تُقرأ كما هي قابلة للـ null، وcreatedAt يُحلل عبر DateTime.parse عند عدم كونه null."},
+        {"type": "code", "text": "action: map['action'] ?? '',\ntargetId: map['targetId'], targetType: map['targetType'],\ncreatedAt: map['createdAt'] != null ? DateTime.parse(map['createdAt']) : null,"}
+      ]
+    },
+    {
+      "heading": "copyWith ومُصنع empty والمقارنة",
+      "items": [
+        {"type": "p", "text": "CopyWith تُعدّل أي حقل مع إبقاء البقية. ActivityLogModel.empty() يُنشئ سجلًا فارغًا بمعرف/مستخدم/إجراء فارغين وتاريخ حالي، ويسهّل إنشاء سجلات جديدة جزئيًا. كما يوفّر toString و == و hashCode على أساس id."}
+      ]
+    },
+    {
+      "heading": "الاستخدام في التطبيق",
+      "items": [
+        {"type": "p", "text": "يُستخدم النموذج في تسجيل الأنشطة من عدة مزوّدات عبر SupabaseService.addLog(ActivityLogModel(...)). أمثلة: في auth_provider.dart عند الدخول/التسجيل/تسجيل الخروج/تحديث الملف، وفي recipe_provider.dart عند إضافة/تحديث/حذف وصفة أو إضافة تعليق، وفي admin_provider.dart عند إدارة المستخدمين."},
+        {"type": "note", "title": "ملاحظة", "text": "قيم action هي اصطلاحات ثابتة (تسميات داخلية) في المشروع، ليس هناك تعداد يقيّدها، لذا يجب الحفاظ على الاتساق عند إضافة إجراءات جديدة حتى يعمل actionLabel بشكل صحيح."}
+      ]
+    }
+  ],
+  "conclusion": "ActivityLogModel هو سجل تتبّع خفيف وفعّال يوثّق أنشطة المستخدمين. اللمسة المميزة هي actionLabel التي تجعل إجراءات النظام الإنجليزية قابلة للعرض بالعربية فورًا. النموذج يتبع النمط الموحّد للمشروع وهو جاهز بالوصف التفصيلي الكامل."
+}

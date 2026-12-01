@@ -1,0 +1,163 @@
+{
+  "file_path": "lib/screens/admin/manage_categories_screen.dart",
+  "title": "شاشة إدارة التصنيفات (Manage Categories Screen)",
+  "lines": 606,
+  "summary": "هذه الشاشة تُمكّن المدير من إدارة تصنيفات الوصفات داخل التطبيق بشكل كامل، حيث توفر واجهة RTL لعرض قائمة التصنيفات الموجودة، وإضافة تصنيف جديد، وتعديل تصنيف قائم، وحذفه مع تأكيد، بالإضافة إلى عرض عدد الوصفات المرتبطة بكل تصنيف وحالة تفعيله. تعتمد الشاشة على مزود RecipeProvider للوصول إلى قاعدة البيانات عبر init() وتنفيذ عمليات الإضافة (addCategory) والتعديل (updateCategory) والحذف (deleteCategory).",
+  "sections": [
+    {
+      "heading": "نظرة عامة وهيكل الشاشة",
+      "items": [
+        {
+          "type": "p",
+          "text": "الشاشة عبارة عن ويدجت من نوع StatefulWidget باسم ManageCategoriesScreen، وحالتها الداخلية _ManageCategoriesScreenState تدير قائمة تصنيفات _categories من النوع List<CategoryModel> مع متغير تحميل _isLoading. أثناء التهيئة يقوم initState بتشغيل دالة _refreshFromDb لتحميل البيانات من قاعدة البيانات."
+        },
+        {
+          "type": "code",
+          "text": "class _ManageCategoriesScreenState extends State<ManageCategoriesScreen> {\n  List<CategoryModel> _categories = [];\n  bool _isLoading = true;\n  @override\n  void initState() {\n    super.initState();\n    _refreshFromDb();\n  }"
+        },
+        {
+          "type": "p",
+          "text": "تتلخص عملية تحميل البيانات في دالة _refreshFromDb التي تستدعي context.read<RecipeProvider>().init() لتهيئة المزود وقراءة قائمة التصنيفات منه. عند حدوث أي خطأ تُعرض رسالة خطأ حمراء عبر SnackBar مع إزالة الكلمة 'Exception: ' من نص الخطأ."
+        },
+        {
+          "type": "code",
+          "text": "await context.read<RecipeProvider>().init();\nif (!mounted) return;\n_categories = context.read<RecipeProvider>().categories;"
+        }
+      ]
+    },
+    {
+      "heading": "بنية الواجهة الرئيسية (build)",
+      "items": [
+        {
+          "type": "p",
+          "text": "يحيط البناء بالشاشة عبر Directionality مع textDirection: TextDirection.rtl لضمان عرض المحتوى بالاتجاه العربي من اليمين إلى اليسار. حاوية Scaffold بخلفية فاتحة (0xFFF5F5F5)."
+        },
+        {
+          "type": "table",
+          "header": ["عنصر الواجهة", "الوصف"],
+          "rows": [
+            ["AppBar", "عنوان 'إدارة التصنيفات' بلون أبيض عريض على خلفية AppTheme.primaryGreen، مع عرضه في المنتصف، وأيقونة إضافة (add_circle) في شريط الإجراءات."],
+            ["body (حالة التحميل)", "عند _isLoading يُعرض CircularProgressIndicator أخضر في وسط الشاشة."],
+            ["body (حالة الفراغ)", "إذ لم توجد تصنيفات تُعرض حالة فارغة _buildEmptyState."],
+            ["body (القائمة)", "RefreshIndicator مع ListView.builder لعرض كل تصنيف عبر _buildCategoryCard، وتحديث بالسحب لأسفل."],
+            ["floatingActionButton", "زر عائم أخضر بأيقونة '+' يستدعي _showAddDialog لإضافة تصنيف جديد."]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "دالة _getRecipesCount تحسب عدد الوصفات المرتبطة بتصنيف معين بتمرير القائمة recipes في المزود وفلاترتها حسب categoryId، وهذا العدد يُستخدم في بطاقة التصنيف وفي رسالة تأكيد الحذف."
+        },
+        {
+          "type": "code",
+          "text": "int _getRecipesCount(String categoryId) {\n  return context.read<RecipeProvider>()\n      .recipes\n      .where((r) => r.categoryId == categoryId)\n      .length;\n}"
+        }
+      ]
+    },
+    {
+      "heading": "إضافة تصنيف جديد (_showAddDialog)",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعرض هذه الدالة نافذة حوار AlertDialog بعنوان 'إضافة تصنيف جديد' تحتوي ثلاثة أقسام: حقلي اسم التصنيف ووصفه (اختياري)، ثم شبكة من الأيقونات المختارة. تُدار الحالة داخلياً عبر StatefulBuilder مع متغير selectedIcon."
+        },
+        {
+          "type": "p",
+          "text": "قائمة الأيقونات iconOptions تربط مفتاحاً نصياً برمز تعبيري: main_dish 🍲، dessert 🍰، appetizer 🍟، soup 🥣، drink 🥤، salad 🥗، bread 🍞، meat 🥩. يُستخدم GestureDetector لكل أيقونة لتحديد الاختيار مع تمييز بصري (خلفية وخلفية خضراء عند الاختيار)."
+        },
+        {
+          "type": "code",
+          "text": "final iconOptions = {\n  'main_dish': '🍲', 'dessert': '🍰', 'appetizer': '🍟',\n  'soup': '🥣', 'drink': '🥤', 'salad': '🥗',\n  'bread': '🍞', 'meat': '🥩',\n};"
+        },
+        {
+          "type": "p",
+          "text": "عند الضغط على زر 'إضافة' تتم عملية التحقق: إن كان اسم التصنيف فارغاً (بعد trim) تُعرض رسالة 'يرجى إدخال اسم التصنيف' وتتوقف العملية. بخلاف ذلك يُنشأ كائن CategoryModel بمعرّف فريد صيغته 'cat_${DateTime.now().millisecondsSinceEpoch}'، ثم يُغلق الحوار وتُستدعى addCategory التابعة للمزود، وعند النجاح تظهر رسالة نجاح خضراء وتُعاد قراءة القائمة، وعند الفشل تظهر رسالة خطأ حمراء."
+        },
+        {
+          "type": "code",
+          "text": "final category = CategoryModel(\n  id: 'cat_${DateTime.now().millisecondsSinceEpoch}',\n  name: nameController.text.trim(),\n  description: descController.text.trim().isNotEmpty\n      ? descController.text.trim() : null,\n  icon: selectedIcon,\n);\nawait context.read<RecipeProvider>().addCategory(category);"
+        }
+      ]
+    },
+    {
+      "heading": "تعديل تصنيف (_showEditDialog)",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعرض هذه الدالة نافذة حوار بعنوان 'تعديل التصنيف' حيث تُعبَّأ حقلي الاسم والوصف مسبقاً بقيم التصنيف الحالية عبر TextEditingController. لا تتضمن نافذة التعديل اختيار أيقونة جديدة، إذ يتم فقط تعديل الاسم والوصف."
+        },
+        {
+          "type": "p",
+          "text": "عند الضغط على 'حفظ' يُتحقق من عدم فراغ الاسم، ثم تُحدَّث خصائص الاسم والوصف على كائن category نفسه (name و description)، وبعدها تُستدعى updateCategory في المزود. تظهر رسالة نجاح أو خطأ مماثلة لعملية الإضافة، وتُعاد قراءة القائمة من قاعدة البيانات."
+        },
+        {
+          "type": "code",
+          "text": "category.name = nameController.text.trim();\ncategory.description = descController.text.trim().isNotEmpty\n    ? descController.text.trim() : null;\nawait context.read<RecipeProvider>().updateCategory(category);"
+        }
+      ]
+    },
+    {
+      "heading": "حذف تصنيف (_deleteCategory)",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعرض هذه الدالة نافذة تأكيد بعنوان 'حذف التصنيف'، وتُخطر المدير بعدد الوصفات المتأثرة: 'سيؤثر هذا على $recipesCount وصفة.' حيث recipesCount قادم من _getRecipesCount لإعلامه بخطورة الإجراء."
+        },
+        {
+          "type": "table",
+          "header": ["الزر", "السلوك"],
+          "rows": [
+            ["إلغاء", "إغلاق الحوار بدون أي إجراء (Navigator.pop)."],
+            ["حذف", "إغلاق الحوار ثم استدعاء deleteCategory(category.id) في المزود، وإعادة قراءة القائمة، وإظهار رسالة 'تم حذف التصنيف بنجاح' أو رسالة خطأ حمراء عند الفشل."]
+          ]
+        },
+        {
+          "type": "code",
+          "text": "'هل أنت متأكد من حذف تصنيف \"${category.name}\"؟\\n'\n'سيؤثر هذا على $recipesCount وصفة.'"
+        }
+      ]
+    },
+    {
+      "heading": "بطاقة التصنيف وترميز الأيقونة (_buildCategoryCard و_getCategoryIcon)",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعرض _buildCategoryCard كل تصنيف كبطاقة بيضاء دائرية الزوايا مع ظل خفيف، وتتضمن على التوالي: أيقونة التصنيف داخل مربع بخلفية خضراء شفافة، واسم التصنيف، ووصفه (يُقتطع بسطر واحد مع علامة حذف ellipsis)، ثم صف يضم عدد الوصفات وأيقونة حالة التفعيل."
+        },
+        {
+          "type": "p",
+          "text": "حالة التفعيل تُعرض عبر دائرة ملونة: خضراء مع نص 'نشط' عند كون category.isActive صحيحاً، وحمراء مع نص 'غير نشط' عند عدم التفعيل، ويظهر هذا داخل البطاقة مع أيقونة restaurant_menu أمام العدد."
+        },
+        {
+          "type": "p",
+          "text": "دالة _getCategoryIcon تحوّل مفتاح الأيقونة النصي المخزّن إلى أيقونة Material: main_dish → Icons.restaurant، dessert → Icons.cake، appetizer → lunch_dining، soup → soup_kitchen، drink → local_cafe، salad → eco، bread → bakery_dining، meat → set_meal، وأي قيمة افتراضية أخرى → Icons.category."
+        },
+        {
+          "type": "code",
+          "text": "case 'main_dish': return Icons.restaurant;\ncase 'dessert': return Icons.cake;\n// ...\ndefault: return Icons.category;"
+        },
+        {
+          "type": "p",
+          "text": "تُعرض في نهاية البطاقة زرا العمليات عبر _buildActionChip: زر 'تعديل' بلون أخضر يستدعي _showEditDialog، وزر 'حذف' بلون أحمر يستدعي _deleteCategory."
+        }
+      ]
+    },
+    {
+      "heading": "عنصر الإجراء المشترك (_buildActionChip) وحالة الفراغ (_buildEmptyState)",
+      "items": [
+        {
+          "type": "p",
+          "text": "_buildActionChip هو ويدجت قابل لإعادة الاستخدام يعرض زراً دائري الشكل (borderRadius 20) بحدود ملونة شفافة (colour مع alpha 0.4) يحتوي أيقونة ونصاً، ويتفاعل مع الضغط عبر InkWell وVoidCallback onTap. يُستخدم هذا المكوّن لأزرار التعديل والحذف في بطاقة التصنيف."
+        },
+        {
+          "type": "code",
+          "text": "Widget _buildActionChip({\n  required IconData icon,\n  required String label,\n  required Color color,\n  required VoidCallback onTap,\n}) {"
+        },
+        {
+          "type": "p",
+          "text": "_buildEmptyState تُعرض عند عدم وجود تصنيفات، وتضم أيقونة category_outlined كبيرة رمادية، ونص 'لا توجد تصنيفات'، وزراً أخضر 'إضافة تصنيف' يستدعي _showAddDialog لبدء الإضافة من الحالة الفارغة."
+        }
+      ]
+    }
+  ],
+  "conclusion": "تُعد هذه الشاشة أداة إدارة مركزية للتصنيفات في منصة مشاركة الوصفات، إذ تجمع بين قراءة القائمة وتحديثها بالسحب، وإضافة تصنيفات بأيقونات جذابة، وتعديل الأسماء والأوصاف، وحذف التصنيفات مع تأكيد يُنبه لعدد الوصفات المتأثرة، فضلاً عن عرض حالة التفعيل وعدد الوصفات لكل تصنيف. تعتمد بالكامل على RecipeProvider للتعامل مع قاعدة البيانات وضمان استدامة البيانات، مع معالجة أخطاء شاملة عبر SnackBar لإبلاغ المدير بأي مشكلة أثناء العمليات."
+}

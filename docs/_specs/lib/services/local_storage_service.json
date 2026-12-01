@@ -1,0 +1,146 @@
+{
+  "file_path": "lib/services/local_storage_service.dart",
+  "title": "خدمة التخزين المحلي — LocalStorageService",
+  "lines": 187,
+  "summary": "تُعدّ هذه الخدمة طبقة التخزين المحلي للتطبيق، وتُبنى على حزمة shared_preferences (وليس Hive أو ملفات مباشرة). تقوم بتسلسل بيانات التطبيق (المستخدمون، الوصفات، التصنيفات، التعليقات، التقييمات، البلاغات، سجلات النشاط، الزيارات، وعلاقات المتابعة) إلى صيغة JSON وتخزينها كمفاتيح نصية، مع توفير دوال حفظ (save*) وتحميل (load*) مقابلة لكل نوع. هذا الدعم المحلي هو الأساس لتشغيل التطبيق دون اتصال (offline) ويرتبط مباشرةً بواجهة offline_banner التي تُنبّه المستخدم عند العمل دون إنترنت.",
+  "sections": [
+    {
+      "heading": "نظرة عامة على الملف ودوره",
+      "items": [
+        {
+          "type": "p",
+          "text": "يعرّف الملف كلاسًا باسم LocalStorageService بمنشئ خاص LocalStorageService._() يمنع إنشاء نسخ منه، وكل أعضائه ثابتة (static). يستورد الملف نموذج dart:convert (لـ jsonEncode/jsonDecode) وحزمة shared_preferences، بالإضافة إلى جميع النماذج: UserModel وCategoryModel وCommentModel وRecipeModel وReportModel وActivityLogModel."
+        },
+        {
+          "type": "code",
+          "text": "class LocalStorageService {\n  LocalStorageService._();\n  static SharedPreferences? _prefs;\n  static const String _usersKey = 'users';\n}"
+        },
+        {
+          "type": "bullet",
+          "text": "التقنية المعتمدة هي SharedPreferences (تخزين مفاتيح نصية بسيطة وموثوقة على مستوى النظام) وليست Hive ولا ملفات نصية يدوية."
+        },
+        {
+          "type": "bullet",
+          "text": "كل نوع بيانات يُخزَّن كسلسلة JSON واحدة ضمن مفتاح محدد، عبر الاستفادة من دالة toMap() الموجودة في كل نموذج للتسلسل، وfromMap() لإعادة البناء عند التحميل."
+        }
+      ]
+    },
+    {
+      "heading": "التهيئة والوصول إلى المثيل",
+      "items": [
+        {
+          "type": "p",
+          "text": "التهيئة تتم مرة واحدة عبر initialize() التي تُنشئ نسخة SharedPreferences وتخزّنها في _prefs."
+        },
+        {
+          "type": "code",
+          "text": "static Future<void> initialize() async {\n  _prefs ??= await SharedPreferences.getInstance();\n}"
+        },
+        {
+          "type": "p",
+          "text": "الوصول للمثيل يتم عبر getter خاص _instance يتأكد من أن _prefs قد هُيّئ؛ وإلا يرفع خطأ StateError برسالة «لم يتم تهيئة LocalStorageService». هذا يضمن عدم استدعاء أي دالة قراءة/كتابة قبل تنفيذ initialize."
+        },
+        {
+          "type": "code",
+          "text": "static SharedPreferences get _instance {\n  final prefs = _prefs;\n  if (prefs == null) {\n    throw StateError('لم يتم تهيئة LocalStorageService');\n  }\n  return prefs;\n}"
+        }
+      ]
+    },
+    {
+      "heading": "المفاتيح المستخدمة في التخزين",
+      "items": [
+        {
+          "type": "table",
+          "header": ["المفتاح (Key)", "المحتويات المخزنة"],
+          "rows": [
+            ["users", "قائمة المستخدمين (UserModel) بصيغة JSON"],
+            ["following_relationships", "علاقات المتابعة بين المستخدمين والشيفات"],
+            ["current_user_id", "معرف المستخدم المسجّل حاليًا (معرف الجلسة)"],
+            ["recipes", "قائمة الوصفات (RecipeModel)"],
+            ["categories", "قائمة التصنيفات (CategoryModel)"],
+            ["comments", "قائمة التعليقات (CommentModel)"],
+            ["ratings", "قائمة التقييمات (RecipeId/UserId/Rating)"],
+            ["reports", "قائمة البلاغات (ReportModel)"],
+            ["logs", "سجل النشاطات (ActivityLogModel)"],
+            ["visits", "الزيارات اليومية لكل وصفة"]
+          ]
+        },
+        {
+          "type": "code",
+          "text": "static const String _usersKey = 'users';\nstatic const String _followingKey = 'following_relationships';\nstatic const String _currentUserIdKey = 'current_user_id';\nstatic const String _recipesKey = 'recipes';\nstatic const String _categoriesKey = 'categories';\nstatic const String _commentsKey = 'comments';\nstatic const String _ratingsKey = 'ratings';\nstatic const String _reportsKey = 'reports';\nstatic const String _logsKey = 'logs';\nstatic const String _visitsKey = 'visits';"
+        }
+      ]
+    },
+    {
+      "heading": "الأنماط العامة لحفظ وتحميل النماذج",
+      "items": [
+        {
+          "type": "p",
+          "text": "معظم الدوال تتبع نمطًا موحدًا: دوال الحفظ تأخذ قائمة من النماذج، تحوّلها إلى قائمة خرائط عبر toMap()، ثم تُسلسلها بـ jsonEncode وتُخزّنها بالمفتاح المناسب عبر setString. أما دوال التحميل فتقرأ السلسلة النصية وتفك تشفيرها بـ jsonDecode ثم تعيد بناء النماذج عبر fromMap()."
+        },
+        {
+          "type": "code",
+          "text": "static Future<void> saveUsers(List<UserModel> users) async {\n  await _instance.setString(_usersKey, jsonEncode(users.map((u) => u.toMap()).toList()));\n}\n\nstatic List<UserModel> loadUsers() {\n  final raw = _instance.getString(_usersKey);\n  if (raw == null || raw.isEmpty) return [];\n  final decoded = jsonDecode(raw) as List<dynamic>;\n  return decoded.map((item) => UserModel.fromMap(Map<String, dynamic>.from(item))).toList();\n}"
+        },
+        {
+          "type": "note",
+          "title": "معالجة القيم الفارغة",
+          "text": "كل دالة تحميل تتحقق أولًا من أن السلسلة ليست null ولا فارغة؛ إذا كانت كذلك تُرجع قائمة فارغة ([]) بدلًا من إحداث خطأ في فك التشفير."
+        }
+      ]
+    },
+    {
+      "heading": "دوال الحفظ والتحميل المفصلة",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الزوج (حفظ/تحميل)", "نوع البيانات", "الاستخدام"],
+          "rows": [
+            ["saveUsers / loadUsers", "List<UserModel>", "حفظ حسابات المستخدمين واسترجاعها (تستخدمه AuthenticationService)."],
+            ["saveFollowingRelationships / loadFollowingRelationships", "List<Map<String,String>>", "حفظ علاقات متابعة الشيفات."],
+            ["saveCurrentUserId / loadCurrentUserId", "String? (معرف فقط)", "حفظ/قراءة معرف المستخدم الحالي للحفاظ على الجلسة."],
+            ["saveRecipes / loadRecipes", "List<RecipeModel>", "حفظ الوصفات للعمل دون اتصال."],
+            ["saveCategories / loadCategories", "List<CategoryModel>", "حفظ تصنيفات الوصفات."],
+            ["saveComments / loadComments", "List<CommentModel>", "حفظ تعليقات الوصفات."],
+            ["saveRatings / loadRatings", "List<Map<String,dynamic>>", "حفظ تقييمات المستخدمين."],
+            ["saveReports / loadReports", "List<ReportModel>", "حفظ البلاغات."],
+            ["saveLogs / loadLogs", "List<ActivityLogModel>", "حفظ سجل النشاطات."],
+            ["saveVisits / loadVisits", "List<Map<String,dynamic>>", "حفظ الزيارات اليومية للوصفات."]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "الدالة saveCurrentUserId تتعامل بشكل خاص: إذا كان المعرّف فارغًا أو null (مثلاً بعد تسجيل الخروج) تُزيل المفتاح بالكامل عبر remove بدلًا من حفظ نص فارغ، ما يضمن إنهاء الجلسة فعليًا."
+        },
+        {
+          "type": "code",
+          "text": "static Future<void> saveCurrentUserId(String? userId) async {\n  if (userId == null || userId.isEmpty) {\n    await _instance.remove(_currentUserIdKey);\n    return;\n  }\n  await _instance.setString(_currentUserIdKey, userId);\n}"
+        }
+      ]
+    },
+    {
+      "heading": "أهمية الدعم دون الاتصال والتكامل مع offline_banner",
+      "items": [
+        {
+          "type": "p",
+          "text": "يعمل هذا التخزين المحلي كنسخة عن قاعدة البيانات على الجهاز، بحيث يمكن للمستخدم تصفح الوصفات والتصنيفات والتعليقات والوصول إلى بياناته حتى في غياب الاتصال بالإنترنت. وهو حجر الأساس الذي يسمح بوضع واجهة offline_banner في التطبيق."
+        },
+        {
+          "type": "num",
+          "items": [
+            "عن طريق حفظ كل الوصفات والتصنيفات محليًا، تبقى المحتويات قابلة للعرض عند انقطاع الشبكة.",
+            "يقرأ التطبيق الحالة من LocalStorageService للتحقق من وجود اتصال، ويُظهر offline_banner لإبلاغ المستخدم أنه يعمل دون اتصال.",
+            "عند عودة الاتصال، يمكن مزامنة البيانات المتراكمة محليًا (مثل التقييمات والزيارات والتعليقات) مع الخادم/قاعدة البيانات السحابية.",
+            "الحفاظ على الجلسة (current_user_id) محليًا يتيح استخدام التطبيق دون اتصال دون الحاجة لإعادة تسجيل الدخول."
+          ]
+        },
+        {
+          "type": "note",
+          "title": "الربط مع الخدمات الأخرى",
+          "text": "تُستهلك هذه الخدمة من AuthenticationService (للمستخدمين والعلاقات والجلسة) ويمكن أن تستهلكها RecipeService لحفظ قوائم الوصفات محليًا، مما يجعلها طبقة التخزين الموحدة للتطبيق كاملًا."
+        }
+      ]
+    }
+  ],
+  "conclusion": "تُمثّل LocalStorageService طبقة التخزين المحلية الموحدة في التطبيق، إذ تعتمد على SharedPreferences لتسلسل جميع البيانات الأساسية (المستخدمون، الوصفات، التصنيفات، التعليقات، التقييمات، البلاغات، السجلات، الزيارات، وعلاقات المتابعة) إلى مفتاحات JSON نصية بنمط متسق من دوال الحفظ والتحميل. هذا التصميم يجعل التطبيق قادرًا على العمل دون اتصال بشكل كامل، ويغذّي واجهة offline_banner التي تخبر المستخدم بحالة الاتصال، ويضمن معها استمرار الجلسة وثبات البيانات عبر كل تشغيل للتطبيق قبل أي مزامنة لاحقة مع الخوادم."
+}

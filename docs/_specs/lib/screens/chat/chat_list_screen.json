@@ -1,0 +1,75 @@
+{
+  "file_path": "lib/screens/chat/chat_list_screen.dart",
+  "title": "شاشة قائمة المحادثات — عرض المحادثات المقبولة مع البحث وعدّاد غير المقروء",
+  "lines": 229,
+  "summary": "شاشة ChatListScreen تعرض كل المحادثات المقبولة (مقبولة سابقاً عبر طلبات الدردشة) للمستخدم الحالي، وتجلب مصادرها عبر ChatProvider.loadConversations ثم تكمل بيانات كل محادثة بجلب كائن الطرف الآخر (SupabaseService.getUserById) وآخر رسالة (getLastMessage) وعدّاد الرسائل غير المقروءة (getUnreadMessageCount)، مع حقل بحث بالاسم داخل AppBar وحالات تحميل وفراغ، وعناصر ListTile تعرض الصورة الطرفية والاسم وآخر نص بشكل سطر واحد وشارة غير المقروءة قبل فتح التفاصيل.",
+  "sections": [
+    {
+      "heading": "نظرة عامة ودور الشاشة",
+      "items": [
+        {"type": "p", "text": "ChatListScreen شاشة StatefulWidget بلا معاملات، تُفتح عادة من منطقة المحادثات في التنقل في التطبيق، وتغلف اتجاهها بـ Directionality RTL. شريط العنوان أخضر بعنوان «المحادثات» وزر عودة بسهم forward_ios (نمط RTL)، وتحته شريط بحث داخل cappedPreferredSize، وجسمها ينتقل بين مؤشر تحميل أو حالة فراغ EmptyStatePresets.noChats أو قائمة ListView.separated داخل RefreshIndicator."},
+        {"type": "code", "text": "List<Map<String, dynamic>> _conversationsWithData = [];\nbool _isLoading = true;\nString _searchQuery = '';"}
+      ]
+    },
+    {
+      "heading": "مصدر القائمة: المحادثات المقبولة",
+      "items": [
+        {"type": "p", "text": "_loadConversations يقرأ المستخدم الحالي من AuthProvider.currentUser؛ إن لم يوجد يوقف التحميل ويعود (لا محادثات دون تسجيل دخول). ثم يستدعي chatProvider.loadConversations(user.id) ليملأ chatProvider.conversations (المحادثات المقبولة عبر SupabaseService.getAcceptedConversations)."},
+        {"type": "num", "items": [
+          "يمسح _conversationsWithData ثم يحلق على كل محادثة conv من chatProvider.conversations.",
+          "يحسب الطرف الآخر: otherId = conv.senderId == user.id ? conv.receiverId : conv.senderId — أي يحوّ لهوية مقابل المستخدم الحالي في أي من الجهتين.",
+          "يجلب كائن الطرف الآخر عبر SupabaseService.getUserById(otherId).",
+          "يجلب آخر رسالة عبر SupabaseService.getLastMessage(conv.id) (nullable).",
+          "يجلب عدّاد غير المقروء عبر SupabaseService.getUnreadMessageCount(conv.id, user.id).",
+          "يجمع العناصر في خريطة {conversation, otherUser, lastMessage, unreadCount} ويضيفها إلى القائمة."
+        ]},
+        {"type": "code", "text": "final otherId = conv.senderId == user.id ? conv.receiverId : conv.senderId;\nfinal otherUser = await SupabaseService.getUserById(otherId);\nfinal lastMsg = await SupabaseService.getLastMessage(conv.id);\nfinal unread = await SupabaseService.getUnreadMessageCount(conv.id, user.id);"}
+      ]
+    },
+    {
+      "heading": "البحث والفلترة",
+      "items": [
+        {"type": "p", "text": "حقل البحث TextField في AppBar (hint «بحث في المحادثات...» بخلفية بيضاء شفافة) يحدّث _searchQuery مع كل تغيير. _filteredConversations ملاحظ getter: إن كان الاستعلام فارغاً يعيد كل المحادثات، وإلا يصفّي بالقيمة name.toLowerCase().contains(query) من كائن otherUser."},
+        {"type": "code", "text": "List<Map<String, dynamic>> get _filteredConversations {\n  if (_searchQuery.isEmpty) return _conversationsWithData;\n  return _conversationsWithData.where((c) {\n    final user = c['otherUser'] as dynamic;\n    final name = user?.name ?? '';\n    return name.toLowerCase().contains(_searchQuery.toLowerCase());\n  }).toList();\n}"}
+      ]
+    },
+    {
+      "heading": "حالات العرض",
+      "items": [
+        {"type": "table", "header": ["الشرط", "المحتوى"], "rows": [
+          ["_isLoading", "CircularProgressIndicator مركزي."],
+          ["نتائج فارغة", "EmptyStatePresets.noChats."],
+          ["غير ذلك", "RefreshIndicator يستدعي _loadConversations مع ListView.separated بحشوة Responsive.verticalPadding وبلا فواصل (SizedBox.shrink)."]
+        ]}
+      ]
+    },
+    {
+      "heading": "عنصر المحادثة (تحليل ListTile)",
+      "items": [
+        {"type": "table", "header": ["القسم", "المحتوى"], "rows": [
+          ["leading", "CircleAvatar نصف قطره 26 بخلفية خضراء فاتحة يعرض AssetImage للصورة أو أيقونة person عند غيابها."],
+          ["title", "اسم الطرف الآخر (أو «مستخدم») بخط 15 عريض ورؤية textPrimaryLight."],
+          ["subtitle", "آخر رسالة أو «لا توجد رسائل بعد» بسطر واحد مع ellipsis بخط 13 رمادي."],
+          ["trailing", "عمود يضم توقيتاً منسقاً (إن وُجدت آخر رسالة) وشارة غير المقروءة."]
+        ]},
+        {"type": "h", "text": "شارة الرسائل غير المقروءة"}
+      ]
+    },
+    {
+      "heading": "عدّاد غير المقروء وسلوك النقر",
+      "items": [
+        {"type": "p", "text": "عندما يكون unread > 0 تُعرض حاوية دائرية حمراء بنص العدد بخط 11 عريض أبيض فوق التوقيت. عند النقر على العنصر: يتحقق من currentUser، وإن وُجد يستدعي SupabaseService.markMessagesAsRead(conversationId, currentUser.id) لتصفير العداد، ثم ينقل إلى AppRoutes.chatDetail عبر pushNamed بمعاملات chatId وuserName = اسم الطرف الآخر."},
+        {"type": "code", "text": "onTap: () async {\n  if (currentUser != null) {\n    await SupabaseService.markMessagesAsRead(conversationId, currentUser.id);\n  }\n  Navigator.pushNamed(context, AppRoutes.chatDetail, arguments: {\n    'chatId': conversationId,\n    'userName': otherName,\n  });\n}"}
+      ]
+    },
+    {
+      "heading": "تنسيق الوقت _formatTime",
+      "items": [
+        {"type": "p", "text": "يقارن الفرق بين الآن وتاريخ الرسالة: أقل من دقيقة «الآن»، أقل من ساعة «منذ N د»، أقل من يوم «منذ N س»، أقل من أسبوع «منذ N ي»، وما بعدها تاريخ يوم/شهر."},
+        {"type": "note", "title": "ملاحظة حول الحذف", "text": "لا توجد عملية حذف محادثة في هذه الشاشة؛ قائمة المحادثات مصدرها المحادثات المقبولة فقط وتُدار عبر الأزرار داخل chat_requests_screen وسلسلة ChatProvider. الحذف غير مطبق في الشاشات المعروضة."},
+        {"type": "note", "title": "ملاحظة استهلاك الخدمة مباشرة", "text": "بخلاف الشاشات الأخرى التي تمرر عبر ChatProvider، هنا تُستدعى SupabaseService مباشرة للحصول على بيانات الطرف الآخر وآخر رسالة وعدّاد غير المقروء داخل حلقة، ما يجعل كل فتح للشاشة (أو سحب للتحديث) إجراءً شبكياً متعدداً."}
+      ]
+    }
+  ],
+  "conclusion": "تجمع ChatListScreen الغلاف المرئي لقائمة المحادثات الفردية: تنطلق من ChatProvider.loadConversations التي تعيد فقط المحادثات المقبولة، وتُكمّل كل محادثة بثلاث جولات جلب مباشرة من SupabaseService (مستخدم الطرف الآخر، آخر رسالة، وعدّاد غير المقروءة)، وتقدم بحثاً فورياً بالاسم وتوقيتاً نسبياً وشارة حمراء للرسائل الجديدة، وتُصفّر العداد وتفتح شاشة التفاصيل عند النقر، ما يجعلها عقدة الوصول الأساسية لميزة الرسائل في التطبيق."
+}

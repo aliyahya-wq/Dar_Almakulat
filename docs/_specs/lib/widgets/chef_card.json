@@ -1,0 +1,88 @@
+{
+  "file_path": "lib/widgets/chef_card.dart",
+  "title": "بطاقة الطاهي ChefCard",
+  "lines": 231,
+  "summary": "عبارة عن بطاقة تفاعلية تعرض بيانات طاهٍ واحد (الاسم، الصورة الشخصية، السيرة الذاتية، عدد المتابعين، عدد وصفاته) مع زر متابعة/إلغاء متابعة قابل للتبديل. تُستخدم في قوائم الطهاة وخريطة المتابعين، وتدعم توجيهًا خارجيًا عبر onTap وحالة متابعة محلية يتم مزامنتها مع مزود المصادقة.",
+  "sections": [
+    {
+      "heading": "نظرة عامة",
+      "items": [
+        {"type": "p", "text": "مكوّن StatefulWidget يعتمد على AuthProvider لإدارة حالة المتابعة وRecipeProvider لحساب عدد وصفات الطاهي. يستجيب لحالة تسجيل الدخول ويعرض رسالة توجيه لتسجيل الدخول عند محاولة المتابعة دون حساب."}
+      ]
+    },
+    {
+      "heading": "منشئ الفئة والخصائص",
+      "items": [
+        {"type": "table", "header": ["الخاصية", "النوع", "الغرض"], "rows": [
+          ["chef", "UserModel (مطلوب)", "كائن الطاهي المعروض"],
+          ["onTap", "VoidCallback? (اختياري)", "إجراء عند الضغط على البطاقة (التوجيه غالبًا)"],
+          ["onFollowChanged", "VoidCallback? (اختياري)", "يُستدعى بعد تغيّر حالة المتابعة لتحديث القائمة الأب"]
+        ]},
+        {"type": "code", "text": "const ChefCard({super.key, required this.chef, this.onTap, this.onFollowChanged});"}
+      ]
+    },
+    {
+      "heading": "الحالة الداخلية وتحميل حالة المتابعة",
+      "items": [
+        {"type": "p", "text": "حقل واحد _isFollowing مهيَّأ كـ false في initState، ثم يُستدعى _loadFollowStatus() بشكل غير متزامن ليستعلم من AuthProvider.isFollowingChef(widget.chef.id) عن حالة المتابعة الحقيقية، وعند الاكتمال يُحدَّث عبر setState مع التحقق من that المكوّن ما زال مركّبًا (mounted)."},
+        {"type": "code", "text": "Future<void> _loadFollowStatus() async {\n  final result = await context.read<AuthProvider>().isFollowingChef(widget.chef.id);\n  if (mounted) setState(() => _isFollowing = result);\n}"}
+      ]
+    },
+    {
+      "heading": "منطق تبديل المتابعة (_toggleFollow)",
+      "items": [
+        {"type": "p", "text": "يبدأ بالتحقق من تسجيل الدخول؛ فإن لم يوجد مستخدم يعرض SnackBar برسالة «يجب تسجيل الدخول أولاً» ويعود."},
+        {"type": "p", "text": "خلاف ذلك يقلب _isFollowing محليًا ثم يستدعي followChef أو unfollowChef من AuthProvider، وأخيرًا يستدعي widget.onFollowChanged?.call()."},
+        {"type": "code", "text": "setState(() { _isFollowing = !_isFollowing; });\nif (_isFollowing) { await context.read<AuthProvider>().followChef(widget.chef.id); }\nelse { await context.read<AuthProvider>().unfollowChef(widget.chef.id); }\nwidget.onFollowChanged?.call();"}
+      ]
+    },
+    {
+      "heading": "التقييم المشتق _recipeCount",
+      "items": [
+        {"type": "p", "text": "getter يعود من RecipeProvider إلى قائمة الوصفات ويحسب عددها حيث chefId يطابق معرّف الطاهي الحالي. يُستخدم في عرض عدد وصفات الطاهي على البطاقة."},
+        {"type": "code", "text": "int get _recipeCount => context.read<RecipeProvider>().recipes\n    .where((r) => r.chefId == widget.chef.id).length;"}
+      ]
+    },
+    {
+      "heading": "build() وبنية شجرة الواجهة",
+      "items": [
+        {"type": "p", "text": "يلف GestureDetector بـ onTap: widget.onTap، وجوهره Card بمساحات أفقية 12 وعمودية 6، شكل RoundedRectangleBorder بحواف 16، ارتفاع (elevation) 2 ولون ظل أسود شفاف. داخل Padding(16) يوجد Row يحتوي:"},
+        {"type": "num", "items": [
+          "_buildAvatar(chef): أفاتار بقطر 60.",
+          "SizedBox بعرض 14.",
+          "Expanded يعرض العمود المعلوماتي (الاسم وشارة «شيف»، السيرة، الإحصائيات).",
+          "SizedBox بعرض 10.",
+          "_buildFollowButton(): زر المتابعة."
+        ]}
+      ]
+    },
+    {
+      "heading": "منطقة المعلومات (العمود النصي)",
+      "items": [
+        {"type": "p", "text": "يبدأ العمود بصف يحوي اسم الطاهي (خط Cairo حجم 16 وزن 700 وبحد سطر واحد Ellipsis) بجانبه حاوية صغيرة بخلفية برتقالي ثانوي شفاف ونص «شيف» بلون secondaryOrange."},
+        {"type": "p", "text": "إذا توفرت سيرة ذاتية غير فارغة يُعرض نص بحجم 12 ولون ثانوي وبحد سطرين Ellipsis. ثم صف الإحصائيات يحتوي أيقونة people_outline مع «(العدد) متابع» وأيقونة restaurant_menu مع «(العدد) وصفة»."},
+        {"type": "code", "text": "if (chef.bio != null && chef.bio!.isNotEmpty) ...[ Text(chef.bio!, ... maxLines: 2, overflow: TextOverflow.ellipsis) ]"}
+      ]
+    },
+    {
+      "heading": "_buildAvatar",
+      "items": [
+        {"type": "p", "text": "حاوية دائرية 60×60 بحد أخضر أساسي شفاف (0.3) وسمك 2 وظل أخضر خفيف. داخل الحاوية: إن وُجد profileImage غير فارغ يعرض CircleAvatar بـ AssetImage، وإلا يُعرض PlaceholderImage.chef(60×60)."}
+      ]
+    },
+    {
+      "heading": "_buildFollowButton",
+      "items": [
+        {"type": "p", "text": "يستخدم AnimatedContainer بمدة 300ms ومنحنى easeInOut لعرض ElevatedButton بتكيّف الحالة: عند المتابعة خلفية رمادية فنص/لون أخضر «متابَع»، وعند عدم المتابعة خلفية خضراء أساسية ونص أبيض «متابعة»، مع حواف دائرية 10 وبادئة أفقية 16 وعمودية 10."},
+        {"type": "code", "text": "backgroundColor: _isFollowing ? Colors.grey.shade200 : AppTheme.primaryGreen,\nforegroundColor: _isFollowing ? AppTheme.primaryGreen : Colors.white,\nchild: Text(_isFollowing ? 'متابَع' : 'متابعة', ...)"}
+      ]
+    },
+    {
+      "heading": "إعادة الاستخدام",
+      "items": [
+        {"type": "p", "text": "تستخدم في شاشات قوائم الطهاة وخريطة المتابعين ونتائج البحث عن الطهاة. تعرض في قوائم التمرير الرأسية، وتحل محل ChefCardShimmer أثناء التحميل، ويمكن تمرير onTap لتوجيه المستخدم إلى ملف الطاهي وonFollowChanged لتحديثها."}
+      ]
+    }
+  ],
+  "conclusion": "توفر ChefCard واجهة مكتملة لتصفح الطهاة ومتابعتهم، إذ تجمع معلومات الطاهي في بطاقة أنيقة مع زر متابعة متفاعل متزامن مع السيرفر عبر AuthProvider، وتعمل معRecipeProvider لحساب عدد الوصفات ديناميكيًا، مع معالجة آمنة لحالة عدم التسجيل."
+}

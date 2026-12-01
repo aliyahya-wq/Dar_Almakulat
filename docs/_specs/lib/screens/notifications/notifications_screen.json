@@ -1,0 +1,253 @@
+{
+  "file_path": "lib/screens/notifications/notifications_screen.dart",
+  "title": "شاشة الإشعارات: عرض الإشعارات والتصفية والقراءة والحذف عبر خدمة Supabase",
+  "lines": 399,
+  "summary": "تعرض هذه الشاشة قائمة إشعارات المستخدم الواردة من الخادم عبر SupabaseService، مع شريط علوي يحوي فلاتر ('الكل' و'غير المقروءة') وزر 'قراءة الكل'، وقائمة قابلة للتحديث بالسحب (RefreshIndicator) ببطاقات تظهر فيها أيقونة ولون مشروطان بنوع الإشعار (NotificationType) مع نسبة قراءة/غير قراءة. تتعامل الشاشة مع تحديد الإشعار كمقروء عند النقر عليه، وحذفه بالسحب الجانبي (Dismissible)، الغاية ضبط حالة القراءة محلياً وتخزينياً من خلال استدعاءات SupabaseService الطرائق: getUserNotifications و markNotificationAsRead و markAllNotificationsAsRead و deleteNotification. كما تستخدم AuthProvider لقراءة معرف المستخدم الحالي وتفادي أي عمليات عند غياب مستخدم مسجّل.",
+  "sections": [
+    {
+      "heading": "الاستيرادات والتبعيات",
+      "items": [
+        {
+          "type": "p",
+          "text": "تستورد الشاشة ست ملفات: material.dart لواجهة المستخدم، services.dart من flutter لاستخدام SystemUiOverlayStyle لتخصيص شريط الحالة، provider للوصول إلى AuthProvider، ملف theme.dart لنظام التصميم، ملف models/notification.dart الذي يعرف نموذج NotificationModel ونوع NotificationType، ملف خدمات supabase_service.dart للاتصال بقاعدة البيانات، ملف utils/responsive.dart لحساب الحشوات حسب حجم الشاشة، وملف widgets/empty_state_widget.dart لاستخدام EmptyStateWidget و EmptyStatePresets عند الفراغ."
+        },
+        {
+          "type": "code",
+          "text": "import 'package:flutter/material.dart';\nimport 'package:flutter/services.dart';\nimport 'package:provider/provider.dart';\nimport '../../config/theme.dart';\nimport '../../models/notification.dart';\nimport '../../providers/auth_provider.dart';\nimport '../../services/supabase_service.dart';\nimport '../../utils/responsive.dart';\nimport '../../widgets/empty_state_widget.dart';"
+        },
+        {
+          "type": "p",
+          "text": "يعرّف الملف أيضاً enum باسم NotificationFilter يحوي قيمتين: all و unread، ويُستخدم في اختيار الفلتر النشط داخل الشاشة."
+        }
+      ]
+    },
+    {
+      "heading": "تصميم الويدجت: StatefulWidget والحالة",
+      "items": [
+        {
+          "type": "p",
+          "text": "NotificationsScreen هو StatefulWidget بلا معاملات، ويولّد حالة _NotificationsScreenState تحتوي ثلاثة حقول: _currentFilter من نوع NotificationFilter قيمته الابتدائية all، قائمة _notifications من List<NotificationModel> تبدأ فارغة، وعلامة _isLoading تبدأ بقيمة true لإظهار مؤشر التحميل."
+        },
+        {
+          "type": "code",
+          "text": "NotificationFilter _currentFilter = NotificationFilter.all;\nList<NotificationModel> _notifications = [];\nbool _isLoading = true;"
+        }
+      ]
+    },
+    {
+      "heading": "التهيئة initState وتحميل الإشعارات _loadNotifications",
+      "items": [
+        {
+          "type": "p",
+          "text": "في initState يتم استدعاء _loadNotifications مباشرة بعد super.initState(). الدالة _loadNotifications تضبط _isLoading إلى true عبر setState، ثم تقرأ المستخدم الحالي بطريقة متزامنة من AuthProvider عبر context.read<AuthProvider>().currentUser (قراءة خاضعة للسياق وليست اشتراكاً)."
+        },
+        {
+          "type": "code",
+          "text": "Future<void> _loadNotifications() async {\n  setState(() => _isLoading = true);\n  final user = context.read<AuthProvider>().currentUser;\n  if (user != null) {\n    final notifications = await SupabaseService.getUserNotifications(user.id);\n    if (mounted) {\n      setState(() { _notifications = notifications; _isLoading = false; });\n    }\n  } else {\n    if (mounted) setState(() => _isLoading = false);\n  }\n}"
+        },
+        {
+          "type": "p",
+          "text": "إذا وُجد مستخدم مسجّل، تُستدعى دالة الخدمة غير المتزامنة SupabaseService.getUserNotifications(user.id) لجلب الإشعارات، وبعد اكتمال الاستدعاء يتحقق الكود من الحالة mounted لتجنب استدعاء setState بعد انفصال الويدجت من الشجرة، ثم يحدِّث القائمة ويوقف التحميل. أما إذا لم يوجد مستخدم (غير مسجّل) فيكتفي بتحديد انتهاء التحميل دون أي طلب شبكة، لتعرض الشاشة حالة الفراغ."
+        }
+      ]
+    },
+    {
+      "heading": "منطق التصفية والعدّ",
+      "items": [
+        {
+          "type": "p",
+          "text": "يوجد getter اسمه _filteredNotifications يطبق الفلتر: إذا كان _currentFilter يساوي unread يرجع قائمة فرعية من الإشعارات غير المقروءة فقط (حيث n.isRead يساوي false)، وإلا يرجع القائمة كاملة. كما يوجد getter _unreadCount يحسب عدد الإشعارات غير المقروءة في القائمة، ويُستخدم لتقرير ظهور زر 'قراءة الكل'."
+        },
+        {
+          "type": "code",
+          "text": "List<NotificationModel> get _filteredNotifications {\n  if (_currentFilter == NotificationFilter.unread) {\n    return _notifications.where((n) => !n.isRead).toList();\n  }\n  return _notifications;\n}\nint get _unreadCount => _notifications.where((n) => !n.isRead).length;"
+        }
+      ]
+    },
+    {
+      "heading": "تحديد إشعار كمقروء _markAsRead",
+      "items": [
+        {
+          "type": "p",
+          "text": "عند النقر على إشعار غير مقروء تُستدعى _markAsRead(notification). تبدأ الدالة بفحص سريع: إذا كان الإشعار مقروءاً أصلاً تخرج فوراً (early return) دون عمل غير ضروري. ثم تستدعي SupabaseService.markNotificationAsRead(notification.id) لتحديث الخادم أولاً، وبعدها تعدّل الحالة المحلية عبر إيجاد فهرس الإشعار في القائمة بـ indexWhere ثم ضبط isRead = true، داخل setState لإعادة بناء الواجهة."
+        },
+        {
+          "type": "code",
+          "text": "Future<void> _markAsRead(NotificationModel notification) async {\n  if (notification.isRead) return;\n  await SupabaseService.markNotificationAsRead(notification.id);\n  setState(() {\n    final index = _notifications.indexWhere((n) => n.id == notification.id);\n    if (index != -1) _notifications[index].isRead = true;\n  });\n}"
+        }
+      ]
+    },
+    {
+      "heading": "تحديد الكل كمقروء _markAllAsRead",
+      "items": [
+        {
+          "type": "p",
+          "text": "يقوم الزر 'قراءة الكل' في شريط الأدوات (AppBar actions) باستدعاء _markAllAsRead. تحصل الدالة أولاً على المستخدم الحالي، وإن كان null تخرج مبكراً (لا يمكن تمييز جميع الإشعارات بدون معرف مستخدم). ثم تستدعي SupabaseService.markAllNotificationsAsRead(user.id) لتحديد الكل على الخادم، وتعقّبها حلقة for عبر كل عناصر القائمة المحلية لتعيين isRead = true لكل منها داخل setState، وأخيراً تعرض SnackBar أخضر لمدة ثانيتين بعبارة 'تم تحديد جميع الإشعارات كمقروءة'."
+        },
+        {
+          "type": "code",
+          "text": "await SupabaseService.markAllNotificationsAsRead(user.id);\nsetState(() { for (var n in _notifications) { n.isRead = true; } });\nScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تم تحديد جميع الإشعارات كمقروءة', style: AppTheme.cairo(...))));"
+        }
+      ]
+    },
+    {
+      "heading": "حذف إشعار _deleteNotification",
+      "items": [
+        {
+          "type": "p",
+          "text": "عند سحب البطاقة يساراً بالكامل (Dismissible مع DismissDirection.endToStart) تُستدعى _deleteNotification(notification). تستدعي الدالة SupabaseService.deleteNotification(notification.id) على الخادم، ثم تزيل العنصر من القائمة المحلية عبر removeWhere داخل setState، وتعرض SnackBar بعبارة 'تم حذف الإشعار' لمدة ثانيتين. الانتباه: إذا فشل الحذف على الخادم فلن تُلتقط أخطاء الشبكة في هذا الكود، فقد تختلف الحالة المحلية عن الحالة الحقيقية في القاعدة."
+        }
+      ]
+    },
+    {
+      "heading": "شجرة البناء الرئيسية build",
+      "items": [
+        {
+          "type": "p",
+          "text": "تبدأ build بإعادة Directionality بمعامل TextDirection.rtl لإجبار المحتوى على الاتجاه من اليمين إلى اليسار، بداخله Scaffold بخلفية فاتحة AppTheme.backgroundLight. الـ AppBar بخلفية مخصصة بني داكن (Color(0xFF4A3B2A)) ونصوص بيضاء وارتفاع elevation يساوي 0، مع SystemUiOverlayStyle يضبط شريط الحالة شفافاً مع أيقونات فاتحة (statusBarIconBrightness: Brightness.light)."
+        },
+        {
+          "type": "p",
+          "text": "عناصر الـ AppBar: زر رجوع (leading) بأيقونة Icons.arrow_forward_ios حجم 20 يغلق الصفحة عبر Navigator.pop. العنوان 'الإشعارات' بخط cairo حجم 20 وبوزن 700 ولون أبيض. في actions يظهر زر 'قراءة الكل' نصياً (TextButton) فقط عندما يكون _unreadCount أكبر من صفر، يستدعي _markAllAsRead. وفي الجزء السفلي (bottom: PreferredSize بارتفاع 52) صف يحوي شريحتي الفلترة: 'الكل' و'غير المقروءة'."
+        },
+        {
+          "type": "code",
+          "text": "appBar: AppBar(\n  backgroundColor: const Color(0xFF4A3B2A),\n  actions: [ if (_unreadCount > 0) TextButton(onPressed: _markAllAsRead, ...) ],\n  bottom: PreferredSize(preferredSize: Size.fromHeight(52),\n    child: Row(children: [_buildFilterChip('الكل', NotificationFilter.all),\n      _buildFilterChip('غير مقروءة', NotificationFilter.unread)])),\n)\nbody: _buildBody(),"
+        }
+      ]
+    },
+    {
+      "heading": "شريحة الفلترة _buildFilterChip",
+      "items": [
+        {
+          "type": "p",
+          "text": "تُبنى كل شريحة عبر GestureDetector يعيد توجيه النقل إلى setState(_currentFilter = filter). داخلها AnimatedContainer بمدة 200 ميللي ثانية يغير ألوان الخلفية والحدود والنص حسب isActive: الشريحة النشطة بخلفية برتقالية AppTheme.primaryOrange وحدود برتقالية ونص أبيض، بينما غير النشطة بخلفية شبه شفافة بيضاء (alpha 0.15) وحدود أخف، والكل بحواف دائرية 20. النص مكتوب بخط cairo حجم 13 وبوزن 600."
+        },
+        {
+          "type": "code",
+          "text": "AnimatedContainer(\n  duration: const Duration(milliseconds: 200),\n  decoration: BoxDecoration(\n    color: isActive ? AppTheme.primaryOrange : Colors.white.withValues(alpha: 0.15),\n    borderRadius: BorderRadius.circular(20), ...),\n  child: Text(label, style: AppTheme.cairo(fontSize: 13, fontWeight: FontWeight.w600, ...)),\n)"
+        }
+      ]
+    },
+    {
+      "heading": "بناء المحتوى _buildBody وقائمة الإشعارات",
+      "items": [
+        {
+          "type": "p",
+          "text": "تُحدد _buildBody ماذا نعرض: إذا كان _isLoading صحيحاً تعرض CircularProgressIndicator في وسط الشاشة، وإلا تستدعي _buildNotificationsList. القائمة تستخدم القائمة المفلترة _filteredNotifications، فإن كانت فارغة تعرض حالة الفراغ المناسبة. وإلا تعرض RefreshIndicator (يستدعي _loadNotifications عند السحب) يحيط بـ ListView.separated بحشو رأسي من Responsive.verticalPadding(context)."
+        },
+        {
+          "type": "p",
+          "text": "الفاصل بين العناصر Divider بارتفاع 1 ومسافة إزاحة يسرى 76 (محاذاة بعد الأيقونة) ويمنى 16 بلون ثانوي شفاف خفيف (alpha 0.15). كل عنصر يُبنى عبر _buildNotificationTile(notification)."
+        }
+      ]
+    },
+    {
+      "heading": "بطاقة الإشعار _buildNotificationTile مع الحذف بالسحب",
+      "items": [
+        {
+          "type": "p",
+          "text": "تُعرض كل إشعار كعنصر Dismissible بمفتاح ValueKey(notification.id) واتجاه سحب endToStart (من اليمين لليسار في السياق RTL). عند اكتمال السحب يُستدعى onDismissed الذي يشغّل _deleteNotification. الخلفية (background) عند السحب هي حاوية حمراء AppTheme.error بحواف دائرية 16 تظهر فيها أيقونة حذف بيضاء Icons.delete_outline بمحاذاة يسرى."
+        },
+        {
+          "type": "code",
+          "text": "return Dismissible(\n  key: ValueKey(notification.id),\n  direction: DismissDirection.endToStart,\n  onDismissed: (_) => _deleteNotification(notification),\n  background: Container(color: AppTheme.error,\n      child: Icon(Icons.delete_outline, color: Colors.white, size: 26)),\n  child: Padding(...));"
+        }
+      ]
+    },
+    {
+      "heading": "محتوى البطاقة ومظهر القراءة/غير القراءة",
+      "items": [
+        {
+          "type": "p",
+          "text": "المحتوى (child) يبدأ بـ Material بلون يعتمد على حالة القراءة: أبيض للمقروء، أو برتقالي شفاف خفيف (AppTheme.primaryOrange بعامل 0.04) لغير المقروء، مع حواف دائرية 16. يحيط به InkWell يستدعي _markAsRead عند النقر على الإشعار. بداخله صف: على اليسار أيقونة دائرية 48 بخلفية لونية من لون النوع نفسه شفافية 0.12، ثم عمود معلومات."
+        },
+        {
+          "type": "p",
+          "text": "العمود يعرض: صف فيه عنوان الإشعار (بخط 14؛ مقروء بوزن w500 وغير مقروء بوزن w700) وإلى يمينه نقطة زرقاء صغيرة (9×9 بلون Color(0xFF2196F3)) تظهر فقط لغير المقروء. ثم نص الجسم بحد أقصى سطرين مع TextOverflow.ellipsis بخط 12 ولون ثانوي فاتح وارتفاع 1.5. وأخيراً نص الوقت المنسّق بخط 11 شبه شفاف."
+        },
+        {
+          "type": "note",
+          "title": "ملاحظة تفاعلية",
+          "text": "النقر على الإشعار لا يوجّه حتى الآن إلى أي صفحة تفاصيل، بل يكتفي بوضع علامة مقروء عليه وتغيير خلفيته وأوزان خطوطه وتلاشي النقطة الزرقاء. هذا سهّل من تجربة المستخدم داخل إصدار القائمة دون إضافة عمق تنقلي."
+        }
+      ]
+    },
+    {
+      "heading": "حالة الفراغ _buildEmptyState",
+      "items": [
+        {
+          "type": "p",
+          "text": "عندما تكون الوجهة المفلترة فارغة: إن كان الفلتر 'غير المقروءة' تعرض EmptyStateWidget مخصصاً بأيقونة Icons.mark_email_read_outlined وعنوان 'لا توجد إشعارات جديدة' وعنوان فرعي 'جميع إشعاراتك مقروءة' بلون برتقالي AppTheme.primaryOrange. أما إن كان الفلتر 'الكل' (والقائمة الأصلية فارغة فعلياً) فتعرض قالب الحالة الفارغة الجاهزة EmptyStatePresets.noNotifications() من ملف الودجتس."
+        }
+      ]
+    },
+    {
+      "heading": "الخرائط البصرية _iconForType و _colorForType",
+      "items": [
+        {
+          "type": "p",
+          "text": "الدالة _iconForType تحوِّل كل قيمة من قيم enum NotificationType إلى أيقونة Material، والدالة _colorForType تحوِّل النوع نفسه إلى لون من لوحة الثيم. التطابق كالتالي:"
+        },
+        {
+          "type": "table",
+          "header": ["NotificationType", "الأيقونة", "اللون"],
+          "rows": [
+            ["newRecipe", "Icons.restaurant_menu", "AppTheme.primaryOrange"],
+            ["newComment", "Icons.comment", "AppTheme.oliveGreen"],
+            ["reply", "Icons.reply", "AppTheme.primaryOrange"],
+            ["newFollower", "Icons.person_add", "Color(0xFF5C6BC0)"],
+            ["like", "Icons.favorite", "AppTheme.error"],
+            ["recipeApproved", "Icons.check_circle", "AppTheme.success"],
+            ["recipeRejected", "Icons.cancel", "AppTheme.error"],
+            ["reportResolved", "Icons.flag", "AppTheme.warning"],
+            ["upgrade", "Icons.workspace_premium", "AppTheme.primaryOrange"],
+            ["reminder", "Icons.alarm", "AppTheme.oliveGreen"],
+            ["update", "Icons.system_update", "Color(0xFF5C6BC0)"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "كلا الدالتين تستخدمان switch على قيم enum Note Type بدون حالة افتراضية لأن تحليل المترجم (exhaustive) يغطي كل الحالات الـ 11 المعروفة في هذا الإصدار من النموذج."
+        }
+      ]
+    },
+    {
+      "heading": "تنسيق الوقت النسبي _formatTime",
+      "items": [
+        {
+          "type": "p",
+          "text": "تحوِّل الدالة الطابع الزمني DateTime إلى نص زمني نسبي مؤلف من فرق الوقت عن لحظة now: أقل من دقيقة تعرض 'الآن'، أقل من ساعة 'منذ X دقيقة'، أقل من 24 ساعة 'منذ X ساعة'، أقل من 7 أيام 'منذ X يوم'، أقل من 30 يوماً 'منذ X أسبوع' (باستخدام القسمة السفلية /7)، وما بعد ذلك 'منذ X شهر' (بالقسمة على 30)."
+        },
+        {
+          "type": "code",
+          "text": "if (diff.inMinutes < 1) return 'الآن';\nif (diff.inMinutes < 60) return 'منذ ${diff.inMinutes} دقيقة';\nif (diff.inHours < 24) return 'منذ ${diff.inHours} ساعة';"
+        }
+      ]
+    },
+    {
+      "heading": "معالجة الحالات الطرفية والملاحظات",
+      "items": [
+        {
+          "type": "p",
+          "text": "يوجد ثلاث حالات طرفية يعالجها الكود: (1) غياب مستخدم مسجّل: يُمنع تحميل الإشعارات وقراءة الكل تماماً، ويُكتفى بإنهاء حالة التحميل. (2) انفصال الويدجت أثناء تحميل غير متزامن: يُفحص mounted قبل أي setState لتجنب خطأ استدعاء الحالة بعد التخلص. (3) محاولة تحديد إشعار مقروء أصلاً بالنقر: يُقاطع بسرعة عبر early return. أما أخطاء الشبكة والاستثناءات من استدعاءات SupabaseService فليست مقنَّنة بـ try/catch في هذه الشاشة، فستُلقي الخطأ وتعلّق التحميل."
+        },
+        {
+          "type": "note",
+          "title": "ملاحظة النسخ",
+          "text": "لا توجد حساسية تجاه الإشعارات الجديدة بلحظية أو تحديث عبر أي رسائل تحديث مثل Stream أو Socket؛ القائمة تُحدَّث فقط عند التحميل اليدوي أو السحب للتحديث."
+        }
+      ]
+    },
+    {
+      "heading": "التنقّل",
+      "items": [
+        {
+          "type": "p",
+          "text": "لا توجد تنقلات داخلية من هذه الشاشة سوى زر الرجوع في شريط الأدوات الذي يستدعي Navigator.pop(context). النقر على إشعارات لا يفتح صفحة جديدة كما سبق التوضيح."
+        }
+      ]
+    }
+  ],
+  "conclusion": "شاشة الإشعارات تقدم تجربة قائمة إشعارات كاملة الأركان متصلة بخلفية Supabase: جلب قائمة عند الدخول أو عند السحب للتحديث، فلترة إلى الكل أو غير المقروء، تمييز البصري المقروء/غير المقروء، تحديد الإشعار كمقروء عند النقر، تحديد الكل دفعة واحدة عبر زر AppBar، وحذف فردي بالسحب. التكامل مع AuthProvider يضمن أن كل العمليات مرتبطة بمستخدم فعلي. نقاط التحسين المقترحة مستقبلاً: التقاط أخطاء الشبكة في كل العمليات، إضافة التنقل إلى تفاصيل الإشعار، وتفعيل التحديث الآني اللحظي للإشعارات الجديدة."
+}

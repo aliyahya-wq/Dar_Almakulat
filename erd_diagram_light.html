@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>مخطط علاقات الكيانات (ERD) — دار المأكولات (23 جدولاً)</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --border: #E2E8F0;
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --cyan: #00D4FF;
+      --orange: #E8590C;
+      --green: #00E676;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text-primary);
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      z-index: 100;
+      flex-wrap: wrap;
+    }
+    .header-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .header-title .logo {
+      width: 38px;
+      height: 38px;
+      background: linear-gradient(135deg, rgba(0,212,255,0.2), rgba(0,230,118,0.2));
+      border: 1px solid var(--cyan);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+    .header-title h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+    }
+    .header-title span {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+    .stats-pills {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .pill {
+      background: rgba(0, 212, 255, 0.08);
+      border: 1px solid rgba(0, 212, 255, 0.25);
+      color: var(--cyan);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 20px;
+    }
+    .pill.green {
+      background: rgba(0, 230, 118, 0.08);
+      border-color: rgba(0, 230, 118, 0.25);
+      color: var(--green);
+    }
+    .pill.orange {
+      background: rgba(232, 89, 12, 0.08);
+      border-color: rgba(232, 89, 12, 0.25);
+      color: var(--orange);
+    }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn {
+      background: var(--surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-family: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      text-decoration: none;
+    }
+    .btn:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      transform: translateY(-1px);
+    }
+    .btn.primary {
+      background: var(--cyan);
+      color: #070B11;
+      border-color: var(--cyan);
+    }
+    .btn.primary:hover {
+      background: #38bdf8;
+      color: #070B11;
+    }
+    #viewport {
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+      cursor: grab;
+      background: #F1F5F9;
+    }
+    #viewport:active {
+      cursor: grabbing;
+    }
+    #diagram-container {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+      padding: 40px;
+      transition: transform 0.05s ease-out;
+    }
+    .footer-bar {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 6px 20px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 100;
+    }
+    /* Mermaid styling adjustments */
+    svg {
+      max-width: none !important;
+      font-family: 'Cairo', sans-serif !important;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-title">
+      <div class="logo">⚡</div>
+      <div>
+        <h1>مخطط الكيانات والعلاقات (ERD) — دار المأكولات</h1>
+        <span>قاعدة بيانات PostgreSQL 15 المتكاملة (23 جدولاً و 26 علاقة ربط)</span>
+      </div>
+    </div>
+
+    <div class="stats-pills">
+      <div class="pill orange">14 جدولاً للمنصة</div>
+      <div class="pill green">9 جداول للأمن والـ SOC</div>
+      <div class="pill">23 كياناً متكاملاً</div>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn" onclick="zoomIn()" title="تكبير">🔍 +</button>
+      <button class="btn" onclick="zoomOut()" title="تصغير">🔎 -</button>
+      <button class="btn" onclick="resetZoom()" title="إعادة ضبط العرض">🔄 ضبط</button>
+      <button class="btn" onclick="downloadSvg()" title="تحميل ملف SVG متجهي">📐 SVG</button>
+      <button class="btn primary" onclick="downloadPng()" title="تحميل صورة عالية الدقة">📥 تنزيل PNG</button>
+      <a href="erd_diagram.pdf" class="btn" target="_blank" title="عرض أو تحميل PDF">📄 PDF</a>
+    </div>
+  </header>
+
+  <div id="viewport">
+    <div id="diagram-container">
+      <div class="mermaid" id="mermaid-root">
+erDiagram
+    %% ══════════════════════════════════════════════════════════════
+    %% 1. جداول المنصة الأساسية والتفاعل والمحتوى (Platform Tables)
+    %% ══════════════════════════════════════════════════════════════
+    PROFILES ||--o{ RECIPES : "publishes (1:N)"
+    CATEGORIES ||--o{ RECIPES : "categorizes (1:N)"
+    RECIPES ||--o{ COMMENTS : "receives (1:N)"
+    PROFILES ||--o{ COMMENTS : "writes (1:N)"
+    RECIPES ||--o{ RATINGS : "evaluated_by (1:N)"
+    PROFILES ||--o{ RATINGS : "rates (1:N)"
+    PROFILES ||--o{ COOKING_VIDEOS : "uploads (1:N)"
+    PROFILES ||--o{ COOKBOOKS : "authors (1:N)"
+    COOKBOOKS ||--o{ COOKBOOK_RECIPES : "contains (1:N)"
+    RECIPES ||--o{ COOKBOOK_RECIPES : "grouped_in (1:N)"
+    PROFILES ||--o{ REPORTS : "submits (1:N)"
+    PROFILES ||--o{ NOTIFICATIONS : "receives (1:N)"
+    PROFILES ||--o{ CHAT_REQUESTS : "sends_receives (1:N)"
+    PROFILES ||--o{ MESSAGES : "sends (1:N)"
+    RECIPES ||--o{ VISITS : "tracked_by (1:N)"
+    PROFILES ||--o{ ACTIVITY_LOGS : "triggers (1:N)"
+
+    %% ══════════════════════════════════════════════════════════════
+    %% 2. جداول منظومة الأمن والتحقيق الجنائي الرقمي (SOC & DFIR)
+    %% ══════════════════════════════════════════════════════════════
+    INVESTIGATION_CASES ||--o{ DIGITAL_EVIDENCE : "contains (1:N)"
+    DIGITAL_EVIDENCE ||--o{ EVIDENCE_ACCESS_LOG : "chain_of_custody (1:N)"
+    PROFILES ||--o{ EVIDENCE_ACCESS_LOG : "investigator (1:N)"
+    PROFILES ||--o{ INVESTIGATION_CASES : "leads (1:N)"
+    PROFILES ||--o{ SECURITY_INCIDENTS : "assigned_to (1:N)"
+    PROFILES ||--o{ SECURITY_ALERTS : "resolved_by (0..1:N)"
+    PROFILES ||--o{ SECURITY_ACTIONS : "executes (1:N)"
+    PROFILES ||--o{ INVESTIGATOR_AUDIT_LOGS : "audits (1:N)"
+    PROFILES ||--o{ SECURITY_EVENTS : "actor (0..1:N)"
+    SECURITY_RULES ||--o{ SECURITY_EVENTS : "evaluates (1:N)"
+
+    PROFILES {
+        text id PK "المعرف الفريد للمستخدم"
+        text name "الاسم الكامل"
+        text email "البريد الإلكتروني"
+        text role "user, chef, admin, investigator"
+        text phone "رقم الهاتف"
+        text profileImage "رابط الصورة"
+        text bio "نبذة عن المستخدم"
+        boolean isVerified "حالة توثيق الطاهي"
+        boolean isBanned "حظر الحساب"
+        boolean isDeleted "الحذف الناعم"
+        text createdAt "تاريخ الإنشاء"
+    }
+
+    CATEGORIES {
+        text id PK "معرف التصنيف"
+        text name "اسم التصنيف"
+        text description "وصف التصنيف"
+        text icon "أيقونة التصنيف"
+        boolean isActive "حالة التفعيل"
+        integer recipesCount "عدد الوصفات"
+        boolean isDeleted "الحذف الناعم"
+    }
+
+    RECIPES {
+        text id PK "معرف الوصفة"
+        text chefId FK "معرف الطاهي"
+        text categoryId FK "معرف التصنيف"
+        text title "عنوان الوصفة"
+        text description "وصف الوصفة"
+        text image "رابط الصورة"
+        integer cookingTime "مدة الطهي بالدقائق"
+        integer servings "عدد الحصص"
+        text difficulty "مستوى الصعوبة"
+        double averageRating "متوسط التقييم الإجمالي"
+        double ratingTaste "متوسط تقييم المذاق"
+        double ratingEase "متوسط تقييم السهولة"
+        double ratingPresentation "متوسط تقييم التقديم"
+        boolean isForSale "معروضة للبيع"
+        numeric price "سعر الوصفة"
+        text currency "عملة البيع"
+        boolean isApproved "حالة الاعتماد"
+        boolean isDeleted "الحذف الناعم"
+    }
+
+    COMMENTS {
+        text id PK "معرف التعليق"
+        text recipeId FK "معرف الوصفة"
+        text userId FK "معرف صاحب التعليق"
+        text text "نص التعليق"
+        boolean isDeleted "الحذف الناعم"
+        text createdAt "تاريخ التعليق"
+    }
+
+    RATINGS {
+        text id PK "معرف التقييم"
+        text recipeId FK "معرف الوصفة"
+        text userId FK "معرف المقيم"
+        double rating "التقييم العام"
+        text createdAt "تاريخ التقييم"
+    }
+
+    COOKING_VIDEOS {
+        text id PK "معرف الفيديو"
+        text chefId FK "معرف الطاهي الناشر"
+        text title "عنوان الفيديو"
+        text videoUrl "رابط الفيديو السحابي"
+        integer durationMinutes "مدة الفيديو"
+        integer views "المشاهدات"
+        boolean isApproved "حالة الاعتماد"
+        boolean isDeleted "الحذف الناعم"
+    }
+
+    COOKBOOKS {
+        text id PK "معرف كتاب الطهي"
+        text chefId FK "معرف الطاهي المؤلف"
+        text title "عنوان الكتاب"
+        text description "نبذة عن الكتاب"
+        text coverUrl "غلاف الكتاب"
+        numeric price "سعر الكتاب الرقمي"
+        boolean isPublished "حالة النشر"
+        boolean isDeleted "الحذف الناعم"
+    }
+
+    COOKBOOK_RECIPES {
+        text id PK "معرف الربط"
+        text cookbookId FK "معرف كتاب الطهي"
+        text recipeId FK "معرف الوصفة"
+        integer orderIndex "ترتيب الوصفة بالكتاب"
+    }
+
+    REPORTS {
+        text id PK "معرف البلاغ"
+        text reporterId FK "معرف المبلغ"
+        text target "نوع الكيان المبلغ عنه"
+        text targetId "معرف الهدف"
+        text reason "سبب البلاغ"
+        text status "pending, resolved"
+    }
+
+    NOTIFICATIONS {
+        text id PK "معرف الإشعار"
+        text userId FK "معرف المستلم"
+        text type "نوع الإشعار"
+        text title "عنوان الإشعار"
+        text body "نص الرسالة"
+        boolean isRead "حالة القراءة"
+        text createdAt "تاريخ الإرسال"
+    }
+
+    CHAT_REQUESTS {
+        text id PK "معرف طلب المحادثة"
+        text senderId FK "مرسل الطلب"
+        text receiverId FK "مستلم الطلب"
+        text status "pending, accepted, rejected"
+    }
+
+    MESSAGES {
+        text id PK "معرف الرسالة"
+        text conversationId "معرف المحادثة"
+        text senderId FK "مرسل الرسالة"
+        text text "نص الرسالة المشفر"
+        boolean isRead "حالة القراءة"
+        text createdAt "تاريخ الإرسال"
+    }
+
+    ACTIVITY_LOGS {
+        text id PK "معرف السجل"
+        text userId FK "المستخدم المنفذ"
+        text action "نوع الإجراء"
+        text targetId "معرف الهدف"
+        text createdAt "تاريخ السجل"
+    }
+
+    VISITS {
+        text id PK "معرف الزيارة"
+        text recipeId FK "معرف الوصفة"
+        text date "تاريخ اليوم"
+        integer count "عدد الزيارات"
+    }
+
+    SECURITY_EVENTS {
+        uuid id PK "المعرف الفريد للحدث"
+        text event_type "sqli, xss, brute_force, idor"
+        text severity "critical, high, medium, low"
+        text source_ip "عنوان IP المصدر"
+        text actor_user_id FK "المستخدم المرتبط إن وجد"
+        text session_id "معرف الجلسة"
+        text request_path "المسار المستهدف"
+        text detection_rule "اسم قاعدة الكشف المنطبقة"
+        text action_taken "logged, blocked, alert"
+        timestamptz occurred_at "توقيت الرصد بدقة"
+    }
+
+    SECURITY_ALERTS {
+        uuid id PK "معرف التنبيه الفوري"
+        text title "عنوان التنبيه"
+        text description "وصف التهديد"
+        text severity "درجة الخطورة"
+        text status "open, investigating, resolved"
+        text threat_type "تصنيف التهديد"
+        text resolved_by_id FK "المحقق المعالج"
+    }
+
+    SECURITY_INCIDENTS {
+        uuid id PK "معرف الحادث الأمني"
+        text incident_number UK "رقم الحادث الرسمي"
+        text title "عنوان الحادث"
+        text summary "ملخص الحادث"
+        text status "open, contained, resolved"
+        text severity "درجة الخطورة"
+        text priority "أولوية المعالجة"
+        text assigned_investigator_id FK "المحقق المسؤول"
+    }
+
+    INVESTIGATION_CASES {
+        uuid id PK "معرف القضية الجنائية"
+        text case_number UK "رقم القضية الرسمي"
+        text title "عنوان القضية الجنائية"
+        text description "وقائع القضية"
+        text status "open, in_progress, closed"
+        text lead_investigator_id FK "رئيس التحقيق الجنائي"
+    }
+
+    DIGITAL_EVIDENCE {
+        uuid id PK "معرف الدليل الرقمي"
+        uuid case_id FK "معرف القضية المرتبطة"
+        text evidence_number UK "رقم التحريز الرسمي"
+        text evidence_type "log_snippet, packet, file"
+        text sha256_hash "بصمة التجزئة التشفيرية SHA-256"
+        text collected_by_id FK "المحقق المحرز"
+        text status "stored, analyzing, archived"
+    }
+
+    EVIDENCE_ACCESS_LOG {
+        uuid id PK "معرف سلسلة الحيازة"
+        uuid evidence_id FK "معرف الدليل المحروز"
+        text investigator_id FK "المحقق المتطلع"
+        text action "viewed, exported, hash_verified"
+        text reason "سبب الاطلاع"
+        timestamptz occurred_at "توقيت الاطلاع"
+    }
+
+    SECURITY_ACTIONS {
+        uuid id PK "معرف الإجراء الأمني"
+        text action_type "ip_block, account_suspend"
+        text target_identifier "IP أو User ID"
+        text reason "سبب الإجراء القانوني"
+        boolean is_simulation "وضع المحاكاة والتدريب"
+        text status "active, expired, revoked"
+        text executed_by_id FK "المحقق المنفذ"
+    }
+
+    SECURITY_RULES {
+        uuid id PK "معرف قاعدة الكشف"
+        text rule_name UK "اسم القاعدة"
+        text category "sqli, xss, brute_force, idor"
+        text severity "critical, high, medium"
+        integer threshold_count "عتبة المحاولات"
+        integer window_seconds "النافذة بالثواني"
+        boolean is_enabled "حالة التفعيل"
+    }
+
+    INVESTIGATOR_AUDIT_LOGS {
+        uuid id PK "معرف سجل التدقيق"
+        text investigator_id FK "معرف المحقق الأمني"
+        text action "نوع الإجراء المتخذ"
+        text resource_type "نوع المورد المتأثر"
+        text resource_id "معرف المورد"
+        timestamptz occurred_at "توقيت الإجراء بدقة"
+    }
+
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <div>استخدم الفأرة (Mouse Wheel) للتكبير، واسحب الشاشة للتنقل الحر عبر كافة الكيانات والعلاقات.</div>
+    <div>دار المأكولات © 2025/2026م — قسم هندسة البرمجيات</div>
+  </div>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'default',
+      er: {
+        useMaxWidth: false,
+        diagramPadding: 40,
+        layoutDirection: 'TB',
+        entityPadding: 16
+      }
+    });
+
+    let scale = 1;
+    let pointX = 0;
+    let pointY = 0;
+    let isPanning = false;
+    let startX = 0;
+    let startY = 0;
+
+    const viewport = document.getElementById('viewport');
+    const container = document.getElementById('diagram-container');
+
+    function updateTransform() {
+      container.style.transform = `translate(${pointX}px, ${pointY}px) scale(${scale})`;
+    }
+
+    viewport.addEventListener('mousedown', (e) => {
+      isPanning = true;
+      startX = e.clientX - pointX;
+      startY = e.clientY - pointY;
+    });
+
+    window.addEventListener('mouseup', () => {
+      isPanning = false;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isPanning) return;
+      pointX = e.clientX - startX;
+      pointY = e.clientY - startY;
+      updateTransform();
+    });
+
+    viewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const xs = (e.clientX - pointX) / scale;
+      const ys = (e.clientY - pointY) / scale;
+      const delta = -e.deltaY;
+      
+      if (delta > 0) {
+        scale *= 1.15;
+      } else {
+        scale /= 1.15;
+      }
+      scale = Math.min(Math.max(0.1, scale), 5);
+
+      pointX = e.clientX - xs * scale;
+      pointY = e.clientY - ys * scale;
+      updateTransform();
+    }, { passive: false });
+
+    function zoomIn() {
+      scale = Math.min(scale * 1.25, 5);
+      updateTransform();
+    }
+
+    function zoomOut() {
+      scale = Math.max(scale / 1.25, 0.1);
+      updateTransform();
+    }
+
+    function resetZoom() {
+      scale = 0.85;
+      pointX = 60;
+      pointY = 20;
+      updateTransform();
+    }
+
+    window.addEventListener('load', () => {
+      setTimeout(resetZoom, 800);
+    });
+
+    function downloadSvg() {
+      const svg = document.querySelector('svg');
+      if (!svg) return alert('الرسم قيد المعالجة...');
+      const serializer = new XMLSerializer();
+      const source = serializer.serializeToString(svg);
+      const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'erd_diagram_dar_almakulat.svg';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadPng() {
+      const svg = document.querySelector('svg');
+      if (!svg) return alert('الرسم قيد المعالجة...');
+      const serializer = new XMLSerializer();
+      const svgString = serializer.serializeToString(svg);
+      const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+      const URLObj = window.URL || window.webkitURL || window;
+      const blobURL = URLObj.createObjectURL(svgBlob);
+      
+      const image = new Image();
+      image.onload = function() {
+        const canvas = document.createElement('canvas');
+        const bbox = svg.getBBox();
+        const width = bbox.width + 100;
+        const height = bbox.height + 100;
+        const scaleFactor = 2; // High Resolution
+        
+        canvas.width = width * scaleFactor;
+        canvas.height = height * scaleFactor;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(scaleFactor, scaleFactor);
+        
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(image, 50, 50);
+        
+        const pngUrl = canvas.toDataURL('image/png');
+        const a = document.createElement('a');
+        a.href = pngUrl;
+        a.download = 'erd_diagram_dar_almakulat.png';
+        a.click();
+      };
+      image.src = blobURL;
+    }
+  </script>
+</body>
+</html>

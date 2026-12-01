@@ -1,0 +1,61 @@
+{
+  "file_path": "lib/widgets/offline_banner.dart",
+  "title": "شريط عدم الاتصال OfflineBanner",
+  "lines": 83,
+  "summary": "غلاف (Wrapper) يراقب حالة اتصال الجهاز بالإنترنت عبر حزمة connectivity_plus ويعرض شريطًا أحمر في أعلى الشاشة مع رسالة عدم الاتصال عندما يكون الجهاز غير متصل، بينما يسمح بمرور المحتوى الفعلي (العنصر الفرعي) دون قيود عند توفر الاتصال.",
+  "sections": [
+    {
+      "heading": "نظرة عامة",
+      "items": [
+        {"type": "p", "text": "مكوّن StatefulWidget يلف أي محتوى (child) ويضع فوقه شارة تنبيه عند انقطاع الإنترنت. يراقَب الاتصال باستمرار عبر بث StreamSubscription لحزمة ConnectivityResult، ويُتحقق من الحالة الأولية بشكل غير متزامن عند التهيئة."}
+      ]
+    },
+    {
+      "heading": "الخصائص",
+      "items": [
+        {"type": "table", "header": ["الخاصية", "النوع", "الغرض"], "rows": [
+          ["child", "Widget (مطلوب)", "المحتوى الذي يُلتف حوله ويُعرض دائمًا"]
+        ]},
+        {"type": "code", "text": "const OfflineBanner({super.key, required this.child});"}
+      ]
+    },
+    {
+      "heading": "الحالة والاشتراك في الاتصال",
+      "items": [
+        {"type": "p", "text": "حقل _isOnline مهيَّأ كـ true، وStreamSubscription من نوع List<ConnectivityResult> للاشتراك في أحداث تغيّر الاتصال."},
+        {"type": "code", "text": "late StreamSubscription<List<ConnectivityResult>> _subscription;\nbool _isOnline = true;"}
+      ]
+    },
+    {
+      "heading": "دورة الحياة",
+      "items": [
+        {"type": "num", "items": [
+          "initState: يستدعي _checkInitialConnectivity() لقراءة الحالة لحظة التهيئة، ثم يفتح اشتراكًا في onConnectivityChanged؛ عند كل حدث يفحص وجود أي نتيجة غير ConnectivityResult.none، فإن وصل اتصال يُحدَّث _isOnline عبر setState (مع التحقق من mounted).",
+          "dispose: يُلغى الاشتراك (_subscription.cancel()) لمنع تسريبات الذاكرة."
+        ]},
+        {"type": "code", "text": "_subscription = Connectivity().onConnectivityChanged.listen((results) {\n  final hasConnection = results.any((r) => r != ConnectivityResult.none);\n  if (mounted) setState(() => _isOnline = hasConnection);\n});"}
+      ]
+    },
+    {
+      "heading": "بنية build()",
+      "items": [
+        {"type": "p", "text": "يعيد Stack يحتوي في الطبقة السفلية widget.child (المحتوى الأصلي يمر دون حجب)، وفوقه إن كان _isOnline == false يُضاف Positioned أعلى الشاشة (top:0,left:0,right:0) لعرض شريط التنبيه."},
+        {"type": "p", "text": "الشريط: Material بلون أحمر داكن (Colors.red.shade700) بداخله SafeArea (بدون حافة سفلية) يضم Padding(16,8) وصفًا: أيقونة wifi_off بيضاء بحجم 18، ثم نص «لا يوجد اتصال بالإنترنت» باللون الأبيض وبمقاس 13 بمحاذاة منتظمة."},
+        {"type": "code", "text": "return Stack(children: [\n  widget.child,\n  if (!_isOnline) Positioned(top: 0, left: 0, right: 0, child: Material(\n    color: Colors.red.shade700, child: SafeArea(bottom: false, child: Padding(\n      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),\n      child: Row(children: [ const Icon(Icons.wifi_off, color: Colors.white, size: 18),\n        const SizedBox(width: 8), const Expanded(child: Text('لا يوجد اتصال بالإنترنت', ...))] )))))\n]);"}
+      ]
+    },
+    {
+      "heading": "استجابة لتغيرات الاتصال",
+      "items": [
+        {"type": "p", "text": "عند انقطاع الاتصال يظهر الشريط فوق المحتوى فورًا، وعند عودته يختفي الشريط وتعود الشاشة نظيفة. يُوضَع هذا الغلاف حول الشاشات الكاملة التي تحتاج تنبيهًا فوريًا للمستخدم بأن البيانات/الإجراءات قد لا تعمل حتى يعود الاتصال."}
+      ]
+    },
+    {
+      "heading": "إعادة الاستخدام",
+      "items": [
+        {"type": "p", "text": "يُغلف OfflineBanner الشاشات الشائعة (الخلاصة، التفاصيل، القوائم) لتوفير تنبيه عالمي. يُستخدم باللف child: المحتوى الموجود، فيتيح إشارة عدم الاتصال دون تعطيل التفاعل مع المحتوى المخزّن محليًا."}
+      ]
+    }
+  ],
+  "conclusion": "OfflineBanner يضيف طبقة وعي بشبكة الاتصال على مستوى الشاشات، فيُبلغ المستخدم فورًا عند انقطاع الإنترنت عبر شريط علوي واضح يظهر فوق المحتوى ويختفي عند عودة الاتصال. التنفيذ عبر اشتراك بث connectivity_plus مع معالجة آمنة لدورة الحياة يجعل المكوّن موثوقًا وخفيفًا قابلًا لإعادة الاستخدام في كامل التطبيق."
+}

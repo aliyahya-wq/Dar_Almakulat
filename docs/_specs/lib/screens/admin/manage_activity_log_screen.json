@@ -1,0 +1,56 @@
+{
+  "file_path": "lib/screens/admin/manage_activity_log_screen.dart",
+  "title": "شاشة سجل النشاطات (تتبع أحداث المستخدمين)",
+  "lines": 370,
+  "summary": "شاشة إدارية تستعرض سجل نشاطات المستخدمين بعرض قائمة بطاقات لكل حدث: اسم المستخدم، نوع الإجراء في شارة ملونة، تفاصيل النشاط الاختيارية، والطابع الزمني. توفر الشاشة بحثًا نصيًا فوريًا في معرّف المستخدم والتفاصيل، مع ترشيح أفقي لأنواع الإجراءات عبر FilterChip، وتعتمد على AdminProvider وAuthProvider.",
+  "sections": [
+    {
+      "heading": "نظرة عامة ومصادر البيانات",
+      "items": [
+        {"type": "p", "text": "الملف يعرّف ManageActivityLogScreen كـ StatefulWidget مع حالة _ManageActivityLogScreenState تحمّل السجل من AdminProvider.getActivityLogs الذي يُرجع قائمة ActivityLogModel، ثم تجلب أسماء المستخدمين من AuthProvider وتخزّنها في _userNameCache."},
+        {"type": "code", "text": "_logs = await context.read<AdminProvider>().getActivityLogs();\nfinal user = await authProvider.getUserById(log.userId);\n_userNameCache[log.userId] = user?.name ?? 'مستخدم غير معروف';"}
+      ]
+    },
+    {
+      "heading": "أنواع الإجراءات المدعومة",
+      "items": [
+        {"type": "p", "text": "تُعرَّف قائمة _actionTypes الثابتة لتُستخدم في الترشيح وتعرض الأنواع بالعربية: الكل، تسجيل الدخول، تسجيل الخروج، إنشاء حساب، إضافة وصفة، تعديل وصفة، حذف وصفة، إعجاب بوصفة، تعليق، متابعة مستخدم، إبلاغ، تحديث الملف الشخصي."},
+        {"type": "table", "header": ["القيمة التقنية action", "التسمية العربية"], "rows": [["login", "تسجيل الدخول"], ["logout", "تسجيل الخروج"], ["register", "إنشاء حساب"], ["add_recipe", "إضافة وصفة"], ["edit_recipe", "تعديل وصفة"], ["delete_recipe", "حذف وصفة"], ["like_recipe", "إعجاب بوصفة"], ["comment", "تعليق"], ["follow / unfollow", "متابعة مستخدم"], ["report", "إبلاغ"], ["update_profile", "تحديث الملف الشخصي"]]}
+      ]
+    },
+    {
+      "heading": "تحميل السجل",
+      "items": [
+        {"type": "num", "items": ["ضبط حالة التحميل، ثم جلب كل السجلات من AdminProvider.", "بناء _userNameCache بجلب كل مستخدم جديد مرة واحدة فقط عبر AuthProvider للحفاظ على الأداء.", "تطبيق الفلاتر ثم إنهاء التحميل مع التحقق من mounted."]}
+      ]
+    },
+    {
+      "heading": "البحث والترشيح _applyFilters",
+      "items": [
+        {"type": "p", "text": "تجمع الشاشة بين بحث نصي (في log.userId وlog.details) وترشيح نوع إجراء عبر _actionFilter: يحسب الشرط searchMatch مع actionMatch (حيث actionMatch يمرر جميع النتائج عند اختيار «الكل» أو يطابق log.actionLabel)."},
+        {"type": "code", "text": "final searchMatch = log.userId.toLowerCase().contains(query) || details.contains(query);\nfinal actionMatch = _actionFilter == 'الكل' || log.actionLabel == _actionFilter;\nreturn searchMatch && actionMatch;"}
+      ]
+    },
+    {
+      "heading": "واجهة المستخدم وهيكلها",
+      "items": [
+        {"type": "p", "text": "الشاشة RTL بخلفية AppTheme.backgroundLight وAppBar أخضر بعنوان «سجل النشاطات» مع شارة تعرض عدد النتائج «N نشاط»."},
+        {"type": "num", "items": ["حقل بحث نصي في الشريط العلوي مع أيقونة search وزر clear.", "قائمة ترشيح أفقية ListView.separated من FilterChip أسفل البحث، كل شريحة عند تحديدها تقوم بتحديث _actionFilter وإعادة تطبيق الفلاتر.", "منطقة القائمة: CircularProgressIndicator عند التحميل، أو EmptyStateWidget بأيقونة history وعنوان «لا توجد نشاطات»، أو RefreshIndicator مع ListView.builder لعرض _buildLogCard."]}
+      ]
+    },
+    {
+      "heading": "بطاقة السجل _buildLogCard",
+      "items": [
+        {"type": "num", "items": ["أيقونة فعل في دائرة ملونة تتحدد من _getActionIcon و_getActionColor.", "اسم المستخدم من _userNameCache مع شارة label صغيرة تمثل نوع الإجراء.", "تفاصيل النشاط log.details إذا كانت غير فارغة.", "طابع زمني بصيغة day/month/year ساعة:دقيقة مع أيقونة access_time."]}
+      ]
+    },
+    {
+      "heading": "خرائط اللون والأيقونة",
+      "items": [
+        {"type": "p", "text": "الدالة _getActionColor تخصص لونًا لكل إجراء (login أخضر، logout رمادي، register أزرق، add_recipe/edit_recipe برتقالي، delete_recipe أحمر، like_recipe أحمر، comment أزرق، follow/unfollow بنفسجي، report برتقالي، update_profile سماوي)."},
+        {"type": "p", "text": "الدالة _getActionIcon تخصص أيقونة Material Icons مقابلة لكل إجراء (login، logout، person_add، add_circle، edit، delete، favorite، comment، flag، person) مع أيقونة info للقيم غير المعروفة."}
+      ]
+    }
+  ],
+  "conclusion": "توفر ManageActivityLogScreen نافذة تدقيق وسجل زمني لحركة المستخدمين على المنصة، تجمع بين عرض منظم لكل حدث بسياق المستخدم والتوقيت، ونظام بحث وترشيح مرن (نصي + حسب نوع الإجراء) مع ألوان وأيقونات مميزة لكل نوع، وبناءً إعدادها اعتمادًا كاملًا على بيانات إدارة المنصة التي تُجلب عبر AdminProvider مع تخزين مؤقت لأسماء المستخدمين لتحسين الاستجابة."
+}

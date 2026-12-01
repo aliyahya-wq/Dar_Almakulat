@@ -1,0 +1,201 @@
+{
+  "file_path": "lib/services/admin_service.dart",
+  "title": "خدمة Admin Service — واجهة إدارة لوحة تحكم المشرف في تطبيق مشاركة الوصفات المنزلية",
+  "lines": 144,
+  "summary": "يمثل هذا الملف طبقة الخدمة المسؤولة عن كل عمليات لوحة تحكم المشرف (Admin Dashboard). يعمل كواجهة تجميع (Facade) توحّد طلبات الإدارة وتوجّهها إلى الخدمات الأساسية: `AuthenticationService` و`RecipeService`. يوفّر دوالاً ثابتة لإدارة المستخدمين، والوصفات، والتعليقات، والبلاغات، وسجلات النشاط، وإحصائيات الزيارات، وسلة المحذوفات، والتصنيفات. يوضح هذا الملف الفرق بين صلاحيات المشرف (الذي يملك حق الموافقة على الوصفات وحل البلاغات وحذف المحتوى) والمستخدم العادي من خلال الأدوار الموجودة في النموذج (admin / chef / user).",
+  "sections": [
+    {
+      "heading": "مقدمة ودور الملف",
+      "items": [
+        {
+          "type": "p",
+          "text": "يعمل `AdminService` كطبقة وسيطة (Facade) تجمع كل مهام الإدارة في مكان واحد، بحيث تتصل واجهات لوحة التحكم بـ `AdminService` بدلاً من التفاعل المباشر مع خدمات المصادقة والوصفات. هذا الفصل يجعل الشيفرة أسهل قراءةً وصيانةً، ويوحّد نقطة الدخول لوظائف المشرف."
+        },
+        {
+          "type": "code",
+          "text": "import '../services/auth_service.dart';\nimport '../services/recipe_service.dart';\n\nclass AdminService { ... }"
+        },
+        {
+          "type": "note",
+          "title": "الاعتماد على خدمات ثابتة",
+          "text": "جميع دوال `AdminService` ثابتة (static) وتستدعي دوالاً ثابتة من `AuthenticationService` (لإدارة المستخدمين) و`RecipeService` (لِما يخص المحتوى). لا يحتفظ الملف بأي حالة داخلية."
+        }
+      ]
+    },
+    {
+      "heading": "إحصائيات لوحة التحكم (Dashboard Stats)",
+      "items": [
+        {
+          "type": "code",
+          "text": "static Map<String, dynamic> getDashboardStats() {\n  final allUsers = AuthenticationService.getAllUsers();\n  final allRecipes = RecipeService.getRecipes();\n  return {\n    'totalUsers': allUsers.length,\n    'totalChefs': allUsers.where((u) => u.isChef).length,\n    'totalRecipes': allRecipes.length,\n    'totalCategories': RecipeService.getAllCategories().length,\n    'totalVisits': RecipeService.getTotalVisits(),\n    'totalReports': RecipeService.getAllReports().where((r) => r.isPending).length,\n  };\n}"
+        },
+        {
+          "type": "p",
+          "text": "تجمع هذه الدالة مؤشرات الأداء الأساسية وتعرضها كخريطة (Map) تُستخدم في واجهة لوحة التحكم: إجمالي المستخدمين، عدد الطهاة (عبر `isChef`)، إجمالي الوصفات، عدد التصنيفات، إجمالي الزيارات، وعدد البلاغات المعلّقة (التي تحقّق خاصية `isPending`)."
+        },
+        {
+          "type": "table",
+          "header": ["المفتاح في الخريطة", "المصدر", "المعنى"],
+          "rows": [
+            ["totalUsers", "AuthenticationService.getAllUsers()", "إجمالي عدد المستخدمين"],
+            ["totalChefs", "المرشح isChef", "عدد المستخدمين أصحاب دور الطاهي"],
+            ["totalRecipes", "RecipeService.getRecipes()", "عدد الوصفات"],
+            ["totalCategories", "RecipeService.getAllCategories()", "عدد التصنيفات"],
+            ["totalVisits", "RecipeService.getTotalVisits()", "إجمالي زيارات الوصفات"],
+            ["totalReports", "المرشح isPending", "عدد البلاغات المعلّقة"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "إدارة المستخدمين (User Management)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الدالة", "الجدول المتأثر", "الغرض"],
+          "rows": [
+            ["getAllUsers", "profiles", "جلب كل المستخدمين من AuthenticationService"],
+            ["deleteUser", "profiles", "حذف مستخدم (منطقي) عبر AuthenticationService"],
+            ["toggleUserBan", "profiles", "تبديل حالة حظر المستخدم"],
+            ["getUserById", "profiles", "جلب مستخدم واحد بالمعرّف"],
+            ["addUser", "profiles", "إنشاء مستخدم بصلاحيات ودور محدد عبر adminCreateUser"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "الدالة `addUser` تُمرّر الاسم والبريد وكلمة المرور والهاتف والدور (role) إلى `AuthenticationService.adminCreateUser`، وهو ما يسمح للمشرف بإنشاء حسابات بأدوار مختلفة (user/chef/admin) مباشرةً من لوحة التحكم."
+        },
+        {
+          "type": "code",
+          "text": "static UserModel addUser(String name, String email, String password, String phone, String role) {\n  return AuthenticationService.adminCreateUser(name, email, password, phone, role);\n}"
+        }
+      ]
+    },
+    {
+      "heading": "إدارة الوصفات (Recipe Management)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الدالة", "الجدول المتأثر", "الغرض"],
+          "rows": [
+            ["getAllRecipes", "recipes", "جلب كل الوصفات"],
+            ["approveRecipe", "recipes", "الموافقة على وصفة وتحديث updatedAt"],
+            ["deleteRecipe", "recipes", "حذف وصفة (منطقي)"],
+            ["getRecipeById", "recipes", "جلب وصفة واحدة بالمعرّف"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "الدالة `approveRecipe` تمثّل أهم صلاحية للمشرف في إدارة المحتوى: تجلب الوصفة، وإذا وُجدت تجعل `isApproved = true` وترفع `updatedAt` إلى الوقت الحالي وتعيد `true`؛ أما إذا لم توجد الوصفة فتُعيد `false`. هذا يؤكد أن الموافقة على الوصفات من اختصاص المشرف وحده (بخلاف الطاهي الذي لا يستطيع نشر وصفة دون اعتماد)."
+        },
+        {
+          "type": "code",
+          "text": "static bool approveRecipe(String id) {\n  final recipe = RecipeService.getRecipeById(id);\n  if (recipe == null) return false;\n  recipe.isApproved = true;\n  recipe.updatedAt = DateTime.now();\n  return true;\n}"
+        }
+      ]
+    },
+    {
+      "heading": "إدارة التعليقات (Comment Management)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الدالة", "الجدول المتأثر", "الغرض"],
+          "rows": [
+            ["getAllComments", "comments", "تجميع كل تعليقات كل الوصفات"],
+            ["deleteComment", "comments", "حذف تعليق (منطقي)"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "الدالة `getAllComments` تختلف عن غيرها: بدلاً من استعلام واحد، تمرّ على كل الوصفات التي تُرجعها `RecipeService.getRecipes()`، وتجمع التعليقات الخاصة بكل وصفة عبر `getCommentsByRecipe(recipe.id)` في قائمة واحدة شاملة، ثم تعيدها إلى لوحة المشرف."
+        },
+        {
+          "type": "code",
+          "text": "final allRecipes = RecipeService.getRecipes();\nfinal List<CommentModel> allComments = [];\nfor (final recipe in allRecipes) {\n  allComments.addAll(RecipeService.getCommentsByRecipe(recipe.id));\n}\nreturn allComments;"
+        }
+      ]
+    },
+    {
+      "heading": "إدارة البلاغات (Report Management)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الدالة", "الجدول المتأثر", "الغرض"],
+          "rows": [
+            ["getReports", "reports", "جلب كل البلاغات"],
+            ["getPendingReports", "reports", "فلترة البلاغات المعلّقة فقط"],
+            ["resolveReport", "reports", "حل البلاغ (تحديده كمعالج)"],
+            ["dismissReport", "reports", "إهمال البلاغ/رفضه"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "الدالة `getPendingReports` تطبّق فلتراً عبر خاصية `isPending` على نتيجة `RecipeService.getAllReports()` لتعرض فقط ما يحتاج إلى إجراء من المشرف. أما `resolveReport` و`dismissReport` فتُمرّران القرار إلى `RecipeService` لتغيير حالة البلاغ."
+        }
+      ]
+    },
+    {
+      "heading": "سجل النشاطات وإحصائيات الزيارات (Logs & Visits)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الدالة", "الجدول/المصدر", "الغرض"],
+          "rows": [
+            ["getActivityLogs", "activity_logs", "جلب كل سجلات النشاط"],
+            ["getVisitsStats", "visits", "جلب بيانات الزيارات اليومية"],
+            ["getRecipeVisits", "recipes", "قراءة عدد زيارات وصفة محددة"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "توفر هذه الدوال للمشرف نظرة رقابية على استخدام النظام: سجل النشاطات، وتوزيع الزيارات اليومية للأغراض التحليلية، وعدد زيارات وصفة معيّنة."
+        }
+      ]
+    },
+    {
+      "heading": "سلة المحذوفات والتصنيفات (Trash & Categories)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الدالة", "الجدول المتأثر", "الغرض"],
+          "rows": [
+            ["getTrashRecipes", "recipes", "جلب الوصفات المحذوفة منطقياً"],
+            ["restoreRecipe", "recipes", "استعادة وصفة من السلة"],
+            ["permanentDeleteRecipe", "recipes + المرتبط", "حذف نهائي للوصفة"],
+            ["getAllCategories", "categories", "جلب كل التصنيفات للعرض والإدارة"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "يمنح هذا القسم المشرف سلطة كاملة على دورة حياة الوصفات في السلة: عرض المحذوفات، واستعادتها عند الحاجة، أو حذفها نهائياً بشكل دائم."
+        }
+      ]
+    },
+    {
+      "heading": "الفرق بين المشرف والمستخدم العادي (Admin vs Normal User)",
+      "items": [
+        {
+          "type": "p",
+          "text": "يظهر التمييز بين الأدوار في نموذج `UserModel` عبر خاصية `role` التي تأخذ القيم: `admin` / `super_admin` / `chef` / `user`، وتوجد دوال مساعدة: `isSuperAdmin` (role == 'super_admin')، `isAdmin` (admin أو super_admin)، `isChef` (chef)، و`isNormalUser` (user). بينما يمكن للمستخدم العادي إنشاء وصفات وإعجابها والتعليق عليها، يختص المشرف بوظائف هذا الملف: الموافقة على الوصفات، حذف/استعادة المحتوى، حل البلاغات، إدارة المستخدمين (الإنشاء، الحذف، الحظر، تغيير الأدوار)، وإدارة التصنيفات وسلة المحذوفات."
+        },
+        {
+          "type": "code",
+          "text": "bool get isSuperAdmin => role == 'super_admin';\nbool get isAdmin     => role == 'admin' || role == 'super_admin';\nbool get isChef      => role == 'chef';\nbool get isNormalUser => role == 'user';"
+        },
+        {
+          "type": "bullet",
+          "text": "المستخدم العادي (user): يشارك الوصفات، ويقرأ ويعلّق ويقّيم ويُفضل، ويرسل طلبات المحادثة."
+        },
+        {
+          "type": "bullet",
+          "text": "الطاهي (chef): نفس صلاحيات المستخدم لكن هُوّيته طُاهٍ وقد يُظهر تطبيق مزايا مرتبطة بالطهي."
+        },
+        {
+          "type": "bullet",
+          "text": "المشرف (admin / super_admin): يملك صلاحيات الإشراف المذكورة في كل أقسام هذا الملف مثل الموافقة على الوصفات وحل البلاغات وإدارة كل المستخدمين والمحتوى."
+        }
+      ]
+    }
+  ],
+  "conclusion": "باختصار، `AdminService` هو الواجهة المركزية التي تمنح لوحة تحكم المشرف كل صلاحيات الإشراف على التطبيق، معتمداً بالكامل على `AuthenticationService` و`RecipeService`. ولا يحمل هذا الملف منطق قاعدة البيانات بنفسه بل يوجّه الطلبات إلى الخدمات الأعمق، ويضيف عليها طبقة منطق الأعمال الخاصة بالإدارة مثل الموافقة على الوصفات وحل البلاغات وتجميع التعليقات عبر الوصفات وحساب إحصائيات اللوحة. وبهذا يُفصل بوضوح دور المشرف (التحكم والاعتماد والحذف) عن دور المستخدم العادي (المشاركة والتفاعل)، ما يسهل فهم وتوسيع صلاحيات النظام."
+}

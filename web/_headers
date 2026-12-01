@@ -1,0 +1,43 @@
+# رؤوس HTTP لموقع دار المأكولات على Netlify
+# يُنسخ هذا الملف تلقائياً إلى build/web عند تنفيذ flutter build web،
+# ويطبّقه Netlify على النشر اليدوي أو عبر CLI.
+
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: credentialless
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' blob: data: https://*.supabase.co wss://*.supabase.co https://*.supabase.in wss://*.supabase.in https://unpkg.com https://fonts.googleapis.com https://fonts.gstatic.com; media-src 'self' blob: data: https:; worker-src 'self' blob: https://unpkg.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'
+
+# صفحة الدخول ونقاط الإقلاع: تُتحقق دائماً من التحديث
+/
+  Cache-Control: public, max-age=0, must-revalidate
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+/flutter_bootstrap.js
+  Cache-Control: public, max-age=0, must-revalidate
+/main.dart.js
+  Cache-Control: public, max-age=0, must-revalidate
+/main.dart.mjs
+  Cache-Control: public, max-age=0, must-revalidate
+/main.dart.wasm
+  Cache-Control: public, max-age=0, must-revalidate
+/flutter_service_worker.js
+  Cache-Control: public, max-age=0, must-revalidate
+/version.json
+  Cache-Control: public, max-age=0, must-revalidate
+/manifest.json
+  Cache-Control: public, max-age=3600
+
+# الأصول الثابتة: تخزين مؤقت طويل
+/assets/*
+  Cache-Control: public, max-age=2592000
+/assets/assets/fonts/*
+  Cache-Control: public, max-age=2592000
+/canvaskit/*
+  Cache-Control: public, max-age=2592000
+/icons/*
+  Cache-Control: public, max-age=2592000

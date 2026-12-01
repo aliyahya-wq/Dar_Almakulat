@@ -1,0 +1,65 @@
+{
+  "file_path": "lib/screens/admin/manage_trash_screen.dart",
+  "title": "شاشة سلة المحذوفات (إدارة العناصر المحذوفة ناعميًا واستعادتها أو حذفها نهائيًا)",
+  "lines": 359,
+  "summary": "شاشة إدارية تدير العناصر المحذوفة ناعميًا (soft delete) في المنصة مثل الوصفات والمستخدمين والفئات والتعليقات: تعرضها في بطاقات مع نوع العنصر وتاريخ الحذف، وتتيح استعادة عنصر أو حذفه نهائيًا، وتفريغ السلة بالكامل، مع حوارات تأكيد لكل عملية وتغذية راجعة عبر SnackBar، وهي مبنية على AdminProvider.",
+  "sections": [
+    {
+      "heading": "نظرة عامة ومصدر البيانات",
+      "items": [
+        {"type": "p", "text": "الملف يعرّف ManageTrashScreen كـ StatefulWidget مع حالة _ManageTrashScreenState تستخدم نموذج TrashItemModel لعرض جميع العناصر المحذوفة، وتستدعي AdminProvider لكتابة القراءة والاستعادة والحذف النهائي."},
+        {"type": "code", "text": "_trashItems = await context.read<AdminProvider>().getTrashItems();\nawait context.read<AdminProvider>().restoreItem(item.itemType, item.originalId);\nawait context.read<AdminProvider>().permanentDeleteItem(item.itemType, item.originalId);\nawait context.read<AdminProvider>().emptyTrash();"}
+      ]
+    },
+    {
+      "heading": "حالة الشاشة",
+      "items": [
+        {"type": "table", "header": ["المتغير", "الدور"], "rows": [["_trashItems", "قائمة عناصر TrashItemModel الحالية في السلة"], ["_isLoading", "مؤشر حالة التحميل أثناء جلب العناصر"]]}
+      ]
+    },
+    {
+      "heading": "تحميل السلة _loadTrash",
+      "items": [
+        {"type": "p", "text": "تُستدعى في initState وتجلب كل العناصر عبر AdminProvider.getTrashItems، مع طباعة رسالة خطأ عبر debugPrint عند الفشل، وتعطيل التحميل عند الانتهاء."}
+      ]
+    },
+    {
+      "heading": "استعادة عنصر _restoreItem",
+      "items": [
+        {"type": "num", "items": ["فتح AlertDialog بعنوان «استعادة العنصر» ونص «هل تريد استعادة [اسم العنصر]؟».", "زر «إلغاء» لرفض العملية وزر «استعادة» بلون النجاح AppTheme.success.", "عند التأكيد، استدعاء AdminProvider.restoreItem(item.itemType, item.originalId) ثم إعادة تحميل السلة.", "عرض SnackBar أخضر «تمت استعادة العنصر» عند النجاح أو SnackBar أحمر بنص الخطأ."]}
+      ]
+    },
+    {
+      "heading": "حذف نهائي _permanentDelete",
+      "items": [
+        {"type": "num", "items": ["فتح حوار «حذف نهائي» يحذر من عدم التراجع ويستدعي AdminProvider.permanentDeleteItem(item.itemType, item.originalId).", "إعادة تحميل السلة بعد الحذف وعرض SnackBar أحمر «تم الحذف نهائياً»."]}
+      ]
+    },
+    {
+      "heading": "تفريغ السلة _emptyTrash",
+      "items": [
+        {"type": "num", "items": ["إرجاع مبكر إذا كانت السلة فارغة _trashItems.isEmpty.", "حوار تأكيد «تفريغ السلة» يعرض عدد العناصر ويتيح زر تفريغ بالأحمر.", "استدعاء AdminProvider.emptyTrash() لحذف كل العناصر نهائيًا وإعادة تحميل القائمة.", "SnackBar «تم تفريغ السلة» عند النجاح."]}
+      ]
+    },
+    {
+      "heading": "واجهة المستخدم وهيكلها",
+      "items": [
+        {"type": "p", "text": "الشاشة RTL بخلفية AppTheme.backgroundLight وAppBar أخضر بعنوان «سلة المحذوفات» مع زر delete_sweep في شريط الإجراءات (الظاهر فقط عند وجود عناصر) لتنفيذ التفريغ."},
+        {"type": "num", "items": ["مؤشر تحميل دائري عند _isLoading.", "EmptyStateWidget بأيقونة delete_outline وعنوان «السلة فارغة» عندما لا توجد عناصر.", "شريط إخباري برتقالي يعرض «N عنصر في سلة المحذوفات».", "RefreshIndicator مع ListView.builder لعرض بطاقات _buildTrashCard."]}
+      ]
+    },
+    {
+      "heading": "بطاقة العنصر _buildTrashCard",
+      "items": [
+        {"type": "num", "items": ["مربع أيقونة ملوّن حسب نوع العنصر عبر _getTypeIcon/_getTypeColor.", "اسم العنصر item.name بحد أقصى سطرين، وسطر item.subtitle، وتاريخ الحذف «حُذف: day/month/year».", "زر restore أخضر يقود إلى _restoreItem وزر delete_forever أحمر يقود إلى _permanentDelete بجانب النص."]}
+      ]
+    },
+    {
+      "heading": "تحديد نوع العنصر",
+      "items": [
+        {"type": "table", "header": ["نوع itemType", "الأيقونة", "اللون"], "rows": [["recipe", "restaurant_menu", "secondaryOrange"], ["user", "person", "أزرق Color(0xFF1565C0)"], ["category", "category", "بنفسجي Color(0xFF6A1B9A)"], ["comment", "comment", "primaryGreen"], ["افتراضي", "delete", "رمادي"]]}
+      ]
+    }
+  ],
+  "conclusion": "تشكل ManageTrashScreen الطبقة الأخيرة من دورة حياة المحتوى: العناصر تُحذف ناعميًا أولًا فتظهر هنا للمراجعة، ويمكن للمدير استعادتها بأمان أو حذفها نهائيًا بشكل فردي أو جماعي (تفريغ السلة)، مع حوارات تأكيد صارمة وتغذية راجعة ملونة توضح نتيجة كل عملية، كل ذلك مدعومًا بواجهة برمجية موحّدة عبر AdminProvider."
+}

@@ -1,0 +1,129 @@
+{
+  "file_path": "lib/screens/profile/edit_profile_screen.dart",
+  "title": "شاشة تعديل البيانات الشخصية",
+  "lines": 325,
+  "summary": "تتيح هذه الشاشة للمستخدم تعديل بياناته الشخصية (الاسم الكامل، البريد الإلكتروني، رقم الجوال، النبذة الشخصية، وصورة الملف الشخصي)، مع التحقق من صحة البيانات عبر Form و Validators، واختيار الصورة عبر قائمة سفلية (الكاميرا/المعرض/إزالة الصورة)، ثم حفظ التغييرات من خلال AuthProvider.updateProfile وعرض رسالة نجاح قبل العودة للشاشة السابقة.",
+  "sections": [
+    {
+      "heading": "نظرة عامة ودور الشاشة",
+      "items": [
+        {
+          "type": "p",
+          "text": "edit_profile_screen.dart هي شاشة تعديل البيانات الشخصية للمستخدم الحالي. تعتمد على StatefulWidget مع حقل Form مفتاحي (GlobalKey<FormState>) للتحقق من صحة المدخلات، وتُهيّأ الحقول عند الافتتاح من بيانات المستخدم الحالي في AuthProvider."
+        },
+        {
+          "type": "code",
+          "text": "final _formKey = GlobalKey<FormState>();\nlate TextEditingController _nameController;\nlate TextEditingController _emailController;\nlate TextEditingController _phoneController;\nlate TextEditingController _bioController;"
+        }
+      ]
+    },
+    {
+      "heading": "تهيئة الحقول وإدارة دورة الحياة",
+      "items": [
+        {
+          "type": "p",
+          "text": "في initState تُقرأ بيانات المستخدم الحالي وتُملأ الحقول الأربعة عبر TextEditingController مع القيم الحالية (أو سلسلة فارغة عند غيابها)، وتُعيّن _selectedImage قيمة profileImage للمستخدم. وفي dispose تُحرَّر جميع المتحكمات لتجنب تسرّب الذاكرة."
+        },
+        {
+          "type": "num",
+          "items": [
+            "_nameController = TextEditingController(text: user?.name ?? '')",
+            "_emailController = TextEditingController(text: user?.email ?? '')",
+            "_phoneController = TextEditingController(text: user?.phone ?? '')",
+            "_bioController = TextEditingController(text: user?.bio ?? '')",
+            "_selectedImage = user?.profileImage"
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "اختيار الصورة",
+      "items": [
+        {
+          "type": "p",
+          "text": "تُفتح _pickImage قائمة سفلية (showModalBottomSheet) بعنوان «اختر صورة الملف الشخصي» وثلاثة خيارات. حالياً «الكاميرا» و«المعرض» و«إزالة الصورة» جميعها فقط تُهيّئ _selectedImage إلى null (تنفيذ تجريبي بدون تكامل فعلي مع ImagePicker). خيار الإزالة يظهر فقط عند وجود صورة محددة حالياً."
+        },
+        {
+          "type": "table",
+          "header": ["الخيار", "الأيقونة", "الإجراء الحالي"],
+          "rows": [
+            ["الكاميرا", "Icons.camera_alt", "تعيين _selectedImage = null"],
+            ["المعرض", "Icons.photo_library", "تعيين _selectedImage = null"],
+            ["إزالة الصورة (إن وُجدت)", "Icons.delete (أحمر)", "تعيين _selectedImage = null"]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "تنفيذ مؤقت",
+          "text": "الخياران «الكاميرا» و«المعرض» لا يستدعيان أي package لاختيار صورة حقيقي حالياً؛ بل يعيدان تعيين الصورة إلى null فقط، مما يٌبقي الوظيفة كخطة أساسية للتحسين لاحقاً."
+        }
+      ]
+    },
+    {
+      "heading": "التحقق من صحة المدخلات (Validation)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الحقل", "القواعد", "رسالة الخطأ"],
+          "rows": [
+            ["الاسم الكامل", "ألا يكون فارغاً؛ و3 أحرف كحد أدنى", "«الرجاء إدخال الاسم» و«الاسم يجب أن يكون 3 أحرف على الأقل»"],
+            ["البريد الإلكتروني", "ألا يكون فارغاً؛ وأن يحتوي @ و .", "«الرجاء إدخال البريد الإلكتروني» و«البريد الإلكتروني غير صحيح»"],
+            ["رقم الجوال", "ألا يكون فارغاً؛ و8 أرقام كحد أدنى", "«الرجاء إدخال رقم الجوال» و«رقم الجوال غير صحيح»"],
+            ["النبذة الشخصية", "ألا تتجاوز 200 حرف", "«النبذة يجب أن تكون 200 حرف على الأقل»"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "تُبنى الحقول عبر دالة مساعدة _buildTextField التي تُنشئ TextFormField بحقل إدخال موحّد: نص بمحاذاة يمين (textAlign: TextAlign.right)، أيقونة بادئة خضراء، إطار بحدود دائرية، وحالة التركيز بإطار أخضر سميك، وتبديل معبأ بخلفية رمادية فاتحة."
+        }
+      ]
+    },
+    {
+      "heading": "عملية الحفظ",
+      "items": [
+        {
+          "type": "p",
+          "text": "عند الضغط على «حفظ التغييرات» تُستدعى _saveProfile. تتحقق أولاً من صحة النموذج عبر _formKey.currentState!.validate() وتعود إن لم يكن صحيحاً. ثم تُفعّل حالة التحميل _isLoading وتؤجل مؤقتاً مدة 800 مللي ثانية (محاكاة انتظار)."
+        },
+        {
+          "type": "code",
+          "text": "final updatedUser = user.copyWith(\n  name: _nameController.text.trim(),\n  email: _emailController.text.trim(),\n  phone: _phoneController.text.trim(),\n  bio: _bioController.text.trim(),\n  profileImage: _selectedImage,\n);\nawait context.read<AuthProvider>().updateProfile(updatedUser);"
+        },
+        {
+          "type": "p",
+          "text": "بعد النجاح تُعرض SnackBar خضراء بنص «تم حفظ التغييرات بنجاح» وتُغلق الشاشة عبر Navigator.pop. وإذا كان المستخدم غير موجود تُعاد حالة التحميل إلى غير نشطة دون حفظ."
+        }
+      ]
+    },
+    {
+      "heading": "هيكل الواجهة وأزرار التحكم",
+      "items": [
+        {
+          "type": "bullet",
+          "text": "شريط علوي بعنوان «تعديل البيانات الشخصية» بلون أخضر مع ألوان أمامية بيضاء ومحاذاة مركزية."
+        },
+        {
+          "type": "bullet",
+          "text": "الجسم ملفوف في Responsive.constrainWidth مع SingleChildScrollView لتجنب تجاوز الشاشة، وتباعد حساس عبر Responsive.padding."
+        },
+        {
+          "type": "bullet",
+          "text": "مكوّن _buildAvatarPicker يعرض صورة مستديرة (CircleAvatar) بحواف/بديل PlaceholderImage.chef مع شارة أيقونة كاميرا برتقالية منبثقة في الزاوية السفلية لفتح قائمة اختيار الصورة عند اللمس."
+        },
+        {
+          "type": "h",
+          "text": "أزرار أسفل الشاشة"
+        },
+        {
+          "type": "table",
+          "header": ["الزر", "النوع", "السلوك"],
+          "rows": [
+            ["إلغاء", "OutlinedButton", "إغلاق الشاشة عبر Navigator.pop دون حفظ (معطل أثناء التحميل)"],
+            ["حفظ التغييرات", "ElevatedButton أخضر", "استدعاء _saveProfile؛ ويعرض مؤشر حمل دائري أثناء _isLoading (معطل عند التحميل)"]
+          ]
+        }
+      ]
+    }
+  ],
+  "conclusion": "توفر EditProfileScreen واجهة متكاملة لتعديل الهوية الشخصية داخل التطبيق، مع تحقق صريح من صحة المدخلات باللغة العربية، واختيار وتغيير صورة الملف عبر قائمة سفلية، وآلية حفظ تعتمد على AuthProvider.updateProfile، مع معالجة حالات التحميل والعودة، وبنية حقول موحّدة قابلة لإعادة الاستخدام تسهّل التطوير المستقبلي وخصوصاً إضافة التكامل الفعلي مع مكتبة اختيار الصور."
+}

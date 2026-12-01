@@ -1,0 +1,214 @@
+{
+  "file_path": "lib/screens/recipes/add_recipe_screen.dart",
+  "title": "شاشة إنشاء وصفة جديدة (إضافة وصفة)",
+  "lines": 702,
+  "summary": "هذه الشاشة هي نموذج إنشاء وصفة جديد في منصة مشاركة الوصفات المنزلية، وتتيح للمستخدم إدخال كامل بيانات الوصفة (العنوان، الوصف، التصنيف، المكونات، خطوات التحضير، وقت الطبخ، عدد الأشخاص، مستوى الصعوبة، الوسوم، والصورة) ثم نشرها إلى الخادم عبر RecipeProvider، مع دعم حفظ مسودة تظهري وقوائم ديناميكية للمكونات والخطوات.",
+  "sections": [
+    {
+      "heading": "نظرة عامة على الشاشة ودورها",
+      "items": [
+        {
+          "type": "p",
+          "text": "ملف add_recipe_screen.dart يعرّف فئة AddRecipeScreen وهي واجهة StatefulWidget تُمثّل نموذج إنشاء وصفة جديدة في التطبيق. الشاشة مسؤولة عن جمع بيانات الوصفة من المستخدم عبر حقول Form متعددة، وإدارة قائمتين ديناميكيتين (المكونات وخطوات التحضير)، واختيار صورة من الكاميرا أو المعرض، ثم تحويل البيانات إلى كائن RecipeModel وإرساله إلى النشر عبر RecipeProvider الذي يخزّنه في قاعدة البيانات عبر SupabaseService."
+        },
+        {
+          "type": "p",
+          "text": "الاعتماديات المستوردة في الملف: مكتبة image_picker لاختيار الصورة، مكتبة provider للوصول إلى حالات RecipeProvider وAuthProvider، نموذج RecipeModel، أدوات التنسيق AppTheme وResponsive، وودجت PlaceholderImage لصورة بديلة، بالإضافة إلى kIsWeb للتعامل مع الويب وdart:io للتعامل مع ملفات الصور المحلية."
+        }
+      ]
+    },
+    {
+      "heading": "الحالة الداخلية للشاشة (State)",
+      "items": [
+        {
+          "type": "p",
+          "text": "تُخزَّن حالة الشاشة في Class _AddRecipeScreenState وتشمل مفتاح النموذج _formKey من نوع GlobalKey<FormState> للتحقق من الحقول، وخمسة عناصر تحكم نصوص TextEditingController للحقول النصية، ومتغيرات للاختيارات والقوائم الديناميكية وحالة التحميل:"
+        },
+        {
+          "type": "code",
+          "text": "final _titleController = TextEditingController();\nfinal _descriptionController = TextEditingController();\nfinal _cookingTimeController = TextEditingController();\nfinal _servingsController = TextEditingController();\nfinal _tagsController = TextEditingController();\nString? _selectedCategoryId;\nString? _selectedDifficulty;\nString? _selectedImage;\nfinal List<Map<String, String>> _ingredients = [{'name': '', 'quantity': ''}];\nfinal List<Map<String, String>> _steps = [{'text': '', 'duration': ''}];\nbool _isLoading = false;"
+        },
+        {
+          "type": "p",
+          "text": "القائمة _ingredients تخزّن عناصر بصيغة خريطة key/value بمفتاحين name (اسم المكون) وquantity (الكمية)، بينما _steps تخزّن مفتاحين text (نص الخطوة) وduration (المدة الاختيارية). تبدأ كلتا القائمتين بعنصر واحد فارغ لضمان ظهور صف واحد على الأقل للمستخدم، ولا تستخدم هذه الشاشة TextEditingController للقوائم بل تعتمد على onChanged لتحديث الخرائط مباشرة."
+        }
+      ]
+    },
+    {
+      "heading": "دورة الحياة والتنظيف (dispose)",
+      "items": [
+        {
+          "type": "p",
+          "text": "تُنفَّذ إعادة تعريف لطريقة dispose لتحرير الذاكرة عند إغلاق الشاشة، حيث يُستدعى dispose على جميع عناصر TextEditingController الخمسة ثم super.dispose. القوائم الديناميكية لا تحتاج تنظيفاً لأنها ليست عناصر تحكم مستقلة."
+        }
+      ]
+    },
+    {
+      "heading": "اختيار صورة الوصفة (_pickImage)",
+      "items": [
+        {
+          "type": "p",
+          "text": "عند الضغط على منطقة معاينة الصورة، تُفتح ورقة سفلية showModalBottomSheet تعرض خيارين: «الكاميرا» (الأيقونة Icons.camera_alt) و«المعرض» (الأيقونة Icons.photo_library)، ويُعاد الاختيار كقيمة من نوع ImageSource. إذا أُلغي الاختيار (قيمة null) تتوقف العملية فوراً."
+        },
+        {
+          "type": "code",
+          "text": "final source = await showModalBottomSheet<ImageSource>(\n  context: context,\n  shape: const RoundedRectangleBorder(\n    borderRadius: BorderRadius.vertical(top: Radius.circular(20)),\n  ),\n  ...);\nif (source == null) return;\nfinal picked = await picker.pickImage(source: source, imageQuality: 75, maxWidth: 1024);\nif (picked == null) return;\nif (!mounted) return;\nsetState(() => _selectedImage = picked.path);"
+        },
+        {
+          "type": "bullet",
+          "items": [
+            "تُستخدم imageQuality بقيمة 75 وmaxWidth بقيمة 1024 لتقليل حجم الصورة المرفوعة وحفظ مساحة التخزين.",
+            "بعد الالتقاط يُخزَّن مسار الملف المحلي في _selectedImage عبر setState لعرض المعاينة.",
+            "يُستخدم فحص !mounted قبل استدعاء setState لتجنب تعديل الحالة بعد إغلاق الشاشة (خطأ شائع في العمليات غير المتزامنة)."
+          ]
+        },
+        {
+          "type": "note",
+          "title": "ملاحظة على معاينة الصورة",
+          "text": "في أداة _buildImagePicker، يُعرض صف Stack فوق الصورة يحتوي دائرة CircleAvatar بها زر edit للسماح بتغيير الصورة. عند عرض الصورة يتم التمييز: إذا بدأ المسار بـ http أو كان التطبيق يعمل على الويب (kIsWeb) تُعرض عبر Image.network وإلا عبر Image.file من الملف المحلي، مع استبدال الصورة بـ PlaceholderImage عند فشل التحميل عبر errorBuilder."
+        }
+      ]
+    },
+    {
+      "heading": "إدارة القوائم الديناميكية (المكونات والخطوات)",
+      "items": [
+        {
+          "type": "p",
+          "text": "يوفّر الكود أربع دوال للتحكم بالقوائم: _addIngredient و_removeIngredient لإضافة/حذف عنصر مكوّن، و_addStep و_removeStep لإضافة/حذف خطوة. دالة الإضافة تدرج خريطة فارغة جديدة، ودالة الحذف تمنع حذف العنصر الأخير لضمان وجود صف واحد على الأقل دائمًا."
+        },
+        {
+          "type": "code",
+          "text": "void _addIngredient() {\n  setState(() {\n    _ingredients.add({'name': '', 'quantity': ''});\n  });\n}\n\nvoid _removeIngredient(int index) {\n  if (_ingredients.length > 1) {\n    setState(() {\n      _ingredients.removeAt(index);\n    });\n  }\n}"
+        },
+        {
+          "type": "num",
+          "items": [
+            "يُستدعى _addIngredient من زر(add_circle) برأس بطاقة «المكونات» ويساوي _addStep المخصص لبطاقة «خطوات التحضير» بلون برتقالي (0xFFFF8F00).",
+            "يظهر زر الحذف (remove_circle باللون الأحمر) بجانب كل صف فقط إذا كان عدد العناصر أكبر من واحد، وإلا يخفى لضمان بقاء صف واحد على الأقل.",
+            "تحديث بيانات كل صف يتم عبر onChanged المربوط بكل TextFormField، حيث يكتب مباشرة في الخريطة بالموقع نفسه: _ingredients[index]['name'] = v وهكذا."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "نشر الوصفة (_publishRecipe)",
+      "items": [
+        {
+          "type": "p",
+          "text": "الطريقة _publishRecipe هي مسار الحفظ الأساسي، وتنفّذ عدة مراحل متسلسلة: (1) التحقق من صحة النموذج عبر _formKey.currentState!.validate()، وفي حال الفشل تتوقف فوراً. (2) التحقق من اختيار التصنيف، وإذا كان فارغاً تُعرض رسالة SnackBar حمراء «الرجاء اختيار التصنيف». (3) تفعيل حالة التحميل _isLoading، ثم قراءةRecipeProvider وAuthProvider الحالي، وفحص وجود مستخدم (user == null) لإيقاف العملية إذا لم يكن مسجلاً."
+        },
+        {
+          "type": "p",
+          "text": "مرحلة رفع الصورة: إذا وُجد _selectedImage يُقرأ الملف كبايتات عبر XFile(_selectedImage!).readAsBytes()، ويُشتق الامتداد من آخر جزء من المسار بعد النقطة، ثم يُبنى مسار فريد بصيغة recipes/معرف-المستخدم_طابع-زمني.الامتداد ويُرفع عبر recipeProvider.uploadImage. أي فشل في الرفع يعرض SnackBar حمراء «فشل رفع الصورة» مع عودة أخرى للتحميل."
+        },
+        {
+          "type": "code",
+          "text": "final ingredientList = _ingredients\n    .where((i) => i['name']!.isNotEmpty)\n    .map((i) => '${i['quantity']} ${i['name']}'.trim())\n    .toList();\n\nfinal stepList = _steps\n    .where((s) => s['text']!.isNotEmpty)\n    .map((s) => s['duration']!.isNotEmpty\n        ? '${s['text']} (${s['duration']})'\n        : s['text']!)\n    .toList();"
+        },
+        {
+          "type": "p",
+          "text": "تُبنى القوائم النهائية بفلترة العناصر التي تحمل اسم فارغ (لا تُرسل)، وضم الكمية مع الاسم بصيغة «الكمية الاسم» وبتركيب المدة بين قوسين في نص الخطوة إن وُجدت. بعدها يُنشأ كائن RecipeModel بمعرف فريد recipe_طابع-زمني وعنوان ووصف محدّثين، وcategoryId وصور وبيانات وقتيّتين، مع fallback لقيم افتراضية (30 دقيقة و4 أشخاص) عند فشل تحويل النص الرقمي."
+        },
+        {
+          "type": "p",
+          "text": "أخيراً يُستدعى recipeProvider.addRecipe(recipe) لتسليم البيانات، حيث تُرسل الطريقة إلى SupabaseService.addRecipe ثم يُدرج الكائن الناتج في أول قائمة _recipes المحلية داخل المزود وتُسجَّل عملية add_recipe في سجل النشاطات. في حال نجاح العملية تُعرض رسالة SnackBar خضراء «تم نشر الوصفة بنجاح» ويُغلق النموذج عبر Navigator.pop. أي استثناء (مثل انقطاع الشبكة) يُعرض نصه في SnackBar حمراء بعد إزالة بادئة 'Exception: '."
+        },
+        {
+          "type": "note",
+          "title": "الوجهة النهائية للبيانات",
+          "text": "الشاشة نفسها لا تتصل مباشرة بقاعدة البيانات؛ إنها تتعامل حصراً مع RecipeProvider، وهذا المزود يولّي الاتصال بـ SupabaseService، فيتم حفظ الوصفة في الخادم (Supabase) ثم تحديث القائمة المحلية في الذاكرة (Local) لعرضها فوراً في الواجهات، مع تسجيل نشاط تتبّع في ActivityLogModel."
+        }
+      ]
+    },
+    {
+      "heading": "حفظ المسودة (_saveDraft)",
+      "items": [
+        {
+          "type": "p",
+          "text": "توفر الشاشة زر «حفظ كمسودة» (OutlinedButton icon بلون برتقالي 0xFFFF8F00) يستدعي _saveDraft، وهو سلوك تظهري حاليًا: ينفّذ التحقق من صحة النموذج ثم يعرض SnackBar برتقالية «تم حفظ المسودة» دون أن يكتب أي بيانات فعلياً في الخادم أو في أي مخزن محلي. يُعطَّل الزر أثناء التحميل (onPressed: _isLoading ? null ...)."
+        },
+        {
+          "type": "bullet",
+          "items": [
+            "الزر «نشر الوصفة» يستخدم زر رفع ElevatedButton أخضر بعرض ضعف الزر الأول (flex: 2) ويعرض مؤشر دائري أبيض CircularProgressIndicator أثناء التحميل.",
+            "نموذج المسودة لا يحفظ المحتوى فعلياً، وهو ما يمكن توسيعه مستقبلاً لتخزين مسودات في قاعدة بيانات أو تفضيلات محلية."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "بناء الواجهة (build) وترتيب الحقول",
+      "items": [
+        {
+          "type": "p",
+          "text": "تُرجع build هيكلاً من Scaffold بطبقة AppBar خضراء بعنوان «إنشاء وصفة جديدة» في المنتصف، وجسم محصور بالعرض عبر Responsive.constrainWidth يضم Form بمفتاح _formKey وفي داخله ListView بتباعد Responsive.padding. ترتيب العناصر: معاينة الصورة، عنوان الوصفة، وصف الوصفة، التصنيف، المكونات، الخطوات، صف وقت الطبخ وعدد الأشخاص جنباً إلى جنب، مستوى الصعوبة، الوسوم، ثم صف الأزرار (حفظ كمسودة / نشر الوصفة)."
+        },
+        {
+          "type": "table",
+          "header": ["الحقل", "النوع", "الغرض", "التحقق"],
+          "rows": [
+            ["عنوان الوصفة", "TextField نصي سطر واحد", "اسم الوصفة", "مطلوب ولا تقل المسافة عنه عن 3 أحرف"],
+            ["وصف الوصفة", "حقل نصي متعدد الأسطر (maxLines: 3)", "شرح الوصفة", "مطلوب ولا تقل عن 10 أحرف"],
+            ["التصنيف", "DropdownButtonFormField مصدره categories", "ربط الوصفة بتصنيف", "اختيار إجباري؛ رسالة مستقلة في _publishRecipe وvalidator في القائمة"],
+            ["وقت الطبخ بالدقائق", "حقل رقمي keyboardType number", "زمن التحضير", "مطلوب ورقم صحيح صالح عبر int.tryParse"],
+            ["عدد الأشخاص", "حقل رقمي", "عدد الحصص", "مطلوب ورقم صحيح صالح عبر int.tryParse"],
+            ["مستوى الصعوبة", "DropdownButtonFormField ثابت", "سهل/متوسط/صعب", "اختيار إجباري"],
+            ["الوسوم (مفصولة بفاصلة)", "حقل نصي", "كلمات مفتاحية", "لا يوجد تحقق ولم يُضمّ في نموذج RecipeModel"],
+            ["المكونات", "قائمة ديناميكية (اسم + كمية)", "مكونات الوصفة", "العنصر الأول إلزامي فقط (index == 0)"],
+            ["خطوات التحضير", "قائمة ديناميكية (نص + مدة)", "ترتيب التحضير", "الخطوة الأولى إلزامية فقط (index == 0)"],
+            ["صورة الوصفة", "منطقة عرض تفاعلية", "صور أو معرض", "اختياري؛ لا يمنع النشر عدم وجود صورة"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "قسم المكونات (_buildIngredientsSection)",
+      "items": [
+        {
+          "type": "p",
+          "text": "يُعرض القسم داخل Card بحواف دائرية ورأس يحتوي أيقونة list_alt خضراء وعنوان «المكونات» وزر إضافة دائري. لكل عنصر في _ingredients يُرسم صف من TextFormFieldبنسبة flex 3 لحقل «اسم المكون» وflex 2 لحقل «الكمية»، مع اتجاه نص RTL عبر textDirection: TextDirection.rtl، وزر حذف أحمر يظهر عندما يزيد العدد عن عنصر واحد."
+        },
+        {
+          "type": "p",
+          "text": "تحقق القسم يفرض الشرط على العنصر الأول فقط: إذا كان الاسم فارغاً في الصف الأول (index == 0) تظهر رسالة «مطلوب»، بينما تُقبل الصفوف اللاحقة الفارغة ويتم تصفيتها لاحقاً في _publishRecipe. حقل الكمية غير محقّق واختياري."
+        }
+      ]
+    },
+    {
+      "heading": "قسم خطوات التحضير (_buildStepsSection)",
+      "items": [
+        {
+          "type": "p",
+          "text": "قسم «خطوات التحضير» مشابه لكن بأيقونة format_list_numbered بلون برتقالي، ولكل خطوة يظهر شارة دائرية برتقالية مرقّمة (index + 1) قبل زر الحذف، يليها حقل نص الخطوة ثم حقل «المدة (اختياري، مثال: 10 دقائق)» بأيقونة timer. اتجاه النص RTL في الحقلين، والتحقق يلزم الخطوة الأولى فقط برسالة «مطلوب»."
+        },
+        {
+          "type": "code",
+          "text": "onChanged: (v) => _steps[index]['text'] = v,\nvalidator: (v) {\n  if (index == 0 && (v == null || v.isEmpty)) {\n    return 'مطلوب';\n  }\n  return null;\n},"
+        }
+      ]
+    },
+    {
+      "heading": "قائمتا التصنيف ومستوى الصعوبة",
+      "items": [
+        {
+          "type": "p",
+          "text": "يُنشئ _buildCategoryDropdown قائمة منسدلة قيمها معرّفات التصنيفات (cat.id) ونصوصها أسماء التصنيفات المستوردة من RecipeProvider، بينما _buildDifficultyDropdown تعرض ثلاث قيم ثابتة: سهل، متوسط، صعب. كلاهما بتصميم InputDecoration مماثل (حشوة رمادية فاتحة، حافة خضراء عند التركيز، وأيقونة ملونة: category أو signal_cellular_alt)."
+        }
+      ]
+    },
+    {
+      "heading": "الأداة المساعدة _buildTextField",
+      "items": [
+        {
+          "type": "p",
+          "text": "تُلخّص الأداة _buildTextField تكرار الحقول النصية عبر معاملات اختيارية: controller (مطلوب)، label (مطلوب)، icon (مطلوب)، keyboardType، maxLines، وvalidator. تُبنى حقول TextFormField بمحاذاة يمين (TextAlign.right) وزخرفة موحّدة (حاشية 12، حدود دائرية، حشوة رمادية) لضمان اتساق الشكل بين كل الحقول."
+        },
+        {
+          "type": "code",
+          "text": "return TextFormField(\n  controller: controller,\n  keyboardType: keyboardType,\n  maxLines: maxLines,\n  validator: validator,\n  textAlign: TextAlign.right,\n  decoration: InputDecoration(...),\n);"
+        }
+      ]
+    }
+  ],
+  "conclusion": "شاشة AddRecipeScreen هي نموذج إدخال متكامل لإنشاء الوصفات، تجمع في واجهة واحدة كل الحقول المطلوبة مع قوائم مكونات وخطوات ديناميكية واختيار صورة من المصدرين، وتنتهي بدورة حفظ موحّدة تُمرر كائن RecipeModel إلى RecipeProvider الذي يتكفّل بالرفع إلى Supabase وتسجيل النشاط وتحديث القائمة المحلية. ملاحظات التطوير عملياً: حفظ المسودة لا يزال تظهرياً، حقل الوسوم لا يُضمَّن في الكائن المُرسل، وقائمة التحقق تلزم الصف الأول فقط من المكونات والخطوات، وهي نقاط يمكن تحسينها مستقبلاً لدعم مسودات حقيقية وتدقيق أوسع."
+}

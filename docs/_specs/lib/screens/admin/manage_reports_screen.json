@@ -1,0 +1,163 @@
+{
+  "file_path": "lib/screens/admin/manage_reports_screen.dart",
+  "title": "شاشة إدارة البلاغات وقائمة المحتوى المُبلّغ عنه (Manage Reports Screen)",
+  "lines": 488,
+  "summary": "هذه الشاشة تُشكّل قائمة انتظار البلاغات الواردة من المستخدمين عن محتوى غير لائق في المنصة (وصفة أو تعليق أو مستخدم). تعرض لأدمن قائمة البلاغات مع القدرة على تصفيتها حسب الحالة (الكل / قيد المراجعة / تم الحل / تم الرفض) مع عدّادات لكل حالة، وتُظهر تفاصيل كل بلاغ (نوع الهدف، سبب البلاغ، وصفه، المبلّغ، تاريخ الإنشاء). تقدّم الشاشة إجراءين على البلاغات قيد المراجعة: حلّ البلاغ (resolve) أو رفضه (dismiss)، مع اعتماد ذلك على حالة البلاغ المخزنة في ReportModel. تعتمد الشاشة على AdminProvider وAuthProvider.",
+  "sections": [
+    {
+      "heading": "نظرة عامة وهيكل الشاشة",
+      "items": [
+        {
+          "type": "p",
+          "text": "الشاشة ويدجت من نوع StatefulWidget باسم ManageReportsScreen مع حالة _ManageReportsScreenState. تدير الحالة متغيرات: _reports (القائمة الكاملة)، _filteredReports (القائمة المفلترة)، _statusFilter (مرشح الحالة)، _isLoading، و_ userCache الذي يحتفظ بكائنات UserModel خاصة بكل مبلّغ (reporterId) لتجنّب إعادة الاتصال بقاعدة البيانات لكل بلاغ."
+        },
+        {
+          "type": "code",
+          "text": "List<ReportModel> _reports = [];\nList<ReportModel> _filteredReports = [];\nString _statusFilter = 'الكل';\nfinal Map<String, UserModel?> _userCache = {};"
+        },
+        {
+          "type": "p",
+          "text": "عند التهيئة يُستدعى _loadReports الذي يقرأ جميع البلاغات عبر adminProvider.getReports()، ثم يحمّل بيانات كل مبلّغ من authProvider.getUserById(report.reporterId) ويخزّنها في _userCache عند الحاجة، وبعدها تُطبَّق المرشحات عبر _applyFilters."
+        }
+      ]
+    },
+    {
+      "heading": "آلية التصفية حسب الحالة (_applyFilters)",
+      "items": [
+        {
+          "type": "p",
+          "text": "دالة _applyFilters تصفي _filteredReports بناءً على _statusFilter فقط (لا يوجد بحث نصي هنا). تعتمد الفلترة على خصائص الحالة المنطقية في ReportModel: isPending (قيد المراجعة)، isResolved (تم الحل)، isDismissed (تم الرفض)."
+        },
+        {
+          "type": "code",
+          "text": "_filteredReports = _reports.where((report) {\n  if (_statusFilter == 'الكل') return true;\n  if (_statusFilter == 'قيد المراجعة') return report.isPending;\n  if (_statusFilter == 'تم الحل') return report.isResolved;\n  if (_statusFilter == 'تم الرفض') return report.isDismissed;\n  return true;\n}).toList();"
+        },
+        {
+          "type": "table",
+          "header": ["مرشح الحالة", "الخاصية المنطقية"],
+          "rows": [
+            ["الكل", "يعرض جميع البلاغات دون استثناء."],
+            ["قيد المراجعة", "يعرض فقط البلاغات ذات report.isPending == true."],
+            ["تم الحل", "يعرض فقط البلاغات ذات report.isResolved == true."],
+            ["تم الرفض", "يعرض فقط البلاغات ذات report.isDismissed == true."]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "بنية الواجهة الرئيسية (build)",
+      "items": [
+        {
+          "type": "p",
+          "text": "يُغلَّف البناء بـ Directionality مع textDirection: TextDirection.rtl، وحاوية Scaffold بخلفية فاتحة. تتكون الشاشة من رأس أخضر يعرض صف المرشحات مع العدّادات، وجسم يعرض القائمة المفلترة."
+        },
+        {
+          "type": "table",
+          "header": ["عنصر الواجهة", "الوصف"],
+          "rows": [
+            ["AppBar", "عنوان 'صفحة البلاغات' أبيض عريض في الوسط على خلفية AppTheme.primaryGreen."],
+            ["صف المرشحات", "ListView أفقي من FilterChip يعرض: 'الكل' و'قيد المراجعة' و'تم الحل' و'تم الرفض'، وكل مرشح يعرض بجانبه عدّاداً حسابياً يوضح عدد البلاغات في تلك الحالة."],
+            ["body (تحميل)", "CircularProgressIndicator أخضر في المنتصف."],
+            ["body (فراغ)", "_buildEmptyState (أيقونة flag_outlined رمادية كبيرة ونص 'لا توجد بلاغات')."],
+            ["body (قائمة)", "RefreshIndicator مع ListView.builder يعرض _buildReportCard لكل بلاغ، وتحديث بالسحب عبر _loadReports."]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "عقد _buildFilterChip يقبل معامل count إضافياً ويُظهره داخل حبّة (pill) صغيرة بجانب اسم المرشح، بحيث يمنح المدير نظرة فورية على حجم البلاغات في كل حالة قبل الدخول إليها."
+        },
+        {
+          "type": "code",
+          "text": "Widget _buildFilterChip(String label, int count) { ... }\n// مثال على الاستدعاء مع العدد:\n_buildFilterChip('قيد المراجعة', _reports.where((r) => r.isPending).length)"
+        }
+      ]
+    },
+    {
+      "heading": "أنواع الهدف في البلاغ (ReportTarget)",
+      "items": [
+        {
+          "type": "p",
+          "text": "البلاغ يمكن أن يستهدف أحد ثلاثة أنواع من المحتوى يحددها تعداد ReportTarget: وصفة (recipe) أو تعليق (comment) أو مستخدم (user). لتوضيح ذلك تعرض الشاشة دالتين تحويليتين: _getTargetLabel لإرجاع التسمية العربية ('وصفة' / 'تعليق' / 'مستخدم')، و_getTargetIcon لإرجاع الأيقونة المناسبة (restaurant_menu / comment / person)."
+        },
+        {
+          "type": "code",
+          "text": "String _getTargetLabel(ReportTarget target) {\n  switch (target) {\n    case ReportTarget.recipe: return 'وصفة';\n    case ReportTarget.comment: return 'تعليق';\n    case ReportTarget.user: return 'مستخدم';\n  }\n}"
+        },
+        {
+          "type": "table",
+          "header": ["نوع الهدف", "التسمية العربية", "الأيقونة", "اللون المميّز"],
+          "rows": [
+            ["recipe", "وصفة", "restaurant_menu", "برتقالي (0xFFFF8F00)"],
+            ["comment", "تعليق", "comment", "أزرق (0xFF1565C0)"],
+            ["user", "مستخدم", "person", "بنفسجي (0xFF6A1B9A)"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "بطاقة البلاغ (_buildReportCard)",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعرض _buildReportCard كل بلاغ كبطاقة بيضاء دائرية الزوايا مع ظل خفيف، وإذا كان البلاغ قيد المراجعة (isPending) يُضاف لها إطار برتقالي شفاف للتمييز البصري. يتحدد لون شارة الحالة داخل البطاقة من خلال statusColor: برتقالي لقيد المراجعة، أخضر لتم الحل، ورمادي لغير هاتين الحالتين (مرفوض)."
+        },
+        {
+          "type": "code",
+          "text": "final statusColor = report.isPending\n    ? const Color(0xFFFF8F00)\n    : report.isResolved ? AppTheme.primaryGreen : Colors.grey;"
+        },
+        {
+          "type": "p",
+          "text": "تبدأ البطاقة بصف علوي يضم: أيقونة الهدف داخل دائرة ملوّنة حسب نوع الهدف، وعنوان 'بلاغ: <نوع الهدف>' مع شارة نص الحالة بالعربية (report.statusArabic) بلون statusColor، واسم المبلّغ من _userCache عبر 'المبلّغ: <name>' أو 'غير معروف' عند غيابه."
+        },
+        {
+          "type": "p",
+          "text": "في منتصف البطاقة حاوية رمادية (0xFFF8F9FA) تعرض سبب البلاغ بقوة عريضة (report.reason)، وإن وُجد وصف (report.description) يُعرض أسفله بنص أصغر وأفتح. ويُعرض في الأسفل تاريخ الإنشاء بصيغة يوم/شهر/سنة (report.createdAt.day/month/year) مع أيقونة ساعة."
+        }
+      ]
+    },
+    {
+      "heading": "إجراءات البلاغ (حل / رفض)",
+      "items": [
+        {
+          "type": "p",
+          "text": "في صف أسفل البطاقة تظهر أزرار من نوع TextButton.icon لكن فقط عندما يكون البلاغ قيد المراجعة (report.isPending == true)، فبمجرد حل البلاغ أو رفضه تختفي هذه الأزرار لعدم الحاجة لمعالجة بلاغ معالج أصلاً."
+        },
+        {
+          "type": "table",
+          "header": ["الزر", "السلوك والتفاصيل"],
+          "rows": [
+            ["حل", "أيقونة check_circle_outline بلون أخضر ونص 'حل'، يستدعي _resolveReport لعرض نافذة تأكيد ثم تنفيذ resolveReport في AdminProvider وتحويل البلاغ إلى الحالة 'تم الحل'."],
+            ["رفض", "أيقونة cancel_outlined بلون برتقالي ونص 'رفض'، يستدعي _dismissReport لعرض نافذة تأكيد ثم تنفيذ dismissReport في AdminProvider وتحويل البلاغ إلى الحالة 'مرفوض'."]
+          ]
+        },
+        {
+          "type": "note",
+          "title": "انتقال الحالة",
+          "text": "عملية حل البلاغ تنتقل به من isPending إلى isResolved، بينما الرفض ينتقل به من isPending إلى isDismissed، وكلاهما يُنهي حالة 'قيد المراجعة' للبلاغ ويُزيل أزرار الإجراء من بطاقته، مع إعادة تحميل القائمة وإظهار رسالة نجاح (خضراء للحل، برتقالية للرفض) عبر SnackBar."
+        }
+      ]
+    },
+    {
+      "heading": "نافذتا التأكيد (_resolveReport و_dismissReport)",
+      "items": [
+        {
+          "type": "p",
+          "text": "_resolveReport تعرض نافذة AlertDialog بعنوان 'حل البلاغ' وسؤال 'هل تريد تعليم هذا البلاغ كـ \"تم الحل\"؟' مع زر إلغاء وزر 'حل' أخضر. عند التأكيد تُغلق النافذة ثم يُستدعى adminProvider.resolveReport(report.id)، ويُعاد تحميل القائمة، وتُظهر رسالة 'تم حل البلاغ' بخلفية خضراء، أو رسالة خطأ حمراء عند الفشل."
+        },
+        {
+          "type": "code",
+          "text": "await context.read<AdminProvider>().resolveReport(report.id);"
+        },
+        {
+          "type": "p",
+          "text": "_dismissReport تعرض نافذة AlertDialog بعنوان 'رفض البلاغ' وسؤال 'هل تريد رفض هذا البلاغ؟' مع زر إلغاء وزر 'رفض' برتقالي. عند التأكيد يُستدعى adminProvider.dismissReport(report.id)، ثم يُعاد تحميل القائمة، وتظهر رسالة 'تم رفض البلاغ' بخلفية برتقالية، أو رسالة خطأ حمراء عند الفشل."
+        },
+        {
+          "type": "code",
+          "text": "await context.read<AdminProvider>().dismissReport(report.id);"
+        }
+      ]
+    }
+  ],
+  "conclusion": "تعدّ شاشة إدارة البلاغات أداة الإشراف على المحتوى في منصة مشاركة الوصفات، إذ تجمع البلاغات الواردة عن الوصفات والتعليقات والمستخدمين في قائمة واحدة منظمة قابلة للتصفية حسب الحالة مع عدّادات واضحة. توفر للادمن عرضاً تفصيلياً لكل بلاغ (النوع، السبب، الوصف، المبلّغ، التاريخ) وإجراءين واضحين (حل أو رفض) متاحين فقط للبلاغات قيد المراجعة، بحيث تُقفل الأزرار بمجرد معالجة البلاغ. يعتمد سلوك الشاشة بالكامل على حالة ReportModel المنطقية عبر AdminProvider، مع تحميل بيانات المبلّغين بشكل مخزّن مؤقتاً ورسائل SnackBar لضمان شفافية كل إجراء يتخذه المشرف."
+}

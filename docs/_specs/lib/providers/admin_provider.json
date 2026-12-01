@@ -1,0 +1,132 @@
+{
+  "file_path": "lib/providers/admin_provider.dart",
+  "title": "مزوّد الإدارة AdminProvider — لوحة التحكم وإدارة المستخدمين والوصفات والمحذوفات",
+  "lines": 287,
+  "summary": "يُعرّف هذا الملف AdminProvider وهو ChangeNotifier متخصص بوظائف لوحة التحكم (Dashboard) في التطبيق: تحميل إحصائيات الموقع، جلب وإدارة كل المستخدمين (تغيير الصلاحيات، الحظر، الحذف)، وإدارة الوصفات (التفعيل/الحذف)، وجلب وحذف التعليقات، ومعالجة البلاغات، وسجلّ النشاطات، وإحصاءات الزيارات، وسلة المحذوفات (استعادة أو حذف نهائي أو تفريغ)، مع تسجيل كل عملية في سجل النشاطات عبر ActivityLogModel واعتماد النمط المتواصل من كلاسات ChangeNotifier+Provider.",
+  "sections": [
+    {
+      "heading": "مقدمة ودور المزوّد",
+      "items": [
+        {"type": "p", "text": "AdminProvider يُنشأ في main.dart عبر ChangeNotifierProvider(create: (_) => AdminProvider()) دون استدعاء init لأن البيانات تُحمّل عند فتح كل شاشة إدارية على حدة، وتستهلكه شاشات admin_dashboard_screen، manage_users_screen، manage_recipes_screen، manage_comments_screen، manage_categories_screen (عبر RecipeProvider)، manage_trash_screen، manage_activity_log_screen، manage_reports_screen، manage_visits_screen و reports_screen."},
+        {"type": "h", "text": "المساعد _logId"},
+        {"type": "code", "text": "String _logId() {\n  final now = DateTime.now().microsecondsSinceEpoch;\n  final rand = Random().nextInt(99999);\n  return '${now}_$rand';\n}"},
+        {"type": "p", "text": "توليد معرّف سجلات النشاط بنفس أسلوب بقية المزوّدين: الطابع الزمني بالميكروثانية + رقم عشوائي، ليستخدم في ActivityLogModel عند كل إجراء إداري."}
+      ]
+    },
+    {
+      "heading": "حقول الحالة (State Fields) والملاحظات (Getters)",
+      "items": [
+        {"type": "table", "header": ["الحقل/الخاصية", "النوع", "الغرض"], "rows": [
+          ["_isLoading", "bool", "حالة التحميل تُشغَّل عند جلب إحصائيات اللوحة."],
+          ["isLoading", "bool", "ملاحظ حالة التحميل."],
+          ["_stats", "Map<String, dynamic>", "خريطة الإحصائيات (عدد الوصفات، المستخدمين، الزيارات...) القادمة من لوحة التحكم."],
+          ["stats", "Map<String, dynamic>", "ملاحظ لإرجاع الإحصائيات."],
+          ["_errorMessage", "String?", "رسالة الخطأ الناتجة عن فشل تحميل اللوحة بعد إزالة بادئة 'Exception: '."],
+          ["errorMessage", "String?", "ملاحظ لإرجاع رسالة الخطأ."]
+        ]}
+      ]
+    },
+    {
+      "heading": "تحميل لوحة التحكم loadDashboard",
+      "items": [
+        {"type": "code", "text": "Future<void> loadDashboard() async {\n  _isLoading = true;\n  _errorMessage = null;\n  notifyListeners();\n  try {\n    _stats = await SupabaseService.getDashboardStats();\n  } catch (e) {\n    _errorMessage = e.toString().replaceFirst('Exception: ', '');\n    debugPrint('خطأ في تحميل الإحصائيات: $e');\n  }\n  _isLoading = false;\n  notifyListeners();\n}"},
+        {"type": "num", "items": [
+          "تعيّن التحميل وتُصفّر الخطأ وتُخطر ليعرض admin_dashboard_screen مؤشر تقدم.",
+          "تجلب الإحصائيات من SupabaseService.getDashboardStats.",
+          "عند الخطأ تحفظ الرسالة المنظفة وتطبعها وتُخير الشاشة بعرضها للفشل.",
+          "تنهي التحميل وتُخطر مرة أخيرة لتحديث الواجهة بالنتيجة (نجاح أو فشل)."
+        ]}
+      ]
+    },
+    {
+      "heading": "إدارة المستخدمين",
+      "items": [
+        {"type": "num", "items": [
+          "getAllUsers(): تُعيد قائمة UserModel كاملة عبر SupabaseService.getAllUsers() ويُستهلكها manage_users_screen.",
+          "changeUserRole(id, newRole): تُغيّر صلاحية مستخدم عبر الخدمة، وتُسجّل عند النجاح حدثًا بنص 'تغيير صلاحية مستخدم إلى _newRole' موجهًا إلى targetId، ثم تُخطر وتُعيد النتيجة.",
+          "deleteUser(id): تحذف المستخدم وتسجّل حدث 'حذف مستخدم' وتُخطر.",
+          "toggleUserBan(id, {currentlyBanned}): تبدّل حظر المستخدم عبر الخدمة وتختار نص الحدث حسب الحالة الحالية ('إلغاء حظر مستخدم' أو 'حظر مستخدم') وتُخطر."
+        ]}
+      ]
+    },
+    {
+      "heading": "إدارة الوصفات",
+      "items": [
+        {"type": "num", "items": [
+          "getAllRecipes(): تُعيد كل الوصفات عبر SupabaseService.getAllRecipesForAdmin() (تُستهلك في manage_recipes_screen وتعليقات الإدارة).",
+          "toggleRecipeApproval(id): تبدّل حالة اعتماد الوصفة (موافَق عليه/قيد المراجعة) وتُخطر وتُعيد النتيجة.",
+          "deleteRecipe(id): تحذف وصفة وتُخطر وتُعيد النتيجة."
+        ]}
+      ]
+    },
+    {
+      "heading": "إدارة التعليقات",
+      "items": [
+        {"type": "code", "text": "Future<List<CommentModel>> getAllComments() async {\n  final recipes = await SupabaseService.getAllRecipesForAdmin();\n  final List<CommentModel> allComments = [];\n  for (final recipe in recipes) {\n    allComments.addAll(await SupabaseService.getCommentsByRecipe(recipe.id));\n  }\n  return allComments;\n}"},
+        {"type": "p", "text": "ملاحظة مهمة: هذه الطريقة تجمع تعليقات كل الوصفات بشكل تسلسلي (حلقة for مع await في كل تكرار)، وهو حل عملي لكنه قد يكون أبطأ مع عدد كبير من الوصفات؛ الأفضل التحسين مستقبلًا بجلب مباشر من جدول comments. وdeleteComment(id) تحذف تعليقًا عبر الخدمة وتُخطر."}
+      ]
+    },
+    {
+      "heading": "البلاغات وسجل النشاطات",
+      "items": [
+        {"type": "num", "items": [
+          "getReports(): تُعيد كل البلاغات عبر SupabaseService.getAllReports().",
+          "resolveReport(id): تُعلّم بلاغًا كمُعالَج وتُخطر.",
+          "dismissReport(id): تُعلّم بلاغًا كمرفوض/مُغلق وتُخطر.",
+          "getActivityLogs(): تجلب كل السجلات عبر getAllLogs() وتُستهلك في manage_activity_log_screen."
+        ]}
+      ]
+    },
+    {
+      "heading": "إحصاءات الزيارات",
+      "items": [
+        {"type": "p", "text": "getVisitsStats() تُعيد List<Map<String, dynamic>> عبر SupabaseService.getDailyVisits() وتمثّل الزيارات اليومية للوصفات؛ تُستهلك في manage_visits_screen لعرض رسم بياني أو جدول الحركة."}
+      ]
+    },
+    {
+      "heading": "سلة المحذوفات getTrashItems",
+      "items": [
+        {"type": "p", "text": "تُجمّع هذه الطريقة كل العناصر المحذوفة (Soft Delete) عبر أربع جهات وتُحوّلها إلى TrashItemModel موحّد بمعرّف مركّب (مثل 'recipe_123') يحمل originalId ونوع العنصر itemType (recipe/user/category/comment) واسمًا ووصفًا قصيرًا وتاريخ الحذف:"},
+        {"type": "num", "items": [
+          "الوصفات المحذوفة عبر getTrashRecipes(): تُصنع عناصر تجمع r.title وتاريخ deletedAt أو updatedAt.",
+          "المستخدمون المحذوفون عبر getDeletedUsers(): تعرض الاسم والبريد وتاريخ deletedAt أو createdAt.",
+          "التصنيفات المحذوفة عبر getDeletedCategories(): تعرض الاسم وتاريخ الحذف.",
+          "التعليقات المحذوفة عبر getDeletedComments(): تعرض نص التعليق ولو تجاوز 50 حرفًا تقطعه وتضيف '...' في النهاية."
+        ]},
+        {"type": "p", "text": "وأخيرًا تُرتّب القائمة تنازليًا حسب deletedAt (الأحدث أولًا) باستخدام items.sort وتُعيدها إلى manage_trash_screen."}
+      ]
+    },
+    {
+      "heading": "الاستعادة والحذف النهائي والتفريغ",
+      "items": [
+        {"type": "p", "text": "restoreItem(itemType, originalId): تعالج switch على النوع فتُعيد استعادة الوصفة عبر restoreRecipe أو المستخدم عبر restoreUser أو التصنيف عبر restoreCategory أو التعليق عبر restoreComment، وتُعيد false عند نوع غير معروف، ثم تُخطر مثل restore وdelete نهائي."},
+        {"type": "p", "text": "permanentDeleteItem(itemType, originalId): في الوصفات تستخدم SupabaseService.permanentDeleteRecipe، أما المستخدمون والتصنيفات والتعليقات فتُحذف مباشرة عبر مثيل العميل SupabaseService.client.from('<table>').delete().eq('id', originalId) داخل try/catch يُعيد false عند الفشل."},
+        {"type": "code", "text": "case 'user':\n  try {\n    await SupabaseService.client.from('profiles').delete().eq('id', originalId);\n    result = true;\n  } catch (_) { result = false; }"},
+        {"type": "p", "text": "emptyTrash(): تُفرّغ السلة كاملة: تحصّل المحذوفات الأربعة وتحذف كل عنصر نهائيًا (permanentDeleteRecipe للوصفات وحذف صفوف مباشر للبقية)، وتُخطر وتُعيد true، أو تُعيد false عند أي استثناء."},
+        {"type": "note", "title": "ملاحظة بنيوية", "text": "الوصول المباشر إلى SupabaseService.client داخل المزوّد (وليس عبر دوال خدمة مغلفة) يخالف نمط التغليف المعتاد في المشروع رغم أنه يعمل، وهو مسار صيانة يستحق التوحيد مستقبلًا."}
+      ]
+    },
+    {
+      "heading": "الشاشات المستهلكة للمزوّد",
+      "items": [
+        {"type": "bullet", "text": "admin_dashboard_screen: loadDashboard() وstats وisLoading وerrorMessage."},
+        {"type": "bullet", "text": "manage_users_screen: getAllUsers() وtoggleUserBan وchangeUserRole وdeleteUser."},
+        {"type": "bullet", "text": "manage_recipes_screen: getAllRecipes() وtoggleRecipeApproval وdeleteRecipe."},
+        {"type": "bullet", "text": "manage_comments_screen: getAllComments() وdeleteComment."},
+        {"type": "bullet", "text": "manage_trash_screen: getTrashItems() وrestoreItem وpermanentDeleteItem وemptyTrash."},
+        {"type": "bullet", "text": "manage_activity_log_screen: getActivityLogs()."},
+        {"type": "bullet", "text": "manage_reports_screen وreport_screen: getReports() وresolveReport وdismissReport."},
+        {"type": "bullet", "text": "manage_visits_screen: getVisitsStats()."}
+      ]
+    },
+    {
+      "heading": "ملاحظات أمنية وسلوكية",
+      "items": [
+        {"type": "note", "title": "ملاحظة أمان", "text": "جميع السجلات تحتوي userId: '' لأن العمليات الإدارية تُسجّل مجهولة الهوية، أي لا نعرف المدير الذي نفّذ الحذف أو التغيير؛ يُفضَّل وضع معرف المدير الحالي لتتبع صحيح للتدقيق."},
+        {"type": "note", "title": "ملاحظة أداء", "text": "getAllComments() وgetTrashItems() وemptyTrash() تجري طلبات متسلسلة عديدة، وقد تكون مكلفة؛ جدولتها بالتوازي (Future.wait) أو بجلب مباشر من الجداول ستُحسّن الأداء مع نمو البيانات."},
+        {"type": "note", "title": "ملاحظة تناسق", "text": "المزوّد يُخطر فقط بعد العمليات التي تغيّر الحالة العامة؛ بينما دوال الجلب البسيطة (getAllUsers...) تُرجع النتائج مباشرة وتترك الإعادة للشاشة نفسها."}
+      ]
+    }
+  ],
+  "conclusion": "يُعدّ AdminProvider حلقة الوصل بين واجهات لوحة التحكم وقاعدة البيانات؛ إذ يدير جلب الإحصائيات العامة، وسير عمليات المستخدمين والوصفات والتعليقات والبلاغات والسجلات والزيارات، ويتولاّى تفاصيل سلة المحذوفات من الاستعادة إلى الحذف النهائي والتفريغ الشامل، مع تسجيل كل إجراء إداري في سجل النشاطات وإعلام الواجهات بالتحديثات، وكان الأفضل مستقبلًا توحيد وصول الحذف النهائي عبر دوال خدمة وربط معرف المدير بالسجلات لتدقيق أكثر دقة."
+}

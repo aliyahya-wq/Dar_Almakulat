@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<title>Mermaid ERD test</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; background: #ffffff; }
+  #wrap { width: 1600px; padding: 24px; box-sizing: border-box; }
+  .mermaid { font-family: Tahoma, Arial, sans-serif; }
+</style>
+</head>
+<body>
+<div id="wrap">
+<pre class="mermaid">
+erDiagram
+  profiles["profiles — المستخدمون"] {
+    uuid id PK "المعرّف"
+    text name "الاسم"
+    text role "الدور"
+    bool isBanned "محظور"
+  }
+  recipes["recipes — الوصفات"] {
+    uuid id PK
+    uuid chefId FK
+    text title "العنوان"
+    numeric price "السعر"
+    bool isForSale "معروضة للبيع"
+  }
+  categories["categories — التصنيفات"] {
+    uuid id PK
+    text name "الاسم"
+  }
+  profiles ||--o{ recipes : "ينشئ"
+  categories ||--o{ recipes : "يصنّف"
+</pre>
+</div>
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'base',
+    securityLevel: 'loose',
+    fontFamily: 'Tahoma, Arial, sans-serif',
+    themeVariables: {
+      fontFamily: 'Tahoma, Arial, sans-serif',
+      fontSize: '16px',
+      primaryColor: '#EEF3F8',
+      primaryTextColor: '#1F2937',
+      primaryBorderColor: '#1F3864',
+      lineColor: '#2E5C8A',
+      secondaryColor: '#F7F9FC',
+      tertiaryColor: '#ffffff'
+    },
+    er: { useMaxWidth: false, minEntityWidth: 160, minEntityHeight: 60, entityPadding: 14, fontSize: 15 }
+  });
+</script>
+</body>
+</html>

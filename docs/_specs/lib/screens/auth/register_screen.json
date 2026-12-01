@@ -1,0 +1,292 @@
+{
+  "file_path": "lib/screens/auth/register_screen.dart",
+  "title": "شاشة إنشاء حساب جديد (RegisterScreen)",
+  "lines": 677,
+  "summary": "شاشة تسجيل حساب جديد في تطبيق \"دار المأكولات\" لمنصة مشاركة الوصفات المنزلية. تحتوي على نموذج كامل يضم: الاسم الكامل، البريد الإلكتروني، رقم الهاتف، كلمة المرور مع تأكيدها، خيار التسجيل كطاهٍ (شيف)، حقل نبذة اختياري، ومنتقي صورة شخصية من الكاميرا أو المعرض مع معالجة تحميل الصورة. عند النجاح يقوم AuthProvider بالتسجيل لدى SupabaseService ورفع صورة الملف إن وُجدت، ثم يُظهر SnackBar ترحيبياً باسم المستخدم وينتقل للصفحة الرئيسية. الشاشة تدعم RTL والتجاوب وحركة دخول بالشفافية والانزلاق.",
+  "sections": [
+    {
+      "heading": "نظرة عامة ودور الملف",
+      "items": [
+        {
+          "type": "p",
+          "text": "الملف يقع في screens/auth وهو مسؤول عن إنشاء حسابات المستخدمين الجدد: مستخدم عادي أو طاهٍ (شيف). يستخدم StatefulWidget يحمل حالة شاملة لحقول النموذج الستة، بيانات الصورة المختارة (بايتات واسم ملف)، وخيارات العرض مثل إخفاء كلمة المرور وحالة التحميل ودور المستخدم."
+        },
+        {
+          "type": "p",
+          "text": "الاعتماديات: flutter/material، image_picker لالتقاط واختيار صورة الملف الشخصي، provider للوصول إلى AuthProvider، وملفات داخليّة config/routes.dart و config/theme.dart و utils/responsive.dart. كما يستورد dart:typed_data لحفظ بايتات الصورة في Uint8List."
+        }
+      ]
+    },
+    {
+      "heading": "تصميم StatefulWidget ومتغيرات الحالة",
+      "items": [
+        {
+          "type": "table",
+          "header": ["المتغير", "النوع", "الغرض"],
+          "rows": [
+            ["_formKey", "GlobalKey<FormState>", "مفتاح النموذج لتشغيل التحقق الكامل قبل التسجيل"],
+            ["_nameController", "TextEditingController", "الاسم الكامل"],
+            ["_emailController", "TextEditingController", "البريد الإلكتروني"],
+            ["_phoneController", "TextEditingController", "رقم الهاتف"],
+            ["_passwordController", "TextEditingController", "كلمة المرور"],
+            ["_confirmPasswordController", "TextEditingController", "تأكيد كلمة المرور"],
+            ["_bioController", "TextEditingController", "نبذة عني (اختياري)"],
+            ["_selectedImageBytes", "Uint8List?", "بايتات الصورة المختارة أو null إن لم تُختر"],
+            ["_imageFileName", "String?", "اسم ملف الصورة المختارة"],
+            ["_obscurePassword & _obscureConfirmPassword", "bool", "التحكم بإظهار/إخفاء كلمتي المرور والتأكيد بشكل مستقل"],
+            ["_isChef", "bool", "تحديد دور الحساب الجديد: الطاهي chef أو المستخدم user"],
+            ["_isLoading", "bool", "تعطيل التفاعل وإظهار مؤشر التحميل أثناء طلب التسجيل"],
+            ["_animController", "AnimationController", "مدة 800ms لحركة دخول العناصر"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "يتميز الملف بوجود ستة TextEditingController تُحرَّر جميعها في dispose، بالإضافة إلى AnimationController؛ هذا العدد الكبير من الحقول يجعل الشاشة الأكثر شمولاً بين شاشات المصادقة الثلاث."
+        }
+      ]
+    },
+    {
+      "heading": "قواعد التحقق من الحقول (Validation)",
+      "items": [
+        {
+          "type": "h",
+          "text": "الاسم الكامل _validateName"
+        },
+        {
+          "type": "bullet",
+          "text": "فارغ أو مسافات فقط → \"الرجاء إدخال الاسم الكامل\""
+        },
+        {
+          "type": "bullet",
+          "text": "أقل من 3 أحرف بعد trim → \"الاسم يجب أن يكون 3 أحرف على الأقل\""
+        },
+        {
+          "type": "h",
+          "text": "البريد الإلكتروني _validateEmail"
+        },
+        {
+          "type": "bullet",
+          "text": "فارغ → \"الرجاء إدخال البريد الإلكتروني\""
+        },
+        {
+          "type": "bullet",
+          "text": "عدم مطابقة النمط RegExp ^[\\w-\\.]+@([\\w-]+\\.)+[\\w-]{2,4}$ بعد trim → \"الرجاء إدخال بريد إلكتروني صحيح\""
+        },
+        {
+          "type": "h",
+          "text": "رقم الهاتف _validatePhone"
+        },
+        {
+          "type": "bullet",
+          "text": "فارغ → \"الرجاء إدخال رقم الهاتف\""
+        },
+        {
+          "type": "bullet",
+          "text": "عدم مطابقة النمط RegExp ^(00|\\+)?\\d{8,15}$ (اختياري بادئة 00 أو + متبوعاً بـ 8 إلى 15 رقماً) → \"الرجاء إدخال رقم هاتف صحيح\""
+        },
+        {
+          "type": "code",
+          "text": "final phoneRegex = RegExp(r'^(00|\\+)?\\d{8,15}$');"
+        },
+        {
+"type": "h",
+          "text": "كلمة المرور _validatePassword"
+        },
+        {
+          "type": "bullet",
+          "text": "فارغ → \"الرجاء إدخال كلمة المرور\""
+        },
+        {
+          "type": "bullet",
+          "text": "أقل من 6 أحرف → \"كلمة المرور يجب أن تكون 6 أحرف على الأقل\""
+        },
+        {
+"type": "h",
+          "text": "تأكيد كلمة المرور _validateConfirmPassword"
+        },
+        {
+          "type": "bullet",
+          "text": "فارغ → \"الرجاء تأكيد كلمة المرور\""
+        },
+        {
+          "type": "bullet",
+          "text": "قيمة مختلفة عن _passwordController.text → \"كلمتا المرور غير متطابقتين\""
+        },
+        {
+          "type": "code",
+          "text": "if (value != _passwordController.text) return 'كلمتا المرور غير متطابقتين';"
+        },
+        {
+          "type": "note",
+          "title": "",
+          "text": "حقل النبذة _bioController لا يحتوي validator؛ إن أُدخل محتوى فيُمرَّر إلى AuthProvider وإلا يُرسل null."
+        }
+      ]
+    },
+    {
+      "heading": "منتقي صورة الملف الشخصي",
+      "items": [
+        {
+          "type": "p",
+          "text": "الدالة _pickImage(ImageSource source) تُنشئ كائناً من ImagePicker وتستدعي pickImage مع حد أقصى للأبعاد 512×512 بكسل لضغط حجم الصورة قبل القراءة، ثم تقرأ البايتات عبر readAsBytes وتحفظها مع اسم الملف picked.name داخل setState."
+        },
+        {
+          "type": "code",
+          "text": "final picked = await picker.pickImage(source: source, maxWidth: 512, maxHeight: 512);\nfinal bytes = await picked.readAsBytes();"
+        },
+        {
+          "type": "p",
+          "text": "الدالة _showImagePickerOptions تعرض showModalBottomSheet بزوايا علوية دائرية 20 تحوي ثلاثة خيارات: \"التقاط صورة\" (ImageSource.camera)، \"اختيار من المعرض\" (ImageSource.gallery)، و\"إزالة الصورة\" (تظهر فقط إذا وُجِدت صورة سابقة وتُفرّغ _selectedImageBytes و _imageFileName). كل خيار يُغلق الغلاف أولاً بـ Navigator.pop ثم ينفّذ الأكشن."
+        },
+        {
+          "type": "p",
+          "text": "الواجهة المصغرة _buildProfileImagePicker دائرة قطرها 100 داخل Stack: عند وجود صورة تُعرض عبر Image.memory وفي حال غيابها يُعرض أيقونة شخص باللون primaryGreen فوق خلفية خضراء شفافة 8% مع حدود خضراء شفافة 30%. تتراكب دائرة برتقالية 32×32 بأيقونة كاميرا بيضاء في الأسفل الأيمن، والعنصر كله ملفوف بـ GestureDetector لفتح خيارات الاختيار عند الضغط."
+        }
+      ]
+    },
+    {
+      "heading": "عملية التسجيل _register",
+      "items": [
+        {
+          "type": "num",
+          "items": [
+            "فحص النموذج: if (!_formKey.currentState!.validate()) return;",
+            "تفعيل التحميل: setState(() => _isLoading = true);",
+            "تحديد الدور: final role = _isChef ? 'chef' : 'user';",
+            "تحديد الصورة الافتراضية: إذا لم تُختر صورة يُرسل مسار assets/images/chef1.png للطاهي أو user1.png للمستخدم، وإن اختيرت صورة يكون defaultImagePath بالقيمة null",
+            "استدعاء context.read<AuthProvider>().register مع الاسم والبريد والهاتف وكلمة المرور والدور والنبذة (أو null) والبيانات imageBytes و imageFileName و defaultImagePath"
+          ]
+        },
+        {
+          "type": "code",
+          "text": "final user = await context.read<AuthProvider>().register(\n  name: _nameController.text.trim(),\n  email: _emailController.text.trim(),\n  password: _passwordController.text,\n  phone: _phoneController.text.trim(),\n  role: role,\n  bio: _bioController.text.trim().isEmpty ? null : _bioController.text.trim(),\n  imageBytes: _selectedImageBytes,\n  imageFileName: _imageFileName,\n  defaultImagePath: defaultImagePath,\n);"
+        },
+        {
+          "type": "h",
+          "text": "معالجة النجاح"
+        },
+        {
+          "type": "p",
+          "text": "عندما تعيد register مستخدماً غير null: يتحقق mounted ثم يظهر SnackBar عائم بخلفية AppTheme.oliveGreen يحمل نص الترحيب \"تم إنشاء الحساب بنجاح! مرحباً ${user.name}\" بخط Cairo أبيض بحجم 14، مع حواف دائرية 12. بعدها يُستدعى AppRoutes.navigateToHome(context) الذي ينتقل للصفحة الرئيسية ويمسح مكدس التنقل كاملاً عبر pushNamedAndRemoveUntil."
+        },
+        {
+          "type": "h",
+          "text": "معالجة الأخطاء"
+        },
+        {
+          "type": "p",
+          "text": "حالات مثل بريد مسجَّل مسبقاً أو كلمة مرور مرفوضة من الخادم تصل كاستثناءات تُلتقط في catch (e) وتعرض SnackBar بخلفية AppTheme.error ونص الخطأ بعد إزالة البادئة Exception: عبر replaceFirst. وأخيراً يُعاد _isLoading إلى false في finally بفحص mounted."
+        },
+        {
+          "type": "code",
+          "text": "if (user == null) return;\nScaffoldMessenger.of(context).showSnackBar(...);\nAppRoutes.navigateToHome(context);"
+        },
+        {
+          "type": "note",
+          "title": "سلوك AuthProvider خلف الكواليس",
+          "text": "عند وجود صورة يُرفع الملف عبر SupabaseService.uploadProfileImage(user.id, bytes, fileName) ويُحدَّث المستخدم الحالي برابط الصورة copyWith، وإلا يُستخدم مسار الصورة الافتراضي مباشرة، ثم يسجّل حدث register في سجل النشاط ActivityLogModel ويرجع _currentUser."
+        }
+      ]
+    },
+    {
+      "heading": "البنية المرئية للواجهة build",
+      "items": [
+        {
+          "type": "p",
+          "text": "البنية مطابقة لروح شاشة الدخول: Directionality باتجاه RTL يطوق Scaffold بجسم Container كامل الارتفاع بخلفية AppTheme.backgroundGradient، SafeArea، SingleChildScrollView بخصائص BouncingScrollPhysics، ConstrainedBox بحد أدنى للارتفاع، FadeTransition و SlideTransition لحركة الدخول، وPadding أفقي متجاوب (28/40). العمود الداخلي يتضمن مسافة علوية 4% ثم _buildHeader ثم مسافة 3% ثم _buildFormCard ثم مسافة سفلية 5%."
+        }
+      ]
+    },
+    {
+      "heading": "تكوين النموذج",
+      "items": [
+        {
+          "type": "p",
+          "text": "البطاقة _buildFormCard Container أبيض بحواف 24 وظل AppTheme.cardShadow وبعرض أقصى Responsive.maxContentWidth، تحوي عموداً بعنوان \"إنشاء حساب جديد\" ومنتقي الصورة ثم الحقول بالترتيب: الاسم (RTL)، البريد (LTR)، الهاتف (LTR)، كلمتا المرور (LTR مع أيقونات قفل وزر إظهار/إخفاء)، مربع الطاهي، حقل النبذة، وأخيراً زر التسجيل ورابط الدخول."
+        },
+        {
+          "type": "p",
+          "text": "الدالة _buildTextField المولِّدة تقبل قيماً افتراضية للاتجاه ومحاذاة النص (RTL/يمين) بينما تُمرَّر القيم LTR/يسار لحقول البريد والهاتف، وأيقونة بادئة باللون oliveGreen. الدالة _buildPasswordField معرّفة بمعاملات obscure و onToggle و validator لإعادة الاستخدام لكلمتي المرور مع زر IconButton لاحقة تبدّل حالة الإظهار."
+        }
+      ]
+    },
+    {
+      "heading": "خيار التسجيل كطاهٍ (شيف)",
+      "items": [
+        {
+          "type": "p",
+          "text": "مربع CheckboxListTile داخل حاوية مُنسَّقة: عند التفعيل تتحول خلفيتها لبرتقالية شفافة 8% وتتحول حدودها لبرتقالية شفافة 50% مع زوايا دائرية 14، وإلا تبقى شفافة بحدود رمادية. العنوان \"طاهٍ (شيف)\" بعريض 15 والوصف \"سجّل كطاهٍ لمشاركة وصفاتك مع المجتمع\" بحجم 12. تعتمد ثيم checkboxTheme من AppTheme.lightTheme."
+        }
+      ]
+    },
+    {
+      "heading": "حقل النبذة الاختيارية",
+      "items": [
+        {
+          "type": "p",
+          "text": "TextFormField بـ maxLines: 3 واتجاه RTL، بعنوان \"نبذة عني (اختياري)\" مع أيقونة description_outlined تُزاح للأعلى قليلاً عبر Padding سفلي 40 ليتوضع بجانب أول سطر، و alignLabelWithHint: true لضبط ملاءمة التسمية متعددة الأسطر. لا يملك قواعد تحقق."
+        }
+      ]
+    },
+    {
+      "heading": "زر إنشاء الحساب وحالة التحميل",
+      "items": [
+        {
+          "type": "p",
+          "text": "زر بارتفاع متجاوب (48/54) بخلفية متدرجة AppTheme.orangeGradient وظل AppTheme.buttonShadow. أثناء _isLoading يُعطَّل onPressed ويظهر CircularProgressIndicator أبيض، وعند التفعيل يظهر نص \"إنشاء حساب\" بخط Cairo عريض 17–18 بلون أبيض."
+        }
+      ]
+    },
+    {
+      "heading": "رابط الانتقال إلى تسجيل الدخول",
+      "items": [
+        {
+          "type": "p",
+          "text": "الصف السفلي يعرض نص \"لديك حساب بالفعل؟\" بلون ثانوي ثم نصاً برتقالياً عريضاً \"تسجيل الدخول\" داخل GestureDetector ينفّذ Navigator.pushReplacementNamed(context, AppRoutes.login) لاستبدال شاشة التسجيل بالدخول دون تكديس المسارات."
+        }
+      ]
+    },
+    {
+      "heading": "الحالات الحدّية",
+      "items": [
+        {
+          "type": "bullet",
+          "text": "حقول إلزامية فارغة: كل حقل يعرض رسالته العربية وتُمنع عملية التسجيل قبل أي اتصال بالخادم."
+        },
+        {
+          "type": "bullet",
+          "text": "بريد إلكتروني صيغته خاطئة: يوقفه RegExp برسالة \"الرجاء إدخال بريد إلكتروني صحيح\"."
+        },
+        {
+          "type": "bullet",
+          "text": "رقم هاتف قصير أو يحتوي رموزاً: يرفضه نمط ^(00|\\+)?\\d{8,15}$."
+        },
+        {
+          "type": "bullet",
+          "text": "كلمة مرور ضعيفة أقل من 6 أحرف: تُرفض محلياً."
+        },
+        {
+          "type": "bullet",
+          "text": "عدم تطابق كلمتي المرور: رسالة \"كلمتا المرور غير متطابقتين\" تظهر فور التحقق."
+        },
+        {
+          "type": "bullet",
+          "text": "بريد مسجَّل مسبقاً في Supabase: تُلقى رسالة خطأ من الخادم وتُعرض في SnackBar حمراء بعد تنظيف بادئة Exception."
+        },
+        {
+          "type": "bullet",
+          "text": "اختيار صورة: تُقيَّد الأبعاد بـ 512×512 قبل قراءة البايتات لمنع نقل ملفات ضخمة."
+        },
+        {
+          "type": "bullet",
+          "text": "ضغط متكرر أثناء التحميل: يمنعه تعطيل زر تسجيل الدخول."
+        },
+        {
+          "type": "bullet",
+          "text": "حماية mounted بعد هر await لحين إظهار SnackBar أو التنقل."
+        }
+      ]
+    }
+  ],
+  "conclusion": "تُمثّل RegisterScreen النقطة التي يدخل منها المستخدمون الجدد إلى المنصة سواء كمستخدمين عاديين أو كطهاة، وتُبرز عمق التكامل بين واجهة Flutter و SupabaseService عبر AuthProvider: التحقق المحلي أولاً، ثم التسجيل، ثم رفع الصورة التفاعلية أو استخدام صورة افتراضية حسب الدور، مع رسالة ترحيب اسمية والانتقال الحاسم إلى الصفحة الرئيسية بعد مسح مكدس التنقل. التصميم يتضمن منتقي صور عبر BottomSheet، وRTL كاملاً، وتصميماً متجاوباً متناسقاً مع بقية شاشات المصادقة."
+}

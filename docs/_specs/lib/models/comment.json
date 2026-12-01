@@ -1,0 +1,85 @@
+{
+  "file_path": "lib/models/comment.dart",
+  "title": "نموذجا التعليق والرد (ReplyModel و CommentModel) في منصة مشاركة الوصفات المنزلية",
+  "lines": 161,
+  "summary": "يحتوي هذا الملف على نموذجين مترابطين: ReplyModel الذي يُمثّل ردًا واحدًا على تعليق، و CommentModel الذي يُمثّل تعليقًا على وصفة ويحمل قائمة من الردود (replies). يخصّص كل نموذج بمعرّف وصاحب الرد/التعليق (userId) والنص وتوقيت الإنشاء، مع إمكانية الحذف المنطقي للتعليقات. كلاهما يوفّر toMap/fromMap و copyWith، ويوفّر CommentModel مُصنع empty وخاصية محسوبة repliesCount. يُستخدم في recipe_provider.dart (إضافة/جلب تعليقات الوصفة)، وفي شاشة تفاصيل الوصفة، ويُسجَّل نشاط التعليق عبر ActivityLogModel.",
+  "sections": [
+    {
+      "heading": "مقدمة عامة",
+      "items": [
+        {"type": "p", "text": "الملف يعرّف نموذجين: ReplyModel للردود الفردية على التعليقات، و CommentModel للتعليقات على الوصفات. يسمح هذا البناء الهرمي للمستخدمين بالتعليق على الوصفة ثم الرد داخل كل تعليق. النظام يطابق جداول comments و replies في Supabase."}
+      ]
+    },
+    {
+      "heading": "نموذج الرد (ReplyModel)",
+      "items": [
+        {"type": "h", "text": "الحقول"},
+        {"type": "table", "header": ["الاسم", "النوع", "الوصف"], "rows": [
+          ["id", "String (final)", "المعرّف الفريد للرد."],
+          ["userId", "String (final)", "معرّف المستخدم صاحب الرد."],
+          ["text", "String", "نص الرد."],
+          ["createdAt", "DateTime", "وقت إنشاء الرد (افتراضي الآن)."]
+        ]},
+        {"type": "h", "text": "الدوال"},
+        {"type": "p", "text": "toMap تحوّل الرد إلى خريطة بالمفاتيح id و userId و text و createdAt (كـ ISO 8601). من ناحية أخرى، fromMap يقرأها بقيم افتراضية ('' للنصوص) ويحلل createdAt عبر DateTime.parse فقط عندما لا يكون null. تضم أيضًا copyWith و toString و == و hashCode بالمقياس على id."},
+        {"type": "code", "text": "Map<String, dynamic> toMap() {\n  return {'id': id, 'userId': userId, 'text': text, 'createdAt': createdAt.toIso8601String()};\n}"}
+      ]
+    },
+    {
+      "heading": "نموذج التعليق (CommentModel)",
+      "items": [
+        {"type": "h", "text": "الحقول"},
+        {"type": "table", "header": ["الاسم", "النوع", "الوصف"], "rows": [
+          ["id", "String (final)", "المعرّف الفريد للتعليق."],
+          ["recipeId", "String (final)", "معرّف الوصفة التي نُشر عليها التعليق."],
+          ["userId", "String (final)", "معرّف المستخدم صاحب التعليق."],
+          ["text", "String", "نص التعليق."],
+          ["replies", "List<ReplyModel>", "قائمة الردود على هذا التعليق."],
+          ["createdAt", "DateTime", "وقت إنشاء التعليق (افتراضي الآن)."],
+          ["isDeleted", "bool", "علم الحذف المنطقي (افتراضي false)."],
+          ["deletedAt", "DateTime?", "توقيت الحذف المنطقي إن وُجد (قد يكون null)."]
+        ]}
+      ]
+    },
+    {
+      "heading": "الخاصية المحسوبة repliesCount",
+      "items": [
+        {"type": "p", "text": "عدّاد سريع لعدد الردود:"},
+        {"type": "code", "text": "int get repliesCount => replies.length;"}
+      ]
+    },
+    {
+      "heading": "دالة toMap للتعليق",
+      "items": [
+        {"type": "p", "text": "تحوّل التعليق إلى خريطة. النقطة المميزة: حقل replies يُحفظ كقائمة من الخرائط عبر replies.map((r) => r.toMap()).toList() ليشمل الردود مضمنةً في نفس السجل، بينما deletedAt يُحوَّل شرطيًا عبر deletedAt?.toIso8601String()."},
+        {"type": "code", "text": "Map<String, dynamic> toMap() {\n  return {\n    'id': id, 'recipeId': recipeId, 'userId': userId, 'text': text,\n    'replies': replies.map((r) => r.toMap()).toList(),\n    'createdAt': createdAt.toIso8601String(), 'isDeleted': isDeleted,\n    'deletedAt': deletedAt?.toIso8601String(),\n  };\n}"}
+      ]
+    },
+    {
+      "heading": "دالة fromMap للتعليق — تحويل الردود المتداخلة",
+      "items": [
+        {"type": "num", "items": [
+          "الحقول البسيطة تُقرأ بقيم افتراضية (id ?? ''، recipeId ?? ''، userId ?? ''، text ?? '').",
+          "حقل replies هو الجزء الحساس: يُفهم كـ List<dynamic> ثم يُخرَّط كل عنصر عبر ReplyModel.fromMap(r) ويُجمَّع إلى List<ReplyModel>، وإن لم يوجد يرجع [].",
+          "createdAt و deletedAt يُحللان عبر DateTime.parse شرطيًا (مع معالجة null).",
+          "isDeleted يأخذ false افتراضيًا."
+        ]},
+        {"type": "code", "text": "replies: (map['replies'] as List<dynamic>?)\n    ?.map((r) => ReplyModel.fromMap(r))\n    .toList() ?? [],"}
+      ]
+    },
+    {
+      "heading": "copyWith ومُصنع empty والمقارنة",
+      "items": [
+        {"type": "p", "text": "CopyWith تسمح بتعديل أي حقل مع إبقاء البقية. CommentModel.empty() تُنشئ تعليقًا فارغًا بمعرف وحقول فارغة وتاريخ حالي. كما يوفّر كلا النموذجين toString و == و hashCode؛ حيث يتساوى كائنا التعليق إذا تطابقت المعرّفات، وكذلك الرد."}
+      ]
+    },
+    {
+      "heading": "الاستخدام في التطبيق",
+      "items": [
+        {"type": "p", "text": "يُستخدم نموذج التعليق في recipe_provider.dart عبر addComment(CommentModel comment) و getCommentsByRecipe(recipeId)، وفي داخل ذلك تُسجَّل أحداث التعليق عبر SupabaseService.addLog(ActivityLogModel) بفعل comment. كما يظهر في شاشة تفاصيل الوصفة عند عرض/إضافة التعليقات والردود."},
+        {"type": "note", "title": "ملاحظة", "text": "ردود الردود (ردود متعددة المستويات) غير مدعومة؛ البنية هرمية من مستويين فقط: تعليق ← ردود. لكل رد معرّف مستقل داخل قائمته."}
+      ]
+    }
+  ],
+  "conclusion": "يقسّم هذا الملف نظام التعليقات إلى نموذج تعليق ونموذج رد متداخل، مما يمكّن واجهة المستخدم من عرض التعليقات مع ردودها بدقة. toMap يحفظ الردود مضمنةً مع التعليق، وfromMap يعيد بناءها بشكل متداخل. النموذجان يتبعان النمط الموحّد للمشروع (toMap/fromMap/copyWith/empty/المقارنة بالمعرّف) وجاهزان بالوصف الكامل المطلوب."
+}

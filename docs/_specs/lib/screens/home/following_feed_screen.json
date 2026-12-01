@@ -1,0 +1,123 @@
+{
+  "file_path": "lib/screens/home/following_feed_screen.dart",
+  "title": "شاشة آخر وصفات الطهاة المُتابَعين (Following Feed Screen)",
+  "lines": 621,
+  "summary": "شاشة تعرض خلاصة الوصفات المنشورة من قبل الطهاة الذين يتابعهم المستخدم الحالي. توفر مفلتراً بشريط شرائح أفقية لاختيار طاهٍ معين أو عرض الكل، مع بطاقات وصفات قابلة للتفاعل (إعجاب/مشاركة/تفاصيل) ودعم سحب التحديث وزمن نسبي لكل وصفة.",
+  "sections": [
+    {
+      "heading": "1) الاستيرادات",
+      "items": [
+        {"type": "code", "text": "import 'package:flutter/material.dart';\nimport 'package:flutter/services.dart';\nimport 'package:provider/provider.dart';\nimport '../../config/theme.dart';\nimport '../../config/routes.dart';\nimport '../../models/recipe.dart';\nimport '../../models/user.dart';\nimport '../../providers/auth_provider.dart';\nimport '../../providers/recipe_provider.dart';\nimport '../../widgets/empty_state_widget.dart';"},
+        {"type": "p", "text": "يستورد الملف عناصر واجهة Flutter الأساسية، وحزمة services لاستخدام الاهتزاز اللمسي HapticFeedback، ومكتبة Provider لقراءة الحالة من المزودات، وثيمي التطبيق AppTheme وثوابت المسارات AppRoutes، ونموذجي RecipeModel و UserModel، ومزودي المصادقة والوصفات، وأداة EmptyStatePresets لعرض الحالات الفارغة."},
+        {"type": "note", "title": "ملاحظة معماریة:", "text": "الشاشة تقرأ من المزودات مباشرة عبر context.read و context.watch بدلاً من تمرير البيانات كمعاملات للبناء، مما يتبع النمط السائد في التطبيق المعتمد على Provider + ChangeNotifier."}
+      ]
+    },
+    {
+      "heading": "2) بنية الأداة",
+      "items": [
+        {"type": "code", "text": "class FollowingFeedScreen extends StatefulWidget {\n  const FollowingFeedScreen({super.key});\n  @override\n  State<FollowingFeedScreen> createState() => _FollowingFeedScreenState();\n}"},
+        {"type": "p", "text": "الواجهة المعروضة للعالم الخارجي FollowingFeedScreen هي أداة StatefulWidget بسيطة بلا خصائص إضافية، وتُنشئ الحالة الداخلية _FollowingFeedScreenState التي تحتوي على كل منطق الشاشة."}
+      ]
+    },
+    {
+      "heading": "3) حقول الحالة State Fields",
+      "items": [
+        {"type": "table", "header": ["الحقل", "النوع", "الغرض"],
+         "rows": [
+           ["_selectedChefId", "String?", "معرّف الطاهي المُختار حالياً في الفلتر؛ قيمته null تعني عرض كل الوصفات المتابَعين."],
+           ["_followedChefs", "List<UserModel>", "قائمة الطهاة الذين يتبعهم المستخدم الحالي، تُحمَّل من بيانات المستخدم."],
+           ["_chefMap", "Map<String, UserModel>", "خريطة تربط معرّف الطاهي بنموذج UserModel؛ تُستخدم لربط كل وصفة باسم طاهيها وصورته داخل البطاقة."]
+         ]}
+      ]
+    },
+    {
+      "heading": "4) دورة الحياة initState و تحميل البيانات",
+      "items": [
+        {"type": "code", "text": "@override\nvoid initState() {\n  super.initState();\n  _loadData();\n}\n\nFuture<void> _loadData() async {\n  final user = context.read<AuthProvider>().currentUser;\n  if (user == null) return;\n  final chefs = <UserModel>[];\n  final map = <String, UserModel>{};\n  for (final id in user.followingChefIds) {\n    final chef = await context.read<AuthProvider>().getUserById(id);\n    if (chef != null) {\n      chefs.add(chef);\n      map[id] = chef;\n    }\n  }\n  if (mounted) {\n    setState(() { _followedChefs = chefs; _chefMap = map; });\n  }\n}"},
+        {"type": "num", "items": [
+          "عند دمج الأداة تبدأ دالة _loadData الاستدعاء التلقائي.",
+          "يتم الحصول على المستخدم الحالي عبر AuthProvider؛ إذا لم يكن مسجلاً (null) تتوقف الدالة فوراً ولا يُعرض أي محتوى.",
+          "لكل معرّف داخل user.followingChefIds يُستدعى getUserById لأخذ بيانات الطاهي.",
+          "تُضاف النتائج غير الفارغة إلى القائمة والخريطة بالتزامن.",
+          "تستخدم setState فقط إذا كانت الأداة لا تزال mounted لتفادي خطأ استعمال context بعد التفكيك."
+        ]},
+        {"type": "note", "title": "ملاحظة أداء:", "text": "الاستدعاءات تتم تسلسلياً حلقة for مع await داخل كل تكرار؛ لو اختير ذلك يمكن تنفيذها بالتوازي عبر Future.wait بناءً على احتياجات الأداء للقوائم الكبيرة."}
+      ]
+    },
+    {
+      "heading": "5) خاصية الوصفات المفلترة _filteredRecipes",
+      "items": [
+        {"type": "code", "text": "List<RecipeModel> get _filteredRecipes {\n  final followedIds = _followedChefs.map((c) => c.id).toSet();\n  final allRecipes = context.read<RecipeProvider>().recipes;\n  final followedRecipes = allRecipes.where((r) => followedIds.contains(r.chefId)).toList();\n  if (_selectedChefId == null) {\n    followedRecipes.sort((a, b) => b.createdAt.compareTo(a.createdAt));\n    return followedRecipes;\n  }\n  return followedRecipes.where((r) => r.chefId == _selectedChefId).toList()\n    ..sort((a, b) => b.createdAt.compareTo(a.createdAt));\n}"},
+        {"type": "p", "text": "خاصية محسوبة لا تخزن حالة: تحويل معرّفات المتابَعين إلى مجموعة لا تسمح بالتكرار، ثم انتقاء الوصفات من RecipeProvider التي يطابق chefId إحدى هذه المعرّفات."},
+        {"type": "num", "items": [
+          "إذا لم يوجد طاهٍ مختار (null): تُرجع كل وصفات المتابَعين مرتبة تنازلياً حسب تاريخ الإنشاء.",
+          "إذا اختير طاهٍ: تُصفَّى القائمة على معرّف هذا الطاهي فقط، ثم تُرتب أيضاً تنازلياً بالتاريخ.",
+          "استخدام الـ cascade ..sort يجعل الصنف ثم الترتيب في تعبير واحد أوضح وأكثر إيجازاً."
+        ]}
+      ]
+    },
+    {
+      "heading": "6) التحديث بالسحب _onRefresh ودالة الوقت النسبي _timeAgo",
+      "items": [
+        {"type": "code", "text": "Future<void> _onRefresh() async {\n  await _loadData();\n  await Future.delayed(const Duration(milliseconds: 600));\n  if (mounted) setState(() {});\n}\n\nString _timeAgo(DateTime date) {\n  final diff = DateTime.now().difference(date);\n  if (diff.inSeconds < 60) return 'الآن';\n  if (diff.inMinutes < 60) return 'منذ ${diff.inMinutes} دقيقة';\n  if (diff.inHours < 24) return 'منذ ${diff.inHours} ساعات';\n  if (diff.inDays < 7) return 'منذ ${diff.inDays} أيام';\n  if (diff.inDays < 30) return 'منذ ${(diff.inDays / 7).floor()} أسابيع';\n  return 'منذ ${(diff.inDays / 30).floor()} أشهر';\n}"},
+        {"type": "p", "text": "_onRefresh تعيد تحميل بيانات المتابَعين ثم تنتظر 600 مللي ثانية لإظهار مؤشر التحديث بشكل مقبول بصرياً، وتستدعي setState لإعادة البناء. _timeAgo تحوّل أي تاريخ إلى نص عربي نسبي (الآن، دقائق، ساعات، أيام، أسابيع، أشهر) بشرائح زمنية متدرجة."}
+      ]
+    },
+    {
+      "heading": "7) منطق الإعجاب _toggleLike ورسالة تسجيل الدخول",
+      "items": [
+        {"type": "code", "text": "void _toggleLike(RecipeModel recipe) {\n  final user = context.read<AuthProvider>().currentUser;\n  if (user == null) { _showLoginPrompt(); return; }\n  setState(() {\n    if (recipe.isLikedBy(user.id)) {\n      context.read<RecipeProvider>().unlikeRecipe(recipe.id, user.id);\n    } else {\n      context.read<RecipeProvider>().likeRecipe(recipe.id, user.id);\n    }\n  });\n}"},
+        {"type": "p", "text": "عند النقر على قلب الإعجاب: إن لم يكن المستخدم مسجلاً تُعرض رسالة SnackBar عائمة تحتوي زر دخول ينقل إلى شاشة تسجيل الدخول عبر AppRoutes.login. وإن كان مسجلاً، يتم التفريق بين إلغاء الإعجاب وإضافة الإعجاب عبر isLikedBy ثم استدعاء المزود المناسب داخل setState لتحديث العداد فوراً."},
+        {"type": "note", "title": "ملاحظة الأمان:", "text": "رسالة الدخول لا تُقفِل أي شيء على مستوى النظام؛ أي ضغطة توجيه تُكتفى بفتح شاشة تسجيل الدخول، وخروج آمن بدون قفله للواجهة أيضاً."}
+      ]
+    },
+    {
+      "heading": "8) بناء الواجهة build()",
+      "items": [
+        {"type": "code", "text": "return Directionality(\n  textDirection: TextDirection.rtl,\n  child: Scaffold(\n    backgroundColor: AppTheme.backgroundLight,\n    appBar: AppBar(\n      backgroundColor: const Color(0xFF4A3B2A),\n      foregroundColor: Colors.white,\n      centerTitle: true,\n      title: Text('وصفات الطهاة المتابَعين', ...),\n      elevation: 0,\n      surfaceTintColor: Colors.transparent,\n    ),\n    body: followedChefs.isEmpty\n      ? _buildEmptyState()\n      : Column(children: [\n          _buildChefFilterChips(followedChefs),\n          const SizedBox(height: 4),\n          Expanded(child: _buildRecipeFeed()),\n        ]),\n  ),\n);"},
+        {"type": "p", "text": "أعلى مستوى تُغلَّف الشاشة بـ Directionality قسراً على RTL لضمان تخطيط عربي صحيح بغض النظر عن إعدادات الجهاز. الشريط العلوي بلون بني داكن ثابت 0xFF4A3B2A مع عنوان أبيض. الجسم يعرض إما حالة فارغة (لا متابَعة بعد) أو عمودين: صف شرائح الفلتر ثم قائمة الوصفات الحية."}
+      ]
+    },
+    {
+      "heading": "9) شريط الفلتر _buildChefFilterChips و _buildChefChip",
+      "items": [
+        {"type": "p", "text": "شريط أفقي ListView عالي ثابت (64px) يعرض أولاً شارة الكل مع أيقونة شبكة، ثم شارة لكل طاهٍ يتابعه المستخدم مع الحرف الأول من اسمه داخل دائرة صغيرة."},
+        {"type": "num", "items": [
+          "اختيار شارة الكل يضبط _selectedChefId على null لعرض كل الوصفات.",
+          "الضغط على شارة طاهٍ يبدّل التحديد: إن كانت محددة تُلغى (للعودة للكل) وإلا تُعطى له.",
+          "AnimatedContainer بحركة 200 مللي ثانية يلون الشارة المختارة بدرجة برتقالية غامقة، وغير المختارة بخلفية برتقالية شفافة 8%.",
+          "الحرف الأول للاسم محمي بحالة الاسم الفارغ (fallback إلى ?) تفادياً لأخطاء الوصول إلى الأحرف."
+        ]}
+      ]
+    },
+    {
+      "heading": "10) قائمة الوصفات _buildRecipeFeed",
+      "items": [
+        {"type": "p", "text": "إذا كانت الوصفات المفلترة فارغة تُعرض حالة EmptyStatePresets.noChefRecipes(). وإلا فإن القائمة تلتف حول RefreshIndicator مع ListView.builder كفاءة لتوليد البطاقات عند الحاجة فقط."},
+        {"type": "p", "text": "كل بطاقة (من _buildRecipeCard) مدعومة بـ GestureDetector يضغط للانتقال إلى تفاصيل الوصفة عبر AppRoutes.recipeDetail مع تمرير معرف الوصفة كوسيط arguments. تركيبها: صورة بارتفاع 180 مع fallback لصور القطع، ثم النص العنوان بسطر واحد مع اقتصاص ثلاثي النقاط، ثم صف الطاهي، ثم معلومات الوصفة، ثم صف الإجراءات."}
+      ]
+    },
+    {
+      "heading": "11) مكونات البطاقة الداخلية",
+      "items": [
+        {"type": "table", "header": ["الدالة", "الوظيفة"],
+         "rows": [
+           ["_buildRecipeImage", "يعرض صورة الشبكة مع قص الزوايا العلوية، وإذا فشل التحميل أو غابت الصورة يعرض حوطة أنيق بخلفية متدرجة وأيقونة مطعم."],
+           ["_buildChefRow", "صورة رمزية دائرية بالحرف الأول أو صورة الطاهي، اسمه، وشارة تحقق زرقاء إذا كان verified."],
+           ["_buildRecipeMetaRow", "زمن الطبخ والأشخاص والنجوم وعدد التقييمات وزمن النشر النسبي."],
+           ["_buildMetaItem", "أيقونة خضراء زيتونية بجانب نص رمادي لعنصر معلومات واحد."],
+           ["_buildStars", "توليد 5 نجوم: كاملة أو نصف أو فارغة حسب averageRating."],
+           ["_buildActionRow", "صف إجراءات مفصول بخط علوي رفيع؛ يحتوي زر إعجاب قلبي متحرك مع العد، وزر مشاركة يعرض إشعار نسخ الرابط."]
+         ]},
+        {"type": "note", "title": "ملاحظة تجربة استخدام:", "text": "زر المشاركة الحالي يعرض فقط SnackBar يخبر المستخدم بأنه تم نسخ الرابط ولا يستدعي فعلياً أي آلية مشاركة/حافظة؛ يعد هذا سلوكاً تجريبياً يمكن تحسينه مستقبلاً باستخدام حزمة share_plus ومقبض Clipboard."}
+      ]
+    },
+    {
+      "heading": "12) الأزرار والاهتزاز",
+      "items": [
+        {"type": "p", "text": "يستدعي صف الإجراءات HapticFeedback.lightImpact() قبل كل تفاعل إعجاب أو مشاركة لإعطاء استجابة حسية دقيقة للمستخدم، وهي من حزمة flutter/services وليست من مكتبات خارجية."}
+      ]
+    }
+  ],
+  "conclusion": "تُعد شاشة FollowingFeedScreen حلقة الوصل بين علاقات المتابعة وسير الوصفات؛ فهي تقرأ المتابَعين من بيانات المستخدم، ثم تصفي وصفات RecipeProvider حسبهم، وتوفّر تجربة فلترة أفقية متحركة وقلب إعجاب فوري مع أمان تسجيل الدخول. قيمتها الأساسية في تعزيز التفاعل المجتمعي بين المستخدم والطهاة المفضلين لديه."
+}

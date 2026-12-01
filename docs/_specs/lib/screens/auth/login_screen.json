@@ -1,0 +1,266 @@
+{
+  "file_path": "lib/screens/auth/login_screen.dart",
+  "title": "شاشة تسجيل الدخول (LoginScreen)",
+  "lines": 452,
+  "summary": "شاشة تسجيل الدخول هي بوابة المصادقة الرئيسية لتطبيق \"دار المأكولات\" لمنصة مشاركة الوصفات المنزلية. توفّر واجهة تحتوي على نموذج مكوّن من حقل البريد الإلكتروني وحقل كلمة المرور، مع خيار \"تذكرني\"، وزر لإظهار/إخفاء كلمة المرور، وزر تسجيل الدخول مع حالة تحميل، ورابط لنسيان كلمة المرور ورابط لإنشاء حساب جديد، بالإضافة إلى تلميح لبيانات دخول المشرف. تستخدم الشاشة مكتبتي Provider للوصول إلى AuthProvider و Flutter Animation (AnimationController) لإظهار عناصر الواجهة بحركة دخول انسيابية، مع دعم كامل للغة العربية (RTL) والتصميم المتجاوب عبر أداة Responsive.",
+  "sections": [
+    {
+      "heading": "نظرة عامة ودور الملف",
+      "items": [
+        {
+          "type": "p",
+          "text": "يقع هذا الملف ضمن مجلد screens/auth ويُعرّف واجهة تسجيل الدخول. الفئة الرئيسية LoginScreen هي StatefulWidget، وحالته الداخلية _LoginScreenState تقوم ببناء النموذج، تنفيذ عمليات التحقق (validation)، استدعاء AuthProvider.login، معالجة النجاح بالانتقال إلى الصفحة الرئيسية ومعالجة الأخطاء عبر SnackBar."
+        },
+        {
+          "type": "p",
+          "text": "تعتمد الشاشة على عدة مكتبات خارجية: flutter/material للواجهة، provider للوصول إلى AuthProvider، وملفات التطبيق الداخلية config/routes.dart لتحديد المسارات، config/theme.dart لألوان وخط Cairo الموحّد، و utils/responsive.dart لتفعيل التصميم المتجاوب على الجوال والتابلت."
+        },
+        {
+          "type": "note",
+          "title": "ملاحظة هامة",
+          "text": "الشاشة تفرض اتجاه النص RTL عبر Directionality في الجذر، وتستخدم خط AppTheme.cairo لكل النصوص لضمان مظهر عربي متسق."
+        }
+      ]
+    },
+    {
+      "heading": "تصميم StatefulWidget ومتغيرات الحالة",
+      "items": [
+        {
+          "type": "p",
+          "text": "تُنشئ الفئة LoginScreen حالة مع SingleTickerProviderStateMixin لتوفير vsync لواحد AnimationController فقط. تُدار جميع المتغيرات التفاعلية داخل الحالة، ويخصّص لكل منها مسؤولية محددة كما يوضح الجدول:"
+        },
+        {
+          "type": "table",
+          "header": ["المتغير", "النوع", "الغرض"],
+          "rows": [
+            ["_formKey", "GlobalKey<FormState>", "مفتاح النموذج لتشغيل التحقق من كل الحقول عبر validate()"],
+            ["_emailController", "TextEditingController", "يحمل نص البريد الإلكتروني المدخل"],
+            ["_passwordController", "TextEditingController", "يحمل نص كلمة المرور"],
+            ["_obscurePassword", "bool", "يتحكم بإخفاء/إظهار كلمة المرور (القيمة الابتدائية true)"],
+            ["_rememberMe", "bool", "يمثل خيار تذكرني ويكون false افتراضياً"],
+            ["_isLoading", "bool", "يمنع الازدواج في الضغط ويعرض مؤشر التحميل أثناء طلب الدخول"],
+            ["_animController", "AnimationController", "مدة 800ms يقود حركة دخول العناصر"],
+            ["_fadeAnimation", "Animation<double>", "تحكم بشفافية العناصر أثناء الظهور (Curves.easeOut)"],
+            ["_slideAnimation", "Animation<Offset>", "انزلاق العناصر من الأسفل للأعلى (Offset(0, 0.15) إلى صفر) بمنحنى easeOutCubic"]
+          ]
+        },
+        {
+          "type": "code",
+          "text": "_fadeAnimation = CurvedAnimation(parent: _animController, curve: Curves.easeOut);\n_slideAnimation = Tween<Offset>(begin: const Offset(0, 0.15), end: Offset.zero)\n    .animate(CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic));\n_animController.forward();"
+        }
+      ]
+    },
+    {
+      "heading": "دورة حياة الحالة initState و dispose",
+      "items": [
+        {
+          "type": "p",
+          "text": "في initState يتم إنشاء AnimationController بمدة 800 ملي ثانية ثم بناء منحنيات الشفافية والانزلاق وتشغيلها بالطريقة الأمامية forward() لإظهار الشاشة بحركة دخول عند فتحها. وفي dispose يتم تحرير الموارد بشكل صحيح: التخلص من _emailController و _passwordController ثم _animController ثم استدعاء super.dispose() لمنع أي تسريب للذاكرة."
+        },
+        {
+          "type": "num",
+          "items": [
+            "تفعيل vsync: this عبر SingleTickerProviderStateMixin",
+            "تهيئة AnimationController بمدة 800ms",
+            "ربط منحنى easeOut بخاصية الشفافية",
+            "ربط منحنى easeOutCubic بحركة الانزلاق Offset(0, 0.15) نحو Offset.zero",
+            "تشغيل forward() لبدء الحركة"
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "قواعد التحقق من الحقول (Validation)",
+      "items": [
+        {
+          "type": "p",
+          "text": "يُحقق الملف قاعدتين للتحقق تُستدعيان من مكوّني TextFormField. كل دالة تستقبل القيمة وتعيد رسالة خطأ عربية عند المخالفة أو null عند النجاح."
+        },
+        {
+          "type": "h",
+          "text": "التحقق من البريد الإلكتروني _validateEmail"
+        },
+        {
+          "type": "bullet",
+          "text": "إذا كان الحقل فارغاً أو يحتوي مسافات فقط → رسالة \"الرجاء إدخال البريد الإلكتروني\""
+        },
+        {
+          "type": "bullet",
+          "text": "يتم مطابقة النص المُنظّف عبر trim مع النمط RegExp ^[\\w-\\.]+@([\\w-]+\\.)+[\\w-]{2,4}$ وهو خاص بصيغة البريد التقليدية"
+        },
+        {
+          "type": "bullet",
+          "text": "عند عدم تطابق النمط → رسالة \"الرجاء إدخال بريد إلكتروني صحيح\""
+        },
+        {
+          "type": "code",
+          "text": "final emailRegex = RegExp(r'^[\\w-\\.]+@([\\w-]+\\.)+[\\w-]{2,4}$');\nif (!emailRegex.hasMatch(value.trim())) return 'الرجاء إدخال بريد إلكتروني صحيح';"
+        },
+        {
+          "type": "h",
+          "text": "التحقق من كلمة المرور _validatePassword"
+        },
+        {
+          "type": "bullet",
+          "text": "إذا كان الحقل فارغاً (علماً بأن المسافات المباشرة تُعتبر غير فارغة هنا لأن الفحص لا يشمل trim لكلمة المرور) → رسالة \"الرجاء إدخال كلمة المرور\""
+        },
+        {
+          "type": "bullet",
+          "text": "إذا كان طول كلمة المرور أقل من 6 أحرف → رسالة \"كلمة المرور يجب أن تكون 6 أحرف على الأقل\""
+        },
+        {
+          "type": "note",
+          "title": "",
+          "text": "يتم التحقق synchronously عند الضغط على زر تسجيل الدخول من خلال _formKey.currentState!.validate()، وإذا فشل أي حقل يُظهر Flutter رسائل الخطأ تحت الحقل مباشرة ولا يُستدعى AuthProvider."
+        }
+      ]
+    },
+    {
+      "heading": "عملية تسجيل الدخول _login",
+      "items": [
+        {
+          "type": "num",
+          "items": [
+            "التأكد من اجتياز التحقق: if (!_formKey.currentState!.validate()) return;",
+            "تفعيل حالة التحميل: setState(() => _isLoading = true) مما يعطّل الزر ويعرض CircularProgressIndicator",
+            "استدعاء context.read<AuthProvider>().login(email.trim(), password) حيث email يُنظّف بـ trim وكلمة المرور تُرسل كما هي",
+            "يدير AuthProvider عملية الاتصال مع SupabaseService.login ويحدّث currentUser ويسجّل حدث login في سجل النشاط ActivityLogModel"
+          ]
+        },
+        {
+          "type": "h",
+          "text": "معالجة النجاح والانتقال"
+        },
+        {
+          "type": "p",
+          "text": "عند نجاح استدعاء login بدون إلقاء استثناء يتم التحقق من mounted أولاً ثم الانتقال للصفحة الرئيسية عبر AppRoutes.navigateToHome(context) الذي يستخدم Navigator.pushNamedAndRemoveUntil مع إزالة كل المسارات السابقة من المكدس (route) => false لضمان عدم الرجوع إلى شاشة الدخول بزر الرجوع."
+        },
+        {
+          "type": "h",
+          "text": "معالجة الأخطاء"
+        },
+        {
+          "type": "p",
+          "text": "أي استثناء يُلقى من AuthProvider (مثل بيانات غير صحيحة من Supabase) يُلتقط في catch (e) ويتم عرض SnackBar عائم بخلفية AppTheme.error (البرتقالي المحمر) ونص الخطأ بعد إزالة البادئة Exception: عبر replaceFirst. النص يُوسّط textAlign.center ويعرض بخط Cairo بحجم 14 بلون أبيض، مع حواف دائرية 12 وهامش أفقي 20."
+        },
+        {
+          "type": "code",
+          "text": "AppRoutes.navigateToHome(context);\n// وفي الصيد:\ne.toString().replaceFirst('Exception: ', '')"
+        },
+        {
+          "type": "p",
+          "text": "في النهاية block يتم إيقاف حالة التحميل بأمان: if (mounted) setState(() => _isLoading = false); وذلك حتى في حالات النجاح أو الفشل."
+        }
+      ]
+    },
+    {
+      "heading": "البنية المرئية للواجهة build",
+      "items": [
+        {
+          "type": "p",
+          "text": "تُبنى الواجهة داخل Directionality بنص اتجاه RTL يغلف Scaffold جسمه Container بارتفاع كامل الشاشة بخلفية متدرجة AppTheme.backgroundGradient. ثم SafeArea يطوق SingleChildScrollView بخصائص BouncingScrollPhysics، ويليه ConstrainedBox بحد أدنى للارتفاع يساوي ارتفاع الشاشة ناقص الحافة العلوية، ثم FadeTransition و SlideTransition لتفعيل حركتي الشفافية والانزلاق، وأخيراً Padding أفقي متجاوب عبر Responsive.padding (28 للجوال، 40 للتابلت)."
+        },
+        {
+          "type": "num",
+          "items": [
+            "SizedBox بارتفاع 6% لبدء الصفحة",
+            "_buildHeader(): الشعار والنص الترحيبي",
+            "SizedBox بارتفاع 4% كمسافة فاصلة",
+            "_buildFormCard(): بطاقة النموذج",
+            "SizedBox بارتفاع 3%",
+            "_buildAdminHint(): التنبيه الخاص بحساب المشرف",
+            "SizedBox بارتفاع 3% مُنهِياً"
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "تكوين حقول النموذج",
+      "items": [
+        {
+          "type": "p",
+          "text": "الدالة _buildTextField مولّدة للحقول البسيطة: TextFormField مرتبط بـ controller، نوع لوحة المفاتيح keyboardType اختياري، دالة validator، واتجاه النص LTR مع محاذاة لليسار لأن الحقول ذات طابع لاتيني (البريد). النمط AppTheme.cairo بحجم 15 ولون textPrimaryLight، مع أيقونة بادئة باللون oliveGreen. حقل كلمة المرور مبني في دالة خاصة _buildPasswordField تجعله obscureText بإظهار أيقونة قفل بادئة وزر IconButton لاحقة يبدّل _obscurePassword بين أيقونتي visibility_off_outlined و visibility_outlined."
+        },
+        {
+          "type": "code",
+          "text": "suffixIcon: IconButton(\n  icon: Icon(_obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),\n  onPressed: () => setState(() => _obscurePassword = !_obscurePassword),\n)"
+        }
+      ]
+    },
+    {
+      "heading": "خيار تذكرني",
+      "items": [
+        {
+          "type": "p",
+          "text": "يقدّم CheckboxListTile خيار \"تذكرني\" مع ضبط checkboxTheme من AppTheme.lightTheme لضمان تناسق المظهر. خيار controlAffinity.leading يجعل مربع الاختيار في البداية، و contentPadding صفر. النص بحجم 14 ولون textSecondaryLight. ملاحظة: المتغير _rememberMe يُخزن في الحالة لكنه لا يُمرَّر حالياً لأي خدمة تذكّر فعلية على مستوى الجلسة داخل هذا الملف."
+        }
+      ]
+    },
+    {
+      "heading": "زر تسجيل الدخول وحالة التحميل",
+      "items": [
+        {
+          "type": "p",
+          "text": "زر تسجيل الدخول بارتفاع متجاوب (48 للشاشات الأضيق من 400 و 54 لماعدها) داخل Container بخلفية متدرجة AppTheme.orangeGradient وظل AppTheme.buttonShadow. عند تحميل _isLoading يكون onPressed مساوياً null (تعطيل الزر) مع disabledBackgroundColor شفاف، ويظهر بدل النص مؤشر CircularProgressIndicator أبيض بحجم 24 وسمك 2.5. النص \"تسجيل الدخول\" بخط Cairo عريض بحجم 17–18 حسب قياس الشاشة."
+        }
+      ]
+    },
+    {
+      "heading": "روابط التنقل بين الشاشات",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الرابط", "المسار", "سلوك التنقل"],
+          "rows": [
+            ["نسيت كلمة المرور؟", "AppRoutes.forgotPassword", "Navigator.pushNamed إلى شاشة /forgot-password"],
+            ["إنشاء حساب", "AppRoutes.register", "Navigator.pushReplacementNamed إلى /register لاستبدال الشاشة الحالية"],
+            ["الانتقال بعد النجاح", "AppRoutes.home", "pushNamedAndRemoveUntil لمسح كل المكدس والذهاب إلى /home"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "رابط استعادة كلمة المرور هو TextButton بلون oliveGreen، أما رابط إنشاء الحساب فهو نص داخل GestureDetector بلون primaryOrange وعريض، ويوضح كلاهما بالنص \"ليس لديك حساب؟\"."
+        }
+      ]
+    },
+    {
+      "heading": "تلميح حساب المشرف",
+      "items": [
+        {
+          "type": "p",
+          "text": "البطاقة _buildAdminHint عبارة عن Container بخلفية برتقالية شفافة 5% وحدود برتقالية 20%، تعرض أيقونة info_outline ورسالة توضيحية: \"للدخول كمشرف: admin@daralmakulat.com\" لتوجيه المستخدمين الراغبين في دخول لوحة الإدارة. تستند الدلالات أن حساب المشرف يُسجّل دخوله عبر البريد المذكور ثم يكشف الدور admin منه."
+        }
+      ]
+    },
+    {
+      "heading": "الحالات الحدّية",
+      "items": [
+        {
+          "type": "bullet",
+          "text": "حقول فارغة: تُمنع عملية الدخول برسائل عربية تُعرض تحت كل حقل قبل أي طلب للخادم."
+        },
+        {
+          "type": "bullet",
+          "text": "بريد غير صالح: استثناء RegExp يوقفه في مكانه برسالة \"الرجاء إدخال بريد إلكتروني صحيح\"."
+        },
+        {
+          "type": "bullet",
+          "text": "كلمة مرور قصيرة (أقل من 6): تُرفض محلياً قبل الانتقال إلى AuthProvider."
+        },
+        {
+          "type": "bullet",
+          "text": "بيانات خاطئة من الخادم: يلتقطها catch ويعرض SnackBar بنص الخطأ المُستخرج من الاستثناء."
+        },
+        {
+          "type": "bullet",
+          "text": "الضغط المتكرر أثناء التحميل: يمنعه تعطيل onPressed عندما يكون _isLoading صحيحاً."
+        },
+        {
+          "type": "bullet",
+          "text": "انفصال الواجهة بعد await: حماية بفحص mounted قبل أي استخدام لـ ScaffoldMessenger أو Navigator."
+        }
+      ]
+    }
+  ],
+  "conclusion": "تُعد LoginScreen نقطة الدخول الرسمية للمستخدمين والمشرفين في التطبيق. تجمع بين UX متقن (حركة دخول، تصميم متجاوب، رسائل عربية، تلميح للمشرف) وعملية مصادقة آمنة تُدار عبر AuthProvider و SupabaseService، مع انتقال حاسم إلى الشاشة الرئيسية ومسح مكدس التنقل لمنع الرجوع إلى صفحة الدخول، ومعالجة شاملة للأخطاء عبر SnackBars واضحة النص."
+}

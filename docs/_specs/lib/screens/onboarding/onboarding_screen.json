@@ -1,0 +1,93 @@
+{
+  "file_path": "lib/screens/onboarding/onboarding_screen.dart",
+  "title": "شاشة التوجيه (Onboarding) — عرض مميزات التطبيق وتمهيد بدء الاستخدام",
+  "lines": 235,
+  "summary": "شاشة توجيه من ثلاث صفحات متحركة (PageView) تُعرّف المستخدم بمزايا تطبيق «دار المأكولات» لمنصة مشاركة الوصفات المنزلية. تتيح الشاشة التنقل بين الصفحات عبر أزرار «التالي»/«ابدأ الآن» وزر «تخطي»، وعند الوصول للصفحة الأخيرة أو الضغط على تخطي يتم الانتقال إلى شاشة الواجهة الرئيسية (AppRoutes.home). الشاشة لا تعتمد على أي خدمة خلفية أو مصادقة، بل هي مكوّن واجهة خالص (Static Content) يُعرض مرة واحدة قبل الدخول للتطبيق.",
+  "sections": [
+    {
+      "heading": "نظرة عامة ودور الشاشة",
+      "items": [
+        {"type": "p", "text": "هذه الشاشة هي صفحة المقدمة/الإرشادات التي تظهر للمستخدم قبل الدخول إلى الواجهة الرئيسية. تهدف إلى تعريف المستخدم بأهم ثلاث مزايا للتطبيق: اكتشاف الوصفات، متابعة الطهاة المفضلين، والمشاركة والتفاعل المجتمعي."},
+        {"type": "p", "text": "الشاشة لا تقوم بأي عمليات تحقق من الجلسة أو فحص أول مرة؛ فالقرار بالانتقال إلى الشاشة الرئيسية يتم بطريقة مباشرة عبر Navigator.pushReplacementNamed إلى AppRoutes.home، سواء بضغط «تخطي» أو بالوصول إلى آخر صفحة عبر زر «ابدأ الآن»."},
+        {"type": "note", "title": "لماذا StatefulWidget؟", "text": "بما أن الشاشة تحتاج تتبع رقم الصفحة الحالية (الحالة المتغيرة _currentPage) والتحكم في صفحة الـ PageView عبر PageController، فهي صُممت كـ StatefulWidget لإعادة البناء عند تغيّر الصفحة وتحديث مؤشر النقاط ونص الزر."}
+      ]
+    },
+    {
+      "heading": "الاستيرادات والاعتماديات",
+      "items": [
+        {"type": "code", "text": "import 'package:flutter/material.dart';\nimport '../../config/routes.dart';\nimport '../../config/theme.dart';"},
+        {"type": "bullet", "text": "flutter/material.dart: يوفر جميع الودجت الأساسية (Scaffold, PageView, ElevatedButton...) مع ألوان وأيقونات Material."},
+        {"type": "bullet", "text": "../../config/routes.dart: يوفر الثوابت المسماة AppRoutes المطلوبة للتنقل، ومنها AppRoutes.home المستخدم عند إنهاء التوجيه."},
+        {"type": "bullet", "text": "../../config/theme.dart: يوفر مساعدات الخط AppTheme.cairo وألوان الهوية مثل AppTheme.primaryGreen و AppTheme.textPrimaryLight."}
+      ]
+    },
+    {
+      "heading": "تصميم الودجيت وحالة الشاشة",
+      "items": [
+        {"type": "p", "text": "الواجهة تعرّف OnboardingScreen كـ StatefulWidget بسيط بدون مدخلات (constructor const فقط بدالة super.key)، والحالة المطابقة هي _OnboardingScreenState."},
+        {"type": "code", "text": "class OnboardingScreen extends StatefulWidget {\n  const OnboardingScreen({super.key});\n  @override\n  State<OnboardingScreen> createState() => _OnboardingScreenState();\n}"},
+        {"type": "bullet", "text": "final PageController _pageController: المتحكم في حركة صفحات الـ PageView (انزلاق أفقياً)."},
+        {"type": "bullet", "text": "int _currentPage = 0: رقم الصفحة المعروضة حالياً، يبدأ من الصفر ويُحدَّث عبر onPageChanged ليعيد بناء المؤشر والزر."},
+        {"type": "bullet", "text": "final List<_OnboardingPage> _pages: قائمة ثابتة (const) من ثلاث صفحات، كل عنصر يحمل أيقونة وعنواناً ووصفاً مختصراً."}
+      ]
+    },
+    {
+      "heading": "بيانات الصفحات الثلاث",
+      "items": [
+        {"type": "table", "header": ["الصفحة", "الأيقونة", "العنوان", "الوصف"], "rows": [
+          ["1", "Icons.restaurant_menu", "اكتشف وصفات جديدة", "آلاف الوصفات الشهية من أفضل الطهاة العرب، جاهزة لتُحضَّر في منزلك"],
+          ["2", "Icons.people_outline", "تابع طهاتك المفضلين", "تابع الطهاة واكتشف أسرارهم واحصل على أحدث الوصفات مباشرة"],
+          ["3", "Icons.chat_bubble_outline", "شارك وتفاعل", "شارك وصفاتك مع المجتمع وتفاعل مع الطهاة والمستخدمين الآخرين"]
+        ]},
+        {"type": "p", "text": "الفئة _OnboardingPage (في نهاية الملف) هي نموذج بيانات مبسّط يضم ثلاثة حقول إلزامية: icon من نوع IconData، و title و description من نوع String، وتُبنى بأسلوب const."}
+      ]
+    },
+    {
+      "heading": "دورة الحياة: initState و dispose",
+      "items": [
+        {"type": "p", "text": "لا يوجد كود في initState؛ فالقيم الأولية تُضبط عند تعريف الحقول مباشرة (الصفحة 0 ومركّب الصفحات الجديد)."},
+        {"type": "code", "text": "@override\nvoid dispose() {\n  _pageController.dispose();\n  super.dispose();\n}"},
+        {"type": "p", "text": "في dispose يتم تحرير PageController لتحسين إدارة الذاكرة ومنع تسريبات الموارد عند إزالة الشاشة من شجرة الودجت."}
+      ]
+    },
+    {
+      "heading": "دالة build() وشجرة الودجت الكاملة",
+      "items": [
+        {"type": "code", "text": "final size = MediaQuery.of(context).size;\nreturn Directionality(\n  textDirection: TextDirection.rtl,\n  child: Scaffold( body: Container( ... ) )\n);"},
+        {"type": "p", "text": "تبدأ الدالة بحفظ أبعاد الشاشة في المتغير size (تُستخدم لحجم الدائرة والأيقونة والإطار). ثم تُغلَّف الشاشة كلها في Directionality بمحاذاة RTL لضمان توجيه النصوص والأسهم بشكل سليم بغضّ النظر عن إعدادات الجهاز."},
+        {"type": "bullet", "text": "Scaffold: هيكل الشاشة؛ يستخدم خاصية body فقط بدون AppBar."},
+        {"type": "bullet", "text": "Container بخلفية متدرجة LinearGradient من الأعلى للأسفل بثلاث نقاط توقف: لون أخضر فاتح #E8F5E9 ثم أبيض ثم أصفر كريمي #FFF8E1 (تدريج بألوان الهوية المبهجة)."},
+        {"type": "bullet", "text": "SafeArea: يمنع تداخل المحتوى مع منطقة النوتش وأسفل الشاشة على الأجهزة الحديثة."},
+        {"type": "bullet", "text": "عمود Column يحتوي: زر التخطي في الأعلى، ثم Expanded لصفحات الـ PageView، ثم مؤشر النقاط، ثم زر التالي، مع فواصل ارتفاع ثابتة (32 و 40)."}
+      ]
+    },
+    {
+      "heading": "التفاعلات ومنطق التنقل",
+      "items": [
+        {"type": "p", "text": "زر «تخطي» في الأعلى (مُحاذى لمكان البداية في RTL عبر Align topLeft) ينقل مباشرة إلى الشاشة الرئيسية عبر استدعاء _navigateToHome."},
+        {"type": "code", "text": "void _onNext() {\n  if (_currentPage < _pages.length - 1) {\n    _pageController.nextPage(\n      duration: const Duration(milliseconds: 400),\n      curve: Curves.easeInOut,\n    );\n  } else {\n    _navigateToHome();\n  }\n}"},
+        {"type": "p", "text": "زر «التالي» يستدعي _onNext: إذا لم يصل المستخدم لآخر صفحة يتم تحريك الـ PageView إلى الصفحة التالية بأنيميشن 400 مللي ثانية بمنحنى easeInOut (سيُحدّث onPageChanged قيمة _currentPage تلقائياً). أما في الصفحة الأخيرة فيتحول النص إلى «ابدأ الآن» مع أيقونة صح (Icons.check)، والضغط عليه ينقل للرئيسية."},
+        {"type": "code", "text": "void _navigateToHome() {\n  Navigator.pushReplacementNamed(context, AppRoutes.home);\n}"},
+        {"type": "note", "title": "لماذا pushReplacementNamed", "text": "يُستخدم الاستبدال بدلاً من الدفع حتى لا تبقى شاشة التوجيه في رصة التنقل، فلا يستطيع المستخدم العودة إليها بزر الرجوع بعد الدخول للتطبيق."}
+      ]
+    },
+    {
+      "heading": "الدوال المساعدة في بناء المحتوى",
+      "items": [
+        {"type": "p", "text": "_buildPage(page, size): تنسّق محتوى كل صفحة في عمود موسّط أفقياً وعمودياً: دائرة بخلفية خضراء شفافة (primaryGreen بشفافية 0.1) قطرها 40% من عرض الشاشة تحمل الأيقونة بحجم 20% من العرض، ثم العنوان بنص 24 وعريض، ثم الوصف بنص 16 وبارتفاع سطر 1.5."},
+        {"type": "p", "text": "_buildIndicator(): صف من النقاط بعدد الصفحات؛ الصفحة النشطة تُعرض كحبة ممطوطة بعرض 28 ولون أخضر، وغير النشطة بعرض 8 ورمادي، مع حركة AnimatedContainer لمدة 300 مللي ثانية بين الحالتين."},
+        {"type": "p", "text": "_buildNextButton(): زر ElevatedButton بعرض كامل وارتفاع 52، بخلفية خضراء وإسقاط لوني أخضر، وزوايا مستديرة 14، مع صف يضم النص والأيقونة (سهم للأمام في الصفحات غير الأخيرة، وعلامة صح حال كونها الأخيرة)."}
+      ]
+    },
+    {
+      "heading": "الحالات الطرفية والملاحظات",
+      "items": [
+        {"type": "bullet", "text": "لا يوجد تحقق من الجلسة هنا؛ يفترض الكود أن شاشة التوجيه تُعرض دائماً قبل الرئيسية. أي منطق «تسجيل دخول مقابل رئيسية» يجب أن يُدار في شاشة أعلى في الرصة."},
+        {"type": "bullet", "text": "عند التمرير اليدوي (السحب) يتحدّث مؤشر النقاط والزر تلقائياً عبر onPageChanged بغضّ النظر عن طريقة التنقل."},
+        {"type": "bullet", "text": "زر التخطي يعمل من أي صفحة بما فيها الأخيرة، مما يجعل المسارين متكافئين في النتيجة النهائية."},
+        {"type": "bullet", "text": "لا يحتوي الملف على خدمات إحصاء أو تتبع، فهو مكوّن عرضي بحت قابل لإعادة الاستخدام."}
+      ]
+    }
+  ],
+  "conclusion": "شاشة OnboardingScreen هي مرحلة تمهيدية بصرية مبسّطة تعتمد على ثلاث صفحات أنيقة من تصميم الهوية الخضراء، وتنتهي دائماً بالانتقال إلى الواجهة الرئيسية عبر استبدال المسار. الكود نظيف ومقروء، يستخدم PageController مع أنيميشن سلس، ومؤشر نقاط متجاوب، ويُعتبر مثالاً جيداً على شاشة عرض إرشادية بدون أي ارتباط بخوادم أو حالات مصادقة."
+}

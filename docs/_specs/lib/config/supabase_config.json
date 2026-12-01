@@ -1,0 +1,40 @@
+{
+  "file_path": "lib/config/supabase_config.dart",
+  "title": "إعدادات Supabase — تهيئة عميل قاعدة البيانات",
+  "lines": 10,
+  "summary": "ملف صغير يعرّف الصنف SupabaseConfig الذي يملك دالة ثابتة واحدة initialize تُنشئ اتصال التطبيق بخدمة Supabase عبر تمرير رابط المشروع (url) والمفتاح العام للاستخدام (publishableKey)، ويُستدعى مرة واحدة عند إقلاع التطبيق في main.dart قبل runApp.",
+  "sections": [
+    {
+      "heading": "البنية والاستيراد",
+      "items": [
+        {"type": "p", "text": "يستورد الملف حزمة supabase_flutter/supabase_flutter التي توفر كائن Supabase الجاهز لإدارة الاتصال، والصنف الناتج SupabaseConfig هو حاوية تجميعية لأدوات الإعداد."}
+      ]
+    },
+    {
+      "heading": "دالة التهيئة initialize",
+      "items": [
+        {"type": "code", "text": "class SupabaseConfig {\n  static Future<void> initialize() async {\n    await Supabase.initialize(\n      url: 'https://mvkvsmjamzuyddriodew.supabase.co',\n      publishableKey: 'eyJhbGciOi...' ,\n    );\n  }\n}"},
+        {"type": "num", "items": [
+          "الرابط url: https://mvkvsmjamzuyddriodew.supabase.co وهو معرّف مشروع التطبيق الفعلي على سحابة Supabase.",
+          "publishableKey: مفتاح anon (بدور anon) بصيغة JWT يحمل معرف المشروع ودور anon وتاريخ انتهاء، ويُستخدم للمصادقة والتخويل على مستوى العميل.",
+          "await ينتظر اكتمال بناء العميل قبل متابعة الإقلاع، لضمان جاهزية عمليات SupabaseService التي تبدأ فورًا من مزوّدات التطبيق."
+        ]}
+      ]
+    },
+    {
+      "heading": "تأثير التهيئة على التطبيق",
+      "items": [
+        {"type": "p", "text": "تُستدعى هذه الدالة في main.dart (الأسطر 16) عبر await SupabaseConfig.initialize() مباشرة بعد WidgetsFlutterBinding وسبق runApp، وبعدها يمكن الوصول للعميل عبر SupabaseService.client الذي يستخدمه كل المزوّدات والخدمات (auth، recipes، chat، admin...)."}
+      ]
+    },
+    {
+      "heading": "ملاحظات أمنية هامة",
+      "items": [
+        {"type": "note", "title": "ملاحظة أمان حرجة", "text": "المفتاح publicableKey مكتوب نصًا مفتوحًا (Hardcoded) في شيفرة المصدر. ورغم أن مفتاح anon مصمم ليكون عامًا على العميل في Supabase، إلا أن قرار الأمان الفعلي يجب أن يكون في سياسات الصفوف RLS (Row Level Security) على جداول القاعدة، لأن أي شخص يملك المفتاح يمكنه الوصول بما تسمح به السياسات."},
+        {"type": "note", "title": "ملاحظة استبدال", "text": "الأفضل نقل هذه القيم إلى متغيرات بيئة عبر --dart-define (مثل String.fromEnvironment) أو ملف إعدادات منفصل غير مُضمَّن في التحكم بالمصادر، لتسهيل تبديل بيئات التطوير والإنتاج دون إعادة تجميع الشيفرة."},
+        {"type": "note", "title": "ملاحظة الصلاحية", "text": "يُستخدم مفتاح واحد فقط (anon) لوصف دور المستخدمين العاديين؛ لا يوجد تداول لمفتاح service_role داخل التطبيق وهو الأصح أمنيًا."}
+      ]
+    }
+  ],
+  "conclusion": "SupabaseConfig ملف إعداد بسيط ولكنه عصبي: تهيئة العميل الصحيحة عبر الرابط والمفتاح العام في await قبل الإقلاع هي ما تتيح لسلسلة الخدمات والمزوّدات كلها العمل، مع تنبيه أمني واضح إلى أهمية إخفاء الإعدادات في متغيرات بيئة والاعتماد على سياسات RLS لحماية البيانات بدل الاعتماد على إخفاء المفتاح."
+}

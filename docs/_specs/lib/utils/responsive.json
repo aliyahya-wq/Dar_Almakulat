@@ -1,0 +1,80 @@
+{
+  "file_path": "lib/utils/responsive.dart",
+  "title": "أدوات الاستجابة Responsive — دوال مساعدة لتكييف الواجهة حسب حجم الشاشة",
+  "lines": 81,
+  "summary": "يُعرّف هذا الملف صنف الأدوات Responsive وهو تجميع دوال ثابتة (static) تعتمد على MediaQuery لتحديد نوع الجهاز (جوال/لوحي/سطح مكتب) وقياس المقاسات: عرض وارتفاع الشاشة، أحجام الخطوط، الهوامش، أعمدة الشبكات، نسبة أبعاد البطاقات، الحد الأقصى لعرض المحتوى، وأحجام الأيقونات والصور، بحيث تستخدمها الشاشات والمكوّنات لجعل الواجهة متجاوبة على كل المقاسات.",
+  "sections": [
+    {
+      "heading": "مقدمة ودور الصنف",
+      "items": [
+        {"type": "p", "text": "الصنف Responsive لا يُنشأ منه كائنات (لا constructor عام)، وهو مجرد أدوات استاتيكية تستهلكها الشاشات ومكوّنات الواجهة لتكييف التصميم. الاعتماد الأساسي هو MediaQuery.of(context).size.width مع عتبات (breakpoints): أقل من 600 = جوال، 600 إلى 1024 = لوحي، 1024 فأكثر = سطح مكتب."}
+      ]
+    },
+    {
+      "heading": "تحديد أنواع الجهاز",
+      "items": [
+        {"type": "table", "header": ["الدالة", "النوع", "المنطق"], "rows": [
+          ["isMobile(context)", "bool", "عرض الشاشة < 600 بيكسل."],
+          ["isTablet(context)", "bool", "العرض بين 600 و1023 (شامل 600)."],
+          ["isDesktop(context)", "bool", "العرض >= 1024."]
+        ]},
+        {"type": "code", "text": "static bool isMobile(BuildContext context) =>\n    MediaQuery.of(context).size.width < 600;"}
+      ]
+    },
+    {
+      "heading": "أبعاد الشاشة الأساسية",
+      "items": [
+        {"type": "p", "text": "screenWidth(context) وscreenHeight(context) تعيدان عرض الشاشة وارتفاعها على الترتيب، وهما الأساس لكل بقية الدوال التي تقرأ قيمة العرض w للتحقق من نقاط التوقف."}
+      ]
+    },
+    {
+      "heading": "أحجام الخطوط المتفاعلة fontSize",
+      "items": [
+        {"type": "code", "text": "static double fontSize(BuildContext context, {required double mobile, double? tablet, double? desktop}) {\n  final w = screenWidth(context);\n  if (w >= 1024) return desktop ?? tablet ?? mobile * 1.2;\n  if (w >= 600) return tablet ?? mobile * 1.1;\n  return mobile;\n}"},
+        {"type": "p", "text": "تأخذ قيمة أساسية للجوال mobile ومعايير اختيارية للوحي desktop/tablet، وعند عدم تمريرها تُدوّر تلقائيًا: سطح المكتب أكبر بنسبة 1.2 واللوحي أكبر بنسبة 1.1، فيبقى حجم الخط متدرجًا مع حجم الشاشة."}
+      ]
+    },
+    {
+      "heading": "الهوامش والحشوات padding",
+      "items": [
+        {"type": "num", "items": [
+          "padding(context, {mobile=16, tablet?, desktop?}): تُعيد حشوة أفقية أساسية 16 للجوال، والصيغة 1.25 عند اللوحي و1.5 عند سطح المكتب إذا لم تُعطَ قيم صريحة.",
+          "horizontalPadding(context): اختصار يعيد padding بهوية افتراضية, أي الحشوة الأفقية.",
+          "verticalPadding(context): تُعيد padding * 0.75 أي حشوة رأسية أصغر من الأفقية لتوازن بصري."
+        ]}
+      ]
+    },
+    {
+      "heading": "شبكات البطاقات gridCrossAxisCount",
+      "items": [
+        {"type": "code", "text": "static int gridCrossAxisCount(BuildContext context, {int mobile = 2, int? tablet, int? desktop}) {\n  final w = screenWidth(context);\n  if (w >= 1200) return desktop ?? 4;\n  if (w >= 1024) return desktop ?? 3;\n  if (w >= 600) return tablet ?? 3;\n  return mobile;\n}"},
+        {"type": "p", "text": "تُحدد عدد أعمدة GridView: عمودان افتراضيًا للجوال، 3 للوحي، و4 لشاشات فائقة العرض (1200+) مع إمكانية تخصيص صريح لكل فئة من قبل المتصل."},
+        {"type": "p", "text": "gridChildAspectRatio(context, {mobile=0.75, tablet?, desktop?}) تُرجع نسبة العرض/الارتفاع لبطاقات الشبكة: 0.75 افتراضيًا للجوال، 0.8 للوحي و0.85 لسطح المكتب (صيغ تلقائية عند عدم التخصيص) للحفاظ على شكل موحّد للبطاقات عبر المقاسات."}
+      ]
+    },
+    {
+      "heading": "تقييد عرض المحتوى",
+      "items": [
+        {"type": "p", "text": "maxContentWidth(context): تُرجع 900 بيكسل لسطح المكتب، و600 للوحي، وعرض الشاشة نفسه للجوال، وهو القيمة القصوى لمنع تمدد المحتوى على الشاشات الكبيرة."},
+        {"type": "code", "text": "static Widget constrainWidth(BuildContext context, {required Widget child}) {\n  return Center(\n    child: ConstrainedBox(\n      constraints: BoxConstraints(maxWidth: maxContentWidth(context)),\n      child: child,\n    ),\n  );\n}"},
+        {"type": "p", "text": "constrainWidth تغلّف أي child داخل Center + ConstrainedBox بسقف عرض محسوب، فيتمركز المحتوى أفقياً ويبقى مقروءًا على الشاشات العريضة، وهي أداة شائعة الاستخدام في غلاف الصفحات."}
+      ]
+    },
+    {
+      "heading": "الأيقونات والصور الرمزية",
+      "items": [
+        {"type": "p", "text": "iconSize(context, {mobile=24, tablet?}): حجم أيقونة 24 على الجوال و24*1.3=31 تقريبًا على اللوحي (تلقائي) مع خيار تخصيص tablet صريح."},
+        {"type": "p", "text": "avatarRadius(context, {mobile=30, tablet?}): نصف قطر الصور الرمزية 30 للجوال و30*1.3=39 تقريبًا على اللوحي تلقائيًا، أو قيمة مخصصة إذا مُرّرت."}
+      ]
+    },
+    {
+      "heading": "ملاحظات على الاستخدام",
+      "items": [
+        {"type": "note", "title": "ملاحظة", "text": "جميع الدوال تحتاج BuildContext لأنها تقرأ MediaQuery؛ تُستدعى داخل build أو عبر proxy من متغيرات stateful للوصول إلى الأبعاد."},
+        {"type": "note", "title": "ملاحظة تخصيص", "text": "النمط العام في الصنف: قيمة جوال إلزامية (سمة required أو قيمة default)، وقيم لوحي/سطح مكتب اختيارية مع صيغة تلقائية مضاعِفة، ما يقلل التكرار في كل موضع يُستدعى فيه."},
+        {"type": "note", "title": "ملاحظة قيود", "text": "التصنيف بالأبعاد العرضية فقط (لا يأخذ الارتفاع بالحسبان) وهو معيار شائع عملي، لكنه قد يكون غير دقيق للحالات مثل الأجهزة المطوية أو التناوب الأفقي الطويل."}
+      ]
+    }
+  ],
+  "conclusion": "يوفّر صنف Responsive مجموعة أدوات ثابتة متجانسة لتكييف التجربة البصرية عبر ثلاثة مستويات (جوال/لوحي/سطح مكتب) عبر قراءة عرض الشاشة: تحديد نوع الجهاز، أحجام الخطوط، الهوامش، أعمدة الشبكات ونسبها، السقف الأقصى لعرض المحتوى، وأحجام الأيقونات والصور الرمزية، مع صيغ تلقائية تقلل الحاجة لتخصيص كل قيمة بشكل صريح، وهو أساس البنية المتجاوبة في شاشات التطبيق."
+}

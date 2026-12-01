@@ -1,0 +1,70 @@
+{
+  "file_path": "lib/models/category.dart",
+  "title": "نموذج الفئة (CategoryModel) في منصة مشاركة الوصفات المنزلية",
+  "lines": 104,
+  "summary": "يعرّف هذا الملف النموذج CategoryModel الذي يُمثّل فئة/تصنيف الوصفات في المنصة، مثل الحلويات أو المقبلات أو الأطباق الرئيسية. يحمل اسم الفئة، ووصفًا وأيقونة وصورة اختيارية، وحالة التفعيل (isActive)، وعدّادًا لعدد الوصفات ضمن الفئة (recipesCount)، وتوقيت الإنشاء، والحذف المنطقي. يوفّر toMap/fromMap و copyWith و empty والمقارنة بالمعرّف. يُستخدم في recipe_provider.dart لتخزين الفئات وعرضها مع الوصفات، وفي أدوات الإدارة لإدارة الفئات.",
+  "sections": [
+    {
+      "heading": "مقدمة عن النموذج ودوره",
+      "items": [
+        {"type": "p", "text": "CategoryModel يصف فئات الوصفات التي تنظّم المحتوى في المنصة. يساعد في تصنيف الوصفات وعرضها حسب النوع، ويحمل عدّادًا للتعبير عن عدد الوصفات لكل فئة. يطابق جدول categories في Supabase."}
+      ]
+    },
+    {
+      "heading": "حقول النموذج",
+      "items": [
+        {"type": "table", "header": ["الاسم", "النوع", "الوصف"], "rows": [
+          ["id", "String (final)", "المعرّف الفريد للفئة."],
+          ["name", "String", "اسم الفئة (مثل 'حلويات')."],
+          ["description", "String?", "وصف اختياري للفئة."],
+          ["icon", "String?", "اسم/مسار أيقونة الفئة (اختياري)."],
+          ["image", "String?", "رابط صورة الفئة (اختياري)."],
+          ["isActive", "bool", "هل الفئة مفعّلة وظاهرة (افتراضي true)."],
+          ["recipesCount", "int", "عدد الوصفات المنتمية للفئة (افتراضي 0)."],
+          ["createdAt", "DateTime", "وقت إنشاء الفئة."],
+          ["isDeleted", "bool", "علم الحذف المنطقي (افتراضي false)."],
+          ["deletedAt", "DateTime?", "توقيت الحذف المنطقي إن وُجد."]
+        ]}
+      ]
+    },
+    {
+      "heading": "المُنشئ والقيم الافتراضية",
+      "items": [
+        {"type": "p", "text": "المُنشئ يستقبل id و name إلزاميًا، والباقي اختياري بقيم افتراضية. isActive افتراضي true و recipesCount افتراضي 0، وcreatedAt يأخذ DateTime.now() عند الغياب."},
+        {"type": "code", "text": "CategoryModel({\n  required this.id, required this.name,\n  this.isActive = true, this.recipesCount = 0,\n  DateTime? createdAt, this.isDeleted = false, this.deletedAt,\n}) : createdAt = createdAt ?? DateTime.now();"}
+      ]
+    },
+    {
+      "heading": "دالة toMap",
+      "items": [
+        {"type": "p", "text": "تحوّل الفئة إلى خريطة بتسلسل مباشر لكل الحقول، مع تحويل createdAt بـ ISO 8601 وdeletedAt شرطيًا عبر ?. ."},
+        {"type": "code", "text": "Map<String, dynamic> toMap() {\n  return {'id': id, 'name': name, 'description': description, 'icon': icon,\n    'image': image, 'isActive': isActive, 'recipesCount': recipesCount,\n    'createdAt': createdAt.toIso8601String(), 'isDeleted': isDeleted,\n    'deletedAt': deletedAt?.toIso8601String()};\n}"}
+      ]
+    },
+    {
+      "heading": "دالة fromMap",
+      "items": [
+        {"type": "num", "items": [
+          "id و name يُقرآن بقيم افتراضية ''.",
+          "الحقول الاختيارية description و icon و image تُقرأ كما هي (قد تكون null).",
+          "isActive يُؤخذ افتراضيًا true، و recipesCount افتراضيًا 0.",
+          "createdAt يُحلل عبر DateTime.parse عند عدم كونه null، وdeletedAt بالمثل."
+        ]}
+      ]
+    },
+    {
+      "heading": "copyWith ومُصنع empty والمقارنة",
+      "items": [
+        {"type": "p", "text": "CopyWith تُعدّل أي حقل مع إبقاء البقية. CategoryModel.empty() يُنشئ فئة فارغة بالاسم الفارغ وتاريخ حالي. كما يوفّر toString و == و hashCode على أساس id."}
+      ]
+    },
+    {
+      "heading": "الاستخدام في التطبيق",
+      "items": [
+        {"type": "p", "text": "يُستخدم النموذج في recipe_provider.dart حيث تُخزَّن الفئات في قائمة categories وتظهر مع الوصفات، مع دوال addCategory و updateCategory. كما يستخدمه المشرف في إدارة الفئات والحصول عليها عبر الخدمات."},
+        {"type": "note", "title": "ملاحظة", "text": "حقل recipesCount هو عدّاد مخزَّن وليس محسوبًا ديناميكيًا، لذا يجب تحديثه عند إضافة/حذف الوصفات من فئة معينة للحفاظ على دقة العرض."}
+      ]
+    }
+  ],
+  "conclusion": "CategoryModel يدير تصنيف الوصفات في المنصة ببنية واضحة: بيانات وصفية للفئة وحالة تفعيل وعدّاد للوصفات. النمط الموحّد (toMap/fromMap/copyWith/empty) يجعله متسقًا مع باقي النماذج. الملف جاهز بالوصف التفصيلي الكامل."
+}

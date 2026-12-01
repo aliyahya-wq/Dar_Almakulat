@@ -1,0 +1,277 @@
+{
+  "file_path": "lib/screens/home/recipe_detail_screen.dart",
+  "title": "شاشة تفاصيل الوصفة (RecipeDetailScreen)",
+  "lines": 1480,
+  "summary": "هذه الشاشة هي صفحة عرض تفاصيل وصفة واحدة داخل منصة مشاركة الوصفات المنزلية. تعرض الصورة الرئيسية والعنوان ومعلومات الشيف والمكوّنات (مع نقاط ملونة) وخطوات التحضير المرقّمة والتقييم بواسطة النجوم والتعليقات والردود والوصفات ذات الصلة، وتتيح للمستخدم الإعجاب بالوصفة والمشاركة والإبلاغ ومتابعة الشيف وإضافة التعليقات والردود وحذفها وتقييم الوصفة من ثلاثة محاور. تجلب الشاشة بياناتها عبر RecipeProvider وAuthProvider (بيانات محلية عبر SharedPreferences أو عبر Supabase وفق طبقة الخدمة)، وتقرأ معرّف الوصفة من مسار التنقل عبر AppRoutes.getRecipeId.",
+  "sections": [
+    {
+      "heading": "الاستيرادات وبداية الملف",
+      "items": [
+        {
+          "type": "p",
+          "text": "الملف يستورد حزمة flutter/material لبناء الواجهة، و package:provider/provider للوصول إلى الـ Providers، بالإضافة إلى ملفات المشروع: routes.dart (لأسماء المسارات والحصول على معرّف الوصفة وإظهار رسائل النجاح)، theme.dart (الثيم AppTheme)، recipe.dart وcomment.dart وuser.dart وreport.dart (النماذج)، auth_provider.dart وrecipe_provider.dart (مزوّدي الحالة)، responsive.dart (قيود العرض)، supabase_service.dart (لإرسال البلاغات إلى Supabase)، إلى جانب عناصر واجهة مساعدة: placeholder_image.dart وshimmer_loading.dart وempty_state_widget.dart."
+        },
+        {
+          "type": "code",
+          "text": "import 'package:flutter/material.dart';\nimport 'package:provider/provider.dart';\nimport '../../models/recipe.dart';\nimport '../../providers/recipe_provider.dart';"
+        },
+        {
+          "type": "p",
+          "text": "صف RecipeDetailScreen هو StatefulWidget لا يستقبل أي وسائط، بينما قسم الحالة _RecipeDetailScreenState يعتمد على SingleTickerProviderStateMixin لتشغيل AnimationController الخاص بنبض زر الإعجاب."
+        }
+      ]
+    },
+    {
+      "heading": "حالة الشاشة الكاملة (State)",
+      "items": [
+        {
+          "type": "table",
+          "header": ["الحقل", "النوع", "الوصف"],
+          "rows": [
+            ["_likeController", "AnimationController", "محرك حركة نبضة القلب لمدة 400ms مع منحنى elasticOut لتمدد أيقونة الإعجاب بين 1.0 و 1.4"],
+            ["_likeScale", "Animation<double>", "قيمة الحركة المطبّقة عبر Transform.scale على أيقونة الإعجاب"],
+            ["_isLiked", "bool", "هل الوصفة مُعجب بها من قبل المستخدم الحالي"],
+            ["_likesCount", "int", "عدد الإعجابات المعروض، يُقرأ من recipe.likesCount"],
+            ["_userRatingTaste / _userRatingEase / _userRatingPresentation", "double", "تقييمات المستخدم الحالي للطعم وسهولة التنفيذ وشكل التقديم"],
+            ["_commentController / _replyController", "TextEditingController", "حقول إدخال نص التعليق والرد"],
+            ["_replyingToCommentId", "String?", "معرّف التعليق الجاري الرد عليه أو null"],
+            ["_recipe", "RecipeModel?", "بيانات الوصفة الحالية"],
+            ["_chef", "UserModel?", "بيانات مستخدم الشيف صاحب الوصفة"],
+            ["_comments", "List<CommentModel>", "قائمة تعليقات الوصفة مع ردودها"],
+            ["_isLoadingData", "bool", "حالة تحميل البيانات الأولية"],
+            ["_isFollowing", "bool", "هل المستخدم يتابع هذا الشيف"],
+            ["_dataLoaded", "bool", "تأمين تحميل البيانات مرة واحدة فقط"],
+            ["_userCache", "Map<String, UserModel?>", "ذاكرة تخزين مؤقت لبيانات المستخدمين للتعليقات والردود تجنّباً لتكرار الطلبات"],
+            ["currentUser (getter)", "UserModel?", "المستخدم الحالي من AuthProvider"]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "في initState يتم إنشاء AnimationController وربط Tween لمنحنى elasticOut. أما التحميل الفعلي فيتم في didChangeDependencies وليس initState، لأن ذلك يضمن وجود Provider في شجرة العناصر، ويقام عبر حارس _dataLoaded حتى لا يتكرر الاستدعاء عند إعادة البناء."
+        }
+      ]
+    },
+    {
+      "heading": "منطق تحميل البيانات _loadData",
+      "items": [
+        {
+          "type": "p",
+          "text": "الطريقة تبدأ بجلب معرّف الوصفة من المسار عبر AppRoutes.getRecipeId(context)، ثم تستدعي RecipeProvider.getRecipeById(recipeId). إن كان المعرّف null أو الوصفة غير موجودة تُوقف التحميل وتُظهر حالة الوصفة غير موجودة، وإلا تتابع بالتوازي: جلب الشيف عبر AuthProvider.getUserById(recipe.chefId)، جلب التعليقات عبر RecipeProvider.getCommentsByRecipe(recipe.id)، ثم استدعاء incrementVisits(recipe.id) لزيادة عدّاد الزيارات."
+        },
+        {
+          "type": "code",
+          "text": "final recipeId = AppRoutes.getRecipeId(context);\nfinal recipe = await context.read<RecipeProvider>().getRecipeById(recipeId);\n...\ncontext.read<RecipeProvider>().incrementVisits(recipe.id);"
+        },
+        {
+          "type": "p",
+          "text": "بعد ذلك تُبنى ذاكرة _userCache بجلب بيانات كل مستخدم ظاهر في التعليقات والردود عبر getUserById مع التحقق من mounted بعد كل await تجنّباً لمخاطر استخدام سياق منتهي. ثم إن كان هناك مستخدم مسجّل نستدعي AuthProvider.isFollowingChef(chefId) لمعرفة حالة المتابعة. وأخيراً يُسند في setState كل المتغيرات: الوصفة والشيف والتعليقات والذاكرة، ويُحسب _likesCount من recipe.likesCount و_isLiked من recipe.isLikedBy(user.id)."
+        }
+      ]
+    },
+    {
+      "heading": "حالات العرض الرئيسية في build",
+      "items": [
+        {
+          "type": "p",
+          "text": "عندما تكون _isLoadingData صحيحة تُعرض شاشة تحميل بعنوان الوصفة وخلفية زيتونية مع ProfileShimmer. وعندما تكون الوصفة null تُعرض رسالة الوصفة غير موجودة. أما في الحالة الطبيعية فتُبنى Scaffold بداخلها CustomScrollView يحتوي على SliverAppBar مثبّت (pinned) ثم SliverToBoxAdapter يحوي عمود المقاطع بالترتيب التالي: _buildRecipeInfo، _buildInfoChips، _buildTimeAgo، _buildRatingSection، _buildLikeShareReportRow، _buildDescription، _buildIngredients، _buildSteps، _buildCommentsSection، وتختتم بـ _buildRelatedRecipes خارج Responsive.constrainWidth."
+        },
+        {
+          "type": "table",
+          "header": ["المقطع", "الدالة", "المحتوى"],
+          "rows": [
+            ["شريط علوي منزلق", "_buildSliverAppBar", "SliverAppBar بارتفاع 280 مع صورة الوصفة في FlexibleSpaceBar وبطاقة Hero"],
+            ["معلومات الوصفة", "_buildRecipeInfo", "العنوان + بيانات الشيف + زر المتابعة"],
+            ["شرائح معلومات", "_buildInfoChips", "الوقت، عدد الأشخاص، التقييم، عدد الزيارات"],
+            ["وقت النشر", "_buildTimeAgo", "تاريخ مفصل صيغة زمنية نسبية"],
+            ["التقييم", "_buildRatingSection", "ثلاثة صفوف نجوم للطعم/السهولة/التهيئة"],
+            ["أزرار التفاعل", "_buildLikeShareReportRow", "إعجاب + عدّاد + إبلاغ + مشاركة"],
+            ["الوصف", "_buildDescription", "نص الوصف في بطاقة"],
+            ["المكونات", "_buildIngredients", "قائمة نقاط خضراء بجانب كل مكوّن"],
+            ["خطوات التحضير", "_buildSteps", "أرقام دائرية برتقالية مع كل خطوة"],
+            ["التعليقات", "_buildCommentsSection", "حقل إضافة + قائمة التعليقات والردود"],
+            ["وصفات ذات صلة", "_buildRelatedRecipes", "شريط أفقي حتى 4 وصفات بنفس التصنيف"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "الشريط العلوي وصورة الوصفة",
+      "items": [
+        {
+          "type": "p",
+          "text": "SliverAppBar بارتفاع expandedHeight=280 وخلفية لون oliveGreen، ويعرض العنوان فوق صورة الوصفة في FlexibleSpaceBar. الصورة تُحمل عبر Image.asset من مسار recipe.image داخل Hero بوسم recipe_image_<id> لتفعيل الانتقال السلس من بطاقة الوصفة، مع errorBuilder يظهر PlaceholderImage.recipe عند فشل التحميل، أو PlaceholderImage مباشرة إن كانت الحقول image فارغاً."
+        },
+        {
+          "type": "code",
+          "text": "Hero(\n  tag: 'recipe_image_${recipe.id}',\n  child: recipe.image != null && recipe.image!.isNotEmpty\n      ? Image.asset(recipe.image!, fit: BoxFit.cover, errorBuilder: ...)\n      : const PlaceholderImage.recipe(width: double.infinity, height: 280),\n)"
+        }
+      ]
+    },
+    {
+      "heading": "بطاقة معلومات الشيف وزر المتابعة",
+      "items": [
+        {
+          "type": "p",
+          "text": "تعرض _buildRecipeInfo عنوان الوصفة بخط عريض 24، ثم صف الشيف: صورة شخصية دائرية (أو PlaceholderImage.chef)، الاسم مع أيقونة verified زرقاء إن كان الشيف موثّقاً، والدور عبر _getRoleName (مدير/شيف محترف/مستخدم). النقر على الصف ينقل إلى AppRoutes.userProfile مع إرسال userId. يظهر زر المتابعة فقط إذا كان المستخدم مسجلاً وغير الشيف نفسه وكان الشيف من النوع chef."
+        },
+        {
+          "type": "p",
+          "text": "زر المتابعة _buildFollowButton عند النقر يستدعي AuthProvider.unfollowChef لإلغاء المتابعة أو followChef للمتابعة، ويعرض رسالة نجاح عبر AppRoutes.showSuccess ثم يقلب _isFollowing ليتحول نص الزر بين يتابع ومتابعة ولونه بين الرمادي والبرتقالي، مع التقاط الأخطاء في SnackBar أحمر."
+        }
+      ]
+    },
+    {
+      "heading": "شرائح المعلومات والتاريخ النسبي",
+      "items": [
+        {
+          "type": "p",
+          "text": "_buildInfoChips تبني Wrap من أربع شرائح دائرية عبر _buildChip: زمن الطبخ بالدقائق بلون الزيتون، عدد الأشخاص بلون البرتقالي، متوسط التقييم بخانة عشرية واحدة بلون الكهرمان، وعدد الزيارات بلون الأزرق. كل شريحة هي Container نصف شفاف بخلفية alpha=0.1من لون العنصر."
+        },
+        {
+          "type": "p",
+          "text": "دالة _formatDate تحوّل تاريخ الإنشاء إلى صيغة نسبية مبسطة: الآن، منذ X دقيقة، منذ X ساعة، منذ X يوم، وبعد 30 يوماً تعرض تاريخاً رقمياً بالشكل يوم/شهر/سنة."
+        }
+      ]
+    },
+    {
+      "heading": "قسم التقييم بالنجوم",
+      "items": [
+        {
+          "type": "p",
+          "text": "_buildRatingSection هي بطاقة بعنوان تقييم الوصفة وعند _averageRating أكبر من صفر تُظهر قيمة المتوسط في شارة برتقالية. ثم تعرض ثلاثة صفوف عبر _buildRatingRow: الطعم بأيقونة restaurant، سهولة التنفيذ بأيقونة accessibility_new، وشكل التقديم بأيقونة auto_awesome. كل صف يحتوي خمس نجوم حساسة للنقر وكل نجمة إما مملوءة أو نصف أو إطار حسب المقارنة مع قيمة التقييم، وتعرض القيمة الرقمية بجانبها."
+        },
+        {
+          "type": "code",
+          "text": "_buildRatingRow(\n  label: 'الطعم',\n  icon: Icons.restaurant,\n  rating: _userRatingTaste,\n  onChanged: (val) {\n    setState(() => _userRatingTaste = val);\n    _rateRecipe(recipe, val, _userRatingEase, _userRatingPresentation);\n  },\n)"
+        },
+        {
+          "type": "p",
+          "text": "عند النقر على نجمة تُحدّث القيمة محلياً فوراً ثم تُستدعى _rateRecipe التي تتطلب تسجيل الدخول (وإلا تُعرض نافذة الدخول)، وتحسب المتوسط avg = (taste + ease + presentation) / 3 ثم تستدعي RecipeProvider.rateRecipe(recipe.id, user.id, avg) لعرض رسالة تم تقييم الوصفة عبر AppRoutes.showSuccess. يبقى التقييم الفعلي إرسالياً حرفياً من النموذج المستخدم."
+        }
+      ]
+    },
+    {
+      "heading": "صف الإعجاب والمشاركة والإبلاغ",
+      "items": [
+        {
+          "type": "p",
+          "text": "_buildLikeShareReportRow يعرض أيقونة القلب ملفوفة بـ AnimatedBuilder على _likeScale بحيث تُطبَّق الحركة عبر Transform.scale، حيث تتحول الصورة بين favorite وfavorite_border ولونها بين الأحمر والرمادي مع عدّاد _likesCount بجانبها. ثم زر العلم الأحمر لإظهار نافذة الإبلاغ وزر المشاركة الأخضر لإظهار ورقة المشاركة."
+        },
+        {
+          "type": "p",
+          "text": "_toggleLike تشترط تسجيل الدخول وتُظهر _showLoginPrompt عند غيابه، ثم تقلب _isLiked وتعدّل _likesCount محلياً في setState فوراً لتفاؤلية الواجهة، وتشغّل نبضة _likeController عند الإعجاب، وتستدعي RecipeProvider.likeRecipe أو unlikeRecipe لكتابة الحالة في المصدر."
+        }
+      ]
+    },
+    {
+      "heading": "ورقة المشاركة السفلية _showShareBottomSheet",
+      "items": [
+        {
+          "type": "p",
+          "text": "تفتح showModalBottomSheet بزوايا علوية دائرية 20 وتحتوي شريط صغير وفاصل وعنوان مشاركة الوصفة، ثم أربعة خيارات كـ ListTile: نسخ الرابط بأيقونة link برتقالية، المشاركة عبر واتساب بأيقونة chat بلون 0xFF25D366، المشاركة عبر تويتر بأيقونة flutter_dash بلون 0xFF1DA1F2، وحفظ كصورة بأيقونة photo زيتونية. جميع الخيارات حالياً تعرض فقط SnackBar بالمصدر المناسب (تنفيذها تجريبي/واجهة أولية وليست مكتملة فعلياً)."
+        }
+      ]
+    },
+    {
+      "heading": "نافذة الإبلاغ _showReportBottomSheet",
+      "items": [
+        {
+          "type": "p",
+          "text": "نافذة سفلية قابلة للتمرير (isScrollControlled) تحتوي عنوان الإبلاغ عن الوصفة بأيقونة علم حمراء، ثم Wrap من ChoiceChips تحمل الأسباب: محتوى غير لائق، وصفة غير دقيقة، حقوق ملكية، محتوى مكرر، أخرى، مع حالة انتخاب داخلي عبر StatefulBuilder. ثم TextField ثلاثي الأسطر لوصف المشكلة اختيارياً باتجاه RTL، وزر إرسال البلاغ أحمر لا يعمل إلا بعد اختيار سبب."
+        },
+        {
+          "type": "p",
+          "text": "عند الإرسال تُتحقق من تسجيل الدخول، وتُبنى ReportModel بـ target=ReportTarget.recipe وtargetId=recipe.id والسبب والوصف، ثم تُرسل عبر SupabaseService.addReport(report). عند النجاح يُغلق الورقة وتظهر رسالة شكراً وتقريظ، وعند الفشل تُغلق مع SnackBar يعرض نص الخطأ."
+        },
+        {
+          "type": "code",
+          "text": "final report = ReportModel(\n  id: '',\n  reporterId: authProvider.currentUser!.id,\n  target: ReportTarget.recipe,\n  targetId: _recipe?.id ?? '',\n  reason: selectedReason!,\n  description: descController.text.trim(),\n);\nawait SupabaseService.addReport(report);"
+        }
+      ]
+    },
+    {
+      "heading": "قسم الوصف والمكونات",
+      "items": [
+        {
+          "type": "p",
+          "text": "_buildDescription بطاقة بعنوان الوصف تعرض recipe.description بسطر مريح height=1.6. أما _buildIngredients فبطاقة بعنوان المكونات مع أيقونة list_alt وخط فاصل، وتعرض كل مكوّن من recipe.ingredients في صف مع نقطة خضراء دائريّة صغيرة (8px) على يسار النص."
+        }
+      ]
+    },
+    {
+      "heading": "قسم خطوات التحضير",
+      "items": [
+        {
+          "type": "p",
+          "text": "_buildSteps بطاقة بعنوان خطوات التحضير مع أيقونة format_list_numbered وفاصل، وتطبع كل خطوة من recipe.steps في صف يوجد على يساره دائرة برتقالية بعرض 32 تعرض رقم الخطوة (entry.key + 1) بخط أبيض عريض، مع النص بارتفاع سطر 1.6 ومسافة سفلية 16 بين الخطوات."
+        }
+      ]
+    },
+    {
+      "heading": "قسم التعليقات",
+      "items": [
+        {
+          "type": "p",
+          "text": "_buildCommentsSection بطاقة بعنوان التعليقات (العدد) مع أيقونة comment، تبدأ بحقل إدخال تعليق عبر _buildCommentInput: TextField بحدود دائرية 25 وإرسال كزر دائري زيتوني بأيقونة send. إذا لم توجد تعليقات تظهر حالة EmptyStatePresets.noComments وإلا تُعرض عناصر التعليقات عبر _buildCommentItem."
+        },
+        {
+          "type": "p",
+          "text": "_addComment تتطلب تسجيل الدخول، وتقرأ نص _commentController وتلغي الفراغات، وإن كان غير فارغ تبني CommentModel بمعرّف مولّد comment_<milliseconds> ثم تستدعي RecipeProvider.addComment(comment)، وتفرّغ الحقل، وتحدّث الواجهة عبر setState، وتظهر رسالة تم إضافة التعليق. الإنشاء محلي في الذاكرة ثم يُدفع للمزوّد."
+        },
+        {
+          "type": "p",
+          "text": "_buildCommentItem يعرض صورة المستخدم من _userCache (أو PlaceholderImage) واسمه وتاريخه بصيغة نسبية، وزر حذف أحمر يظهر فقط عندما يكون التعليق للمستخدم الحالي (isOwnComment) ويستدعي _deleteComment الذي يفتح تأكيداً بعنوان حذف التعليق قبل RecipeProvider.deleteComment(commentId). كما يوجد زر رد يقلب حالة _replyingToCommentId لإظهار _buildReplyInput، وزر ثانٍ غير فعال يعرض عدد الردود comment.repliesCount."
+        },
+        {
+          "type": "p",
+          "text": "_buildReplyItem يعرض كل رد في حاوية رمادية فاتحة داخل مسافة يمين 46، مع صورة مصغّرة دائرية تحمل الحرف الأول من الاسم، وزر حذف لحالات isOwnReply يستدعي RecipeProvider.deleteReply. أما _replyToComment فتبني ReplyModel بمعرّف reply_<milliseconds> وتستدعي RecipeProvider.addReply(commentId, reply) ثم تفرّغ الحقل وتصفّر _replyingToCommentId."
+        }
+      ]
+    },
+    {
+      "heading": "نافذة طلب تسجيل الدخول",
+      "items": [
+        {
+          "type": "p",
+          "text": "_showLoginPrompt تفتح AlertDialog عنوانه تسجيل الدخول مطلوب مع رسالة يجب تسجيل الدخول أولاً لتنفيذ هذا الإجراء وزرين: لاحقاً يغلق، وتسجيل الدخول الذي ينقل عبر Navigator.pushNamed إلى AppRoutes.login. تُستدعى من الإعجاب والتقييم والتعليقات والردود عند غياب المستخدم الحالي."
+        }
+      ]
+    },
+    {
+      "heading": "الوصفات ذات الصلة",
+      "items": [
+        {
+          "type": "p",
+          "text": "_buildRelatedRecipes تجلب كل وصفات RecipeProvider.recipes وتصفّي منها ما يطابق categoryId للوصفة الحالية مع استثناء الوصفة نفسها (r.id != currentRecipe.id) وتأخذ 4 عناصر كحد أقصى. إن كانت القائمة فارغة ترجع SizedBox.shrink. وإلا تعرض عنوان وصفات ذات صلة وشريط ListView أفقي بارتفاع 180 من بطاقات بعرض 150 تحتوي صورة (مع PlaceholderImage والاستبدال عند الخطأ) والعنوان بسطر واحد مع علامة الحذف، ومتوسط التقييم بنجمة برتقالية وصفر عشري واحد."
+        },
+        {
+          "type": "code",
+          "text": "final related = context.read<RecipeProvider>().recipes\n    .where((r) => r.categoryId == currentRecipe.categoryId && r.id != currentRecipe.id)\n    .take(4)\n    .toList();"
+        },
+        {
+          "type": "p",
+          "text": "النقر على أي وصفة ذات صلة يستدعي Navigator.pushReplacementNamed إلى AppRoutes.recipeDetail مع وسائط recipeId لفتح الشاشة نفسها بوصفة جديدة."
+        }
+      ]
+    },
+    {
+      "heading": "القراءة والكتابة عبر المزوّدات",
+      "items": [
+        {
+          "type": "p",
+          "text": "الشاشة تعتمد فقط على قراءة via context.read من المزوّدات دون تسجيلها في المستمعين، أي أن كل صفحة تفاصيل تقرأ أحدث حالة. عمليات القراءة: getRecipeById، getCommentsByRecipe، getUserById (المستخدمين والشيف)، isFollowingChef، وقراءة recipes لقسم ذات الصلة. عمليات الكتابة: incrementVisits، likeRecipe، unlikeRecipe، rateRecipe، addComment، addReply، deleteComment، deleteReply (كلها عبر RecipeProvider)، وfollowChef وunfollowChef عبر AuthProvider، وإرسال البلاغ عبر SupabaseService.addReport مباشرة. هذه العمليات بدورها تعمل إما محلياً (SharedPreferences/ذاكرة) أو عبر Supabase وفق تنفيذ طبقة الخدمة المستخدمة في RecipeProvider وAuthProvider."
+        }
+      ]
+    },
+    {
+      "heading": "دوال مساعدة إضافية",
+      "items": [
+        {
+          "type": "p",
+          "text": "الخصائص المساعدة هي: get currentUser الذي يرجع المستخدم الحالي، و_averageRating الذي يحسب متوسط التقييمات الثلاثة فوق الصفر فقط (يتجاهل العناصر بقيمة صفر)، و_getRoleName التي تترجم الأدوار إلى العربية، و_formatDate للتواريخ النسبية، وdispose الذي يحرر كل من AnimationController وحقلي النص عند إغلاق الشاشة."
+        }
+      ]
+    }
+  ],
+  "conclusion": "شاشة RecipeDetailScreen هي مركز التفاعل مع الوصفة داخل المنصة: تدمج بين عرض بيانات وصفة كاملة (صورة، عنوان، شيف، مكونات، خطوات، تقييم) وبين سلسلة إجراءات نشطة (إعجاب، تقييم ثلاثي الأبعاد، متابعة الشيف، تعليق ورد وحذف، مشاركة، إبلاغ، ووصفات ذات صلة). صُمّم الكود في قالب واحد عام يعتمد على المزوّدات (Provider) لحالة البيانات مع تحققات mounted وتخزين مؤقت للمستخدمين، وتنقسم واجهته لعمود متتابع من المقاطع داخل CustomScrollView. بقي بعض الإجراءات مثل المشاركة والحفظ كصورة على مستوى واجهة تجريبية تعرض رسائل فقط دون تنفيذ فعلي، بينما ينقل الإبلاغ البيانات إلى Supabase مباشرة."
+}
